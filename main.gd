@@ -601,7 +601,7 @@ func end_day(lost := "") -> void:
 	# Las trampas añaden unas pocas capturas comunes sin reemplazar la pesca manual.
 	for i in mini(lvl("traps"), 2):
 		var id := randi_range(0, 3)
-		var passive_price := int(round(float(prices[id]) * (1.0 + 0.2 * lvl("hunter") + 0.25 * prestige_count)))
+		var passive_price := int(round(float(prices[id]) * sale_bonus()))
 		if store_catch(id, passive_price):
 			passive_caught += 1
 	bank_bag()  # en la estación (o solo trampas si se perdió la captura)
@@ -725,14 +725,19 @@ func show_upgrades() -> void:
 	refresh_shop()
 
 
+# Cobra la mejora (monedas y material) y sube su nivel, sin comprobar nada: buy() lo hace antes. tools/sim.gd la usa sin escena.
+func pay(id: String) -> void:
+	coins -= cost(id)
+	if id == "suit":
+		mats[suit_tier()] -= 1
+	elif RECIPES.has(id) and lvl(id) == 0:
+		mats[RECIPES[id]] -= 1
+	upgrades[id].level += 1
+
+
 func buy(id: String) -> void:
 	if can_buy(id):
-		coins -= cost(id)
-		if id == "suit":
-			mats[suit_tier()] -= 1
-		elif RECIPES.has(id) and lvl(id) == 0:
-			mats[RECIPES[id]] -= 1
-		upgrades[id].level += 1
+		pay(id)
 		if id in ["aquarium", "lab", "traps"]:
 			station.add_module(id, lvl(id))
 		if id == "bag":
@@ -825,14 +830,24 @@ func confirm_prestige() -> void:
 func do_prestige() -> void:
 	if lvl("suit") < MAX_PRESTIGE_SUIT or coins < 100000:
 		return
+	rebirth()
+	save_game()
+	get_tree().reload_current_scene()
+
+
+# Renacer: se pierden monedas, mejoras, materiales y días; queda el prestigio (+25% de venta cada uno).
+func rebirth() -> void:
 	prestige_count += 1
 	coins = 0
 	day = 0
 	for id in upgrades:
 		upgrades[id].level = 0
 	mats.fill(0)
-	save_game()
-	get_tree().reload_current_scene()
+
+
+# Multiplicador de venta: especialidad de cazador y prestigio.
+func sale_bonus() -> float:
+	return 1.0 + 0.2 * lvl("hunter") + 0.25 * prestige_count
 
 
 # Feedback de captura anclado al mundo: se eleva y se desvanece sobre el punto de recogida.
@@ -952,7 +967,7 @@ func current_zone() -> int:
 func sale_price(fish: Node) -> int:
 	var base: float = maxf(float(fish.species.value), 1.0)
 	var market: float = float(prices[fish.species_id]) if prices.size() > fish.species_id else base
-	return maxi(1, int(round(float(fish.catch_price) * market / base * (1.0 + 0.2 * lvl("hunter") + 0.25 * prestige_count))))
+	return maxi(1, int(round(float(fish.catch_price) * market / base * sale_bonus())))
 
 
 func record_capture(id: int, weight: float, value: int) -> void:

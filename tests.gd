@@ -41,6 +41,17 @@ func _init() -> void:
 	check(m.mats.size() == m.ZONES and m.mats[0] == 1, "materiales guardados con otra cantidad de zonas")
 	m.upgrades.suit.level = m.upgrades.suit.max - 1
 	check(m.cost("suit") == int(table[-1].suit_cost * pow(1.3, 4)), "el último tramo del traje cuesta lo de su zona")
+	var buyer = load("res://main.gd").new()  # pay y rebirth: las reglas de compra y prestigio que también usa tools/sim.gd
+	buyer.coins = 100
+	buyer.mats[0] = 2
+	buyer.pay("suit")
+	check(buyer.coins == 70 and buyer.mats[0] == 1 and buyer.lvl("suit") == 1, "pagar el traje cobra monedas y un material de su tramo")
+	buyer.pay("lamp")
+	check(buyer.coins == -20 and buyer.mats[0] == 0 and buyer.lvl("lamp") == 1, "la receta de la linterna gasta su material solo en el primer nivel")
+	buyer.rebirth()
+	check(buyer.prestige_count == 1 and buyer.coins == 0 and buyer.lvl("suit") == 0 and buyer.mats.max() == 0, "renacer reinicia monedas, mejoras y materiales")
+	check(is_equal_approx(buyer.sale_bonus(), 1.25), "cada prestigio da +25% de venta")
+	buyer.free()
 	var fresh = load("res://main.gd").new()  # el prestigio recarga la escena: los niveles no pueden ser compartidos
 	check(fresh.upgrades.tank.level == 0 and fresh.upgrades.suit.level == 0, "cada partida nueva empieza sin mejoras")
 	check(fresh.SPECIES == load("res://data.gd").SPECIES and fresh.SPECIES[0].name == "Anchoa", "las especies siguen accesibles desde main")
