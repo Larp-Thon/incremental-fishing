@@ -53,7 +53,7 @@ Mapa **radial**: la estación es el epicentro y el fondo baja en 7 anillos conc�
 | 4 · Jardín luminoso | 78 m | Gusanos tubícolas, anémonas | Pez linterna 50, Morena 70 | Cristal |
 | 5 · Fumarolas | 98 m | Chimeneas volcánicas | Rape abisal 150, Calamar vampiro 200 | Azufre |
 | 6 · Fosa | 118 m | Agujas de cristal | Pez dragón 350, Celacanto 900 | Fragmento abisal |
-| 7 · Ruinas | 138 m | Columnas enteras y rotas, sillares, arcos, cabezas de estatua, altares y losas con glifos rosas | Pez hacha 600, Pez ogro 1500 | Reliquia (sobre los altares) |
+| 7 · Ruinas | 138 m | Columnas enteras y rotas, sillares, arcos, cabezas de estatua, altares y losas con glifos rosas | Pez hacha 600, Pez ogro 1500 | Reliquia (sobre los altares; la pide el último tramo del traje) |
 
 Además hay dos peces con powerup instantáneo en cualquier zona (5 de cada uno): **Pez burbuja** (aire infinito 8 s) y **Pez rayo** (velocidad x1,8 durante 8 s). No se venden.
 
@@ -95,7 +95,7 @@ Además hay dos peces con powerup instantáneo en cualquier zona (5 de cada uno)
 | Minisubmarino | x2,2 de velocidad, 50 s de batería | 4500 y una perla negra; **solo después de renacer** (y con el scooter comprado) |
 | Linterna / sonar / red | Luz, marcas periódicas de peces, fuerza de arpón | Costes y receta material en la terminal |
 | Estabilizador abisal | +0,2 atm por nivel | Coste y fragmento abisal en la terminal |
-| Traje de presión | +0,4 atm de soporte | Base por tramo (30, 150, 450, 1300, 4000, 12000; `suit_cost` de la zona a la que lleva) · 1,3^(nivel dentro del tramo) **más 1 material** de la zona del tramo |
+| Traje de presión | +0,4 atm de soporte | Base por tramo (30, 150, 450, 1300, 4000, 12000; `suit_cost` de la zona a la que lleva) · 1,3^(nivel dentro del tramo) **más 1 material** de la zona del tramo (el de las ruinas pide Reliquia, que se recoge ya dentro de ellas) |
 
 Los materiales se recogen tocándolos, **reaparecen cada día** (antes eran finitos y las recetas podían bloquear el traje: la zona 1 daba 5 perlas y pedía 8) y los recogidos se conservan aunque acabe el día.
 
@@ -146,11 +146,11 @@ Para equilibrar, casi todo está en `data.gd` (`ZONE_TABLE`, `SPECIES`, `NOTES`,
 
 ### Zonas por datos
 
-Todo lo que cambia de una zona a otra sale de una fila de `data.ZONE_TABLE`: nombre (sonar), radio interior del anillo (`ring`), color del suelo, color del aro del casco, coste base del tramo de traje que lleva a ella (`suit_cost`), área de referencia para la densidad (`area`), agua (`water`: color de agua y niebla, luz ambiental, densidad de niebla y luz mínima), material (`material`: nombre y color) y decorado (`decor`). `world.RINGS`, `world.MATERIALS`, `main.mats`, el máximo del traje, el indicador de profundidad, el sonar, la fauna, los peligros y el casco se derivan de ella.
+Todo lo que cambia de una zona a otra sale de una fila de `data.ZONE_TABLE`: nombre (sonar), radio interior del anillo (`ring`), color del suelo, color del aro del casco, coste base del tramo de traje que lleva a ella (`suit_cost`) y, si no es el de la zona anterior, el material que pide ese tramo (`suit_mat`), área de referencia para la densidad (`area`), agua (`water`: color de agua y niebla, luz ambiental, densidad de niebla y luz mínima), material (`material`: nombre y color) y decorado (`decor`). `world.RINGS`, `world.MATERIALS`, `main.mats`, el máximo del traje, el indicador de profundidad, el sonar, la fauna, los peligros y el casco se derivan de ella.
 
 Cada fila de `decor` es `{ids, n, density, size, gap, tilt, solid, tint, glow, carry}`: `ids` son modelos de `props.glb` (uno al azar por pieza; vacío = solo materiales), `n` piezas de referencia escaladas por área y `density`, `size` es `[mín, máx]` (número o `Vector3`), `gap` pide sitio libre alrededor, `tilt` inclina en vez de solo girar, `solid` añade colisión (caja para `rock*` y `ruin_*`, cilindro para el resto) y `carry` pone un material de la zona encima de la pieza, a esa altura por su escala (los altares de las ruinas).
 
-**Para añadir una zona**: añadir su fila al final de `ZONE_TABLE`, subir `data.ZONES` (es un literal porque GDScript no deja plegar `size()` en una constante; un `assert` en `main._ready` y `tests.gd` avisan si no coinciden) y `data.EDGE` (el acantilado), crear sus modelos y su material `mat_N` en `make_props.py` y sus peces al final de `SPECIES` (con su `zone`) y en `make_fish.py`, regenerar el arte y reimportar. El sonar pasa a 4 columnas; con más de 8 zonas habría que repensar su rejilla y la lista de materiales del HUD.
+**Para añadir una zona**: añadir su fila al final de `ZONE_TABLE`, subir `data.ZONES` (es un literal porque GDScript no deja plegar `size()` en una constante; un `assert` en `main._ready` y `tests.gd` avisan si no coinciden) y `data.EDGE` (el acantilado), crear sus modelos y su material `mat_N` en `make_props.py` (y darle un uso: `suit_mat` o una receta de `RECIPES`) y sus peces al final de `SPECIES` (con su `zone`) y en `make_fish.py`, regenerar el arte y reimportar. El sonar pasa a 4 columnas; con más de 8 zonas habría que repensar su rejilla y la lista de materiales del HUD.
 
 ### Simulador
 
@@ -160,7 +160,7 @@ Cada fila de `decor` es `{ids, n, density, size, gap, tilt, solid, tint, glow, c
 godot --headless --path . --script tools/sim.gd -- 60
 ```
 
-Un día simulado elige la zona que más gana de entre las que el traje aguanta (gasto de oxígeno hasta x1,5 en su borde de arriba), viaja por la superficie (con el vehículo mientras dure la batería, que carga al entregar), hace inmersiones de oxígeno / gasto menos la bajada y la subida, pesca una captura cada `CATCH_SECONDS` (2,5 s) por la resistencia media de la zona, vuelve a entregar con la bolsa llena y recoge 2 materiales de cada zona alcanzada. Compra el traje si puede y si no la mejora más barata de tanque, aletas, bolsa, carrete, sedal, scooter, minisub, cazador y acuario; con el traje al máximo ahorra y renace en cuanto puede. Escribe `dia,ganado,monedas,zona,traje,compras` por día y al final los hitos. Sale con error si un día no gana nada. El ritmo está calibrado con el registro real: días 1-3 de 153, 191 y 213 monedas frente a 159, 277 y 260.
+Un día simulado elige la zona que más gana de entre las que el traje aguanta (gasto de oxígeno hasta x1,5 en su borde de arriba), viaja por la superficie (con el vehículo, si lo tiene, mientras dure la batería, que carga al entregar), hace inmersiones de oxígeno / gasto menos la bajada y la subida, pesca una captura cada `CATCH_SECONDS` (2,3 s) por la resistencia media de la zona, vuelve a entregar con la bolsa llena y recoge 2 materiales de cada zona alcanzada. Compra el traje si puede y si no la mejora más barata de tanque, aletas, bolsa, carrete, sedal, scooter, minisub, cazador y acuario; con el traje al máximo ahorra y renace en cuanto puede. Escribe `dia,ganado,monedas,zona,traje,compras` por día y al final los hitos. Sale con error si un día no gana nada. El ritmo está calibrado con el registro real: días 1-3 de 153, 188 y 191 monedas frente a 159, 277 y 260.
 
 Curva actual (jugador perfecto, sin eventos, noche ni desmayos): zona 2 el día 1, zona 4 el día 8, scooter el 14, traje 25 el 17, ruinas el 18 y primer prestigio el 24; cada prestigio acorta la vuelta siguiente. Cerca de la curva objetivo (zona 2 el día 2, scooter hacia el 6, zona 4 hacia el 10, prestigio entre el 25 y el 35), así que no se tocó ningún precio. El scooter llega tarde porque la estrategia compra antes el traje. Las ruinas ganan el doble que la fosa y su primer nivel de traje (12000) se paga con menos de un día de fosa, así que adelantan el prestigio. `.superpowers/sdd/test.sh` lo corre 40 días y falla si no llega al prestigio.
 

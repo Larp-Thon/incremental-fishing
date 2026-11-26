@@ -8,6 +8,7 @@
 #   water: color del agua y la niebla, color de la luz ambiental, densidad de niebla y luz ambiental mínima
 #     (la que queda cuando el sol ya no llega); se mezcla de una zona a la siguiente según la profundidad.
 #   material: el que se recoge aquí (icono mat_N). suit_cost: coste base del tramo de traje que abre esta zona.
+#   suit_mat (opcional): material que pide ese tramo; por defecto, el de la zona anterior (las ruinas piden su Reliquia).
 #   area: m² de referencia para la densidad (la del cañón antiguo).
 #   decor: piezas que world.decorate reparte por el anillo, en orden. ids: modelos (uno al azar; vacío = solo el material).
 #     n y density: cantidad (world.many). size: [mín, máx]; un número da escala uniforme y un Vector3, una escala por eje.
@@ -60,7 +61,7 @@ const ZONE_TABLE := [
 			{ids = [], n = 5, density = 0.2, gap = 3.0, carry = 1.0},
 		]},
 	# Más allá del Latido: la ciudad de quienes vivían junto a él. Glifos rosas como su luz; sin linterna casi no se ve.
-	{name = "Ruinas", ring = 420.0, ground = Color(0.24, 0.23, 0.21), helmet = Color(0.95, 0.5, 0.75), suit_cost = 12000, area = 5400.0,
+	{name = "Ruinas", ring = 420.0, ground = Color(0.24, 0.23, 0.21), helmet = Color(0.95, 0.5, 0.75), suit_cost = 12000, suit_mat = 6, area = 5400.0,
 		water = [Color(0.005, 0.03, 0.035), Color(0.45, 0.9, 0.85), 0.03, 0.06],  # casi negro con un tinte verde azulado
 		material = {name = "Reliquia", color = Color(1.0, 0.48, 0.78)},
 		decor = [
@@ -83,7 +84,7 @@ const RARITY := {
 	"Especial": Color(0.4, 1.0, 1.0),
 }
 
-# zone: zona (0-5) donde vive, cerca del fondo; -1 = cualquiera. big: escala. count: cuántos hay.
+# zone: zona (0-6) donde vive, cerca del fondo; -1 = cualquiera. big: escala. count: cuántos hay.
 # power: efecto instantáneo al pescarlo (no se vende). desc: texto de la enciclopedia.
 # site: vive en un sitio de world.sites. night: solo sale de noche. dark: evita la linterna.
 # legend: captura legendaria (una por zona, deja trofeo); regen: segundos sin impacto hasta recuperarse.

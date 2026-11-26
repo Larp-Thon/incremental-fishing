@@ -41,6 +41,13 @@ func _init() -> void:
 	check(m.mats.size() == m.ZONES and m.mats[0] == 1, "materiales guardados con otra cantidad de zonas")
 	m.upgrades.suit.level = m.upgrades.suit.max - 1
 	check(m.cost("suit") == int(table[-1].suit_cost * pow(1.3, 4)), "el último tramo del traje cuesta lo de su zona")
+	m.mats.fill(0)
+	m.mats[5] = 3
+	m.coins = 1000000
+	check(not m.can_buy("suit") and m.recipe_material("suit") == 6, "el tramo de las ruinas pide Reliquia, no Fragmento abisal")
+	m.mats[6] = 1
+	m.pay("suit")
+	check(m.mats[6] == 0 and m.mats[5] == 3, "pagar el tramo de las ruinas gasta la Reliquia")
 	var buyer = load("res://main.gd").new()  # pay y rebirth: las reglas de compra y prestigio que también usa tools/sim.gd
 	buyer.coins = 100
 	buyer.mats[0] = 2

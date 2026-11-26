@@ -146,15 +146,20 @@ func cost(id: String) -> int:
 	return int(upgrades[id].base * pow(upgrades[id].growth, upgrades[id].level))
 
 
-# Tramo del traje: decide qué material pide la siguiente mejora (0 = perlas de la zona 1...).
+# Tramo del traje: 0 = el que lleva a la zona 2... Decide su coste (ZONE_TABLE[tramo + 1].suit_cost).
 func suit_tier() -> int:
 	return mini(floori(float(lvl("suit")) / 5.0), ZONES - 2)
+
+
+# Material que pide el traje: el de la zona del tramo (0 = perlas...), salvo que la zona a la que lleva diga otro (suit_mat).
+func suit_material() -> int:
+	return ZONE_TABLE[suit_tier() + 1].get("suit_mat", suit_tier())
 
 
 func can_buy(id: String) -> bool:
 	if maxed(id) or coins < cost(id):
 		return false
-	if id == "suit" and mats[suit_tier()] <= 0:
+	if id == "suit" and mats[suit_material()] <= 0:
 		return false
 	if RECIPES.has(id) and lvl(id) == 0 and mats[RECIPES[id]] <= 0:
 		return false
@@ -729,7 +734,7 @@ func show_upgrades() -> void:
 func pay(id: String) -> void:
 	coins -= cost(id)
 	if id == "suit":
-		mats[suit_tier()] -= 1
+		mats[suit_material()] -= 1
 	elif RECIPES.has(id) and lvl(id) == 0:
 		mats[RECIPES[id]] -= 1
 	upgrades[id].level += 1
@@ -1037,7 +1042,7 @@ func night_over() -> void:
 
 func recipe_material(id: String) -> int:
 	if id == "suit" and not maxed(id):
-		return suit_tier()
+		return suit_material()
 	return int(RECIPES[id]) if RECIPES.has(id) and lvl(id) == 0 else -1
 
 
