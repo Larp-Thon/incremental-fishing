@@ -65,7 +65,7 @@ func build_panel(hud: Node) -> void:
 	subtitle.add_theme_font_size_override("font_size", 18)
 	box.add_child(subtitle)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4  # 7 zonas en dos filas
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 14)
 	box.add_child(grid)

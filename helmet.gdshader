@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // Marco del casco de buzo: visor redondeado, aro metálico y panel de instrumentos abajo.
-// Cada tramo del traje (tier 0-5) refuerza el casco: aro más grueso, más tornillos, filo interior y, al final, tornillos que brillan.
+// Cada tramo del traje (tier 0-6, uno por zona) refuerza el casco: aro más grueso, más tornillos, filo interior y, desde el 5, tornillos que brillan.
 // Sobre el cristal: viñeta roja de presión, vaho de la respiración y gotas al salir del agua.
 
 uniform vec3 rim_color : source_color = vec3(0.8, 0.6, 0.25);
@@ -42,7 +42,7 @@ void fragment() {
 	float bd = length(bq) / (0.009 + 0.0008 * ft);
 	float bolt = smoothstep(1.0, 0.8, bd);
 	metal = mix(metal, rim_color * (1.35 - 0.6 * smoothstep(-0.5, 0.8, bq.y / max(length(bq), 0.0001)) * step(0.4, bd)) , bolt);
-	metal += rim_color * bolt * smoothstep(0.6, 0.0, bd) * step(4.5, ft) * 1.2;  // tramo 5: tornillos encendidos
+	metal += rim_color * bolt * smoothstep(0.6, 0.0, bd) * step(4.5, ft) * 1.2;  // tramos 5 y 6: tornillos encendidos
 	vec3 col = mix(vec3(0.0, 0.02, 0.04), metal, rim);
 	col = mix(col, vec3(0.06, 0.07, 0.09), body);
 	float a = max(max(body, rim), shade);

@@ -28,7 +28,7 @@ func run() -> void:
 	check(main.tool == 1, "sonar is a selectable tool")
 	main.sonar_system.open()
 	check(main.sonar_system.panel.visible and main.player.locked, "sonar screen opens and locks the diver")
-	check(main.sonar_system.buttons.size() == 23, "sonar lists every sellable species")
+	check(main.sonar_system.buttons.size() == 26, "sonar lists every sellable species")
 	main.sonar_system.launch(3)
 	var contacts: Array = main.sonar_system.contacts
 	check(not main.sonar_system.panel.visible and not main.player.locked, "choosing a species closes the screen")
@@ -107,7 +107,7 @@ func run() -> void:
 	for angle in [0.0, 1.7, -2.6]:
 		check(world.zone_at(world.polar(angle, 30.0)) == 0 and world.zone_at(world.polar(angle, 100.0)) == 1 and world.zone_at(world.polar(angle, 380.0)) == 5, "zones are rings in every direction")
 		check(absf(world.polar(angle, 235.0).y + 78.0) < 3.0 and absf(world.polar(angle, 380.0).y + 118.0) < 3.0, "floor deepens 20 m per ring")
-	check(world.wall(0, -300) == 0.0 and world.wall(0, -460) > 0.9 and world.wall(460, 0) > 0.9, "outer cliff closes the world")
+	check(world.wall(0, -300) == 0.0 and world.wall(0, -540) > 0.9 and world.wall(540, 0) > 0.9, "outer cliff closes the world")
 	# --- Milestone 10: zonas por datos ---
 	var decor_zones := {}
 	for c in world.get_children():
@@ -117,6 +117,12 @@ func run() -> void:
 	for p in world.pickups:
 		mat_zones[p.get_meta("zone")] = true
 	check(decor_zones.size() == main.ZONES and mat_zones.size() == main.ZONES, "every zone gets its decor and its material from the zone table")
+	check(world.zone_at(world.polar(0.3, 460.0)) == 6 and world.wall(0, -460) == 0.0 and mat_zones.has(6), "the ruins ring lies beyond the Latido, with its relics")
+	var ruin_fish := {}
+	for f in get_nodes_in_group("fish"):
+		if f.species.zone == 6:
+			ruin_fish[f.species_id] = true
+	check(ruin_fish.has(25) and ruin_fish.has(26) and ruin_fish.has(27) and main.SPECIES[27].get("legend", false), "the ruins have two species and their legendary catch")
 	main.player.position = world.sites.reef
 	main.player.velocity = Vector3.ZERO
 	main.player._process(0.016)

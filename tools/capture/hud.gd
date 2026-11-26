@@ -12,11 +12,12 @@ func run() -> void:
 	for id in ["sonar", "lamp", "scooter"]:
 		main.upgrades[id].level = 1
 	main.lamp_on = true
-	main.mats = [3, 2, 1, 1, 1, 1]  # la lista de materiales con sus iconos
+	main.mats.fill(1)  # la lista de materiales con sus iconos, todos a la vez
+	main.mats[0] = 3
 	main.player.position = Vector3(10, -12, -30)
-	for tier in 6:
+	for tier in main.ZONES:
 		main.upgrades.suit.level = tier * 5
 		for i in 20:
 			await process_frame
-		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[-1] + "/m7_helmet_%d.png" % tier)
+		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[-1] + "/helmet_%d.png" % tier)
 	quit()

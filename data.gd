@@ -14,8 +14,8 @@
 #     gap: distancia mínima a los materiales y a los sitios. tilt: inclinación al azar (0 = solo gira en Y).
 #     solid: colisión (caja para rock_* y ruin_*). tint, glow: color y brillo de la pieza.
 #     carry: las primeras piezas llevan el material de la zona a carry · altura de la pieza.
-const ZONES := 6  # = ZONE_TABLE.size() (GDScript no lo pliega en constante; main._ready lo comprueba)
-const EDGE := 420.0  # radio del acantilado exterior que cierra el mundo
+const ZONES := 7  # = ZONE_TABLE.size() (GDScript no lo pliega en constante; main._ready lo comprueba)
+const EDGE := 500.0  # radio del acantilado exterior que cierra el mundo
 const ZONE_TABLE := [
 	{name = "Bajío", ring = 0.0, ground = Color(0.86, 0.78, 0.58), helmet = Color(0.8, 0.6, 0.25), suit_cost = 0, area = 11400.0,
 		water = [Color(0.12, 0.6, 0.68), Color(1.0, 0.92, 0.78), 0.028, 0.0],  # turquesa claro, luz cálida
@@ -58,6 +58,19 @@ const ZONE_TABLE := [
 		decor = [
 			{ids = ["crystal"], n = 50, size = [Vector3(1, 4, 1), Vector3(2.5, 14, 2.5)], gap = 4.0, tilt = 0.3, solid = true, tint = Color(0.6, 0.45, 1.0), glow = 0.3},
 			{ids = [], n = 5, density = 0.2, gap = 3.0, carry = 1.0},
+		]},
+	# Más allá del Latido: la ciudad de quienes vivían junto a él. Glifos rosas como su luz; sin linterna casi no se ve.
+	{name = "Ruinas", ring = 420.0, ground = Color(0.24, 0.23, 0.21), helmet = Color(0.95, 0.5, 0.75), suit_cost = 12000, area = 5400.0,
+		water = [Color(0.005, 0.03, 0.035), Color(0.45, 0.9, 0.85), 0.03, 0.06],  # casi negro con un tinte verde azulado
+		material = {name = "Reliquia", color = Color(1.0, 0.48, 0.78)},
+		decor = [
+			{ids = ["ruin_tile"], n = 20, size = [1.0, 1.6]},
+			{ids = ["ruin_altar"], n = 5, density = 0.25, size = [0.9, 1.1], gap = 3.0, carry = 1.4},
+			{ids = ["ruin_column"], n = 12, size = [Vector3(1.4, 6, 1.4), Vector3(1.9, 10, 1.9)], gap = 6.0, solid = true},
+			{ids = ["ruin_stump"], n = 12, size = [Vector3(1.4, 2, 1.4), Vector3(1.9, 4, 1.9)], gap = 5.0, solid = true},
+			{ids = ["ruin_block"], n = 15, size = [Vector3(1.5, 1, 1.5), Vector3(3, 2, 3)], gap = 4.0, tilt = 0.2, solid = true},
+			{ids = ["ruin_arch"], n = 4, size = [0.8, 1.2], gap = 8.0},
+			{ids = ["ruin_head"], n = 3, size = [0.8, 1.3], gap = 6.0},
 		]},
 ]
 
@@ -105,6 +118,10 @@ const SPECIES := [
 	{name = "Morena ancestral", rarity = "Legendario", value = 1200, zone = 3, color = Color(0.3, 0.9, 0.5), big = 3.0, glow = 0.8, count = 1, legend = true, site = "cave", behavior = "hide", resistance = 5, regen = 10.0, desc = "Duerme en la cueva de cristal y solo asoma unos segundos."},
 	{name = "Calamar gigante", rarity = "Legendario", value = 3500, zone = 4, color = Color(0.85, 0.15, 0.25), big = 3.4, glow = 0.5, count = 1, legend = true, dark = true, resistance = 6, regen = 8.0, desc = "Desaparece con la luz: hay que cazarlo a oscuras entre las fumarolas."},
 	{name = "Leviatán", rarity = "Legendario", value = 12000, zone = 5, color = Color(0.5, 0.3, 1.0), big = 4.5, glow = 1.0, count = 1, legend = true, behavior = "ambush", bite = 10.0, resistance = 8, regen = 7.0, desc = "El señor de la fosa. Ocho arponazos sin darle un respiro."},
+	# Ruinas (zona 7), con su captura legendaria.
+	{name = "Pez hacha", rarity = "Épico", value = 600, zone = 6, color = Color(0.8, 0.85, 0.92), big = 0.9, glow = 0.8, count = 18, school = true, behavior = "shy", desc = "Plateado y fino como una hoja. Nada en bancos entre las columnas de las ruinas."},
+	{name = "Pez ogro", rarity = "Legendario", value = 1500, zone = 6, color = Color(0.35, 0.22, 0.18), big = 1.6, glow = 0.3, count = 4, behavior = "ambush", resistance = 3, bite = 7.0, desc = "Colmillos tan largos que no puede cerrar la boca. Embiste desde detrás de las estatuas."},
+	{name = "Pez remo", rarity = "Legendario", value = 30000, zone = 6, color = Color(0.85, 0.88, 0.95), big = 4.5, glow = 0.6, count = 1, legend = true, behavior = "shy", flee = 8.0, resistance = 9, regen = 9.0, desc = "Una cinta de plata de diez metros con cresta roja. Ondula entre los arcos y no se deja alcanzar."},
 ]
 
 # Diario del Nereida: notas repartidas por los anillos (posiciones en world.build_sites).
