@@ -35,7 +35,8 @@ func play(header: String, rows: Array, footer: String) -> void:
 		stage = Control.new()  # capa sobre el panel: aquí caen los peces del recuento
 		stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		main.shop.add_child(stage)
-		home = main.shop.position
+	if not (shake_tween and shake_tween.is_running()):
+		home = main.shop.position  # en cada recuento: la ventana pudo cambiar de tamaño desde el anterior
 	for child in stage.get_children():
 		child.queue_free()
 	tween = main.create_tween()
@@ -210,6 +211,6 @@ func clear() -> void:
 		return
 	for child in stage.get_children():
 		child.queue_free()
-	if shake_tween:
+	if shake_tween and shake_tween.is_running():  # solo un temblor a medias deja el panel fuera de sitio
 		shake_tween.kill()
-	main.shop.position = home
+		main.shop.position = home

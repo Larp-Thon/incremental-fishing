@@ -20,9 +20,9 @@ func setup(owner_node: Node) -> void:
 	main.shop.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	main.shop.offset_left = -470
 	main.shop.offset_right = 470
-	main.shop.offset_top = -285
-	main.shop.offset_bottom = 285
-	main.shop.custom_minimum_size = Vector2(940, 570)
+	main.shop.offset_top = -306  # acaba por encima del panel inferior (Console empieza 60 px sobre el borde)
+	main.shop.offset_bottom = 254
+	main.shop.custom_minimum_size = Vector2(940, 560)
 	main.get_node("HUD/Shop/Margin/Upgrades/Buttons").hide()
 	materials = RichTextLabel.new()
 	materials.bbcode_enabled = true

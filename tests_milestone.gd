@@ -257,6 +257,9 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	check(main.shop.size.x <= root.get_visible_rect().size.x, "terminal fits viewport width")
+	check(main.shop.get_global_rect().end.y <= main.get_node("HUD/Console").get_global_rect().position.y, "terminal leaves the bottom panel visible")
+	main.player._process(0.01)  # sin ventana el ratón nunca queda capturado: el giro sigue en espera
+	check(main.player.settle > 0.0, "mouse look waits after the mouse is captured")
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://terminal-preview.png")

@@ -7,6 +7,7 @@ var locked := false  # la terminal abierta bloquea el control
 var sens := 0.003
 var kick := 0.0  # retroceso del disparo (1 = recién disparado)
 var shake := 0.0  # sacudida de la cámara
+var settle := 0.0  # segundos sin girar tras capturar el ratón: el primer evento trae el salto del cursor al centro
 
 @onready var main := get_parent()
 @onready var cam: Camera3D = $Camera
@@ -15,7 +16,7 @@ var shake := 0.0  # sacudida de la cámara
 func _unhandled_input(event: InputEvent) -> void:
 	if locked:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and settle <= 0.0:
 		rotation.y -= event.relative.x * sens
 		rotation.x = clampf(rotation.x - event.relative.y * sens, -1.5, 1.5)
 	elif event is InputEventMouseButton and event.pressed:
@@ -24,6 +25,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # En _process y no en _physics_process: el arpón y la cámara se leen cada frame y así no hay tirones.
 func _process(delta: float) -> void:
+	settle = 0.12 if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED else maxf(settle - delta, 0.0)
 	var wish := Vector3.ZERO
 	if not locked:
 		wish = basis * Vector3(Input.get_axis("left", "right"), 0.0, Input.get_axis("forward", "back"))
