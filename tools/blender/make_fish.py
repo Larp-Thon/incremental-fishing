@@ -554,6 +554,26 @@ SPECIES = [
 		pat=[("lateral", 0.5, 0.025, "#d4b8ff", False, True), ("row", 0.18, 16, 0.12, 0.95, 0.016, "#d4b8ff", True), ("mouth", 0.14, 0.45, "#0b0620"), ("scales", "#1e1043", 0.07)],
 		fins=[lambda f: dorsal(f, 0.1, 0.95, 0.2, spikes=11, back_h=0.45), lambda f: tail(f, "spade", 0.26, 0.2), lambda f: pectoral(f, 0.18, 0.28, 0.9, -0.3, 0.14),
 			lambda f: mouth_teeth(f, 0.1, -1, 5, 0.05, 1.5), lambda f: horns(f)]),
+	# 25 Pez hacha (ruinas): alto, finísimo y plateado, con fotóforos en el vientre y ojos grandes
+	F(L=0.82, y0=0.5, prof=P(H=0.62, W=0.07, peak=0.32, snout=0.6, ped=0.12, nose=0.25, back=0.55, belly=1.45), eye=(0.11, 0.45, 0.075, 0.75), rigid=0.4,
+		colors=dict(back="#4a5566", belly="#e8eef5", fin="#b8c4d2", tail="#9aa8b8", accent="#dfe8f2", glow="#9ff0ff"),
+		pat=[("shade", 0.6), ("band", 0.55, 0.65, "#cfd9e6", 0.04), ("lines", 5, "#aab6c4", 0.01, (0.25, 0.85)),
+			("row", 0.06, 10, 0.12, 0.8, 0.02, "#9ff0ff", True), ("row", 0.18, 7, 0.2, 0.7, 0.016, "#9ff0ff", True)],
+		fins=[lambda f: tail(f, "fork", 0.24, 0.13), lambda f: dorsal(f, 0.45, 0.6, 0.1, tip=0.2), lambda f: dorsal(f, 0.55, 0.85, 0.05, side=-1, tip=0.2),
+			lambda f: pectoral(f, 0.25, 0.12, 0.9)]),
+	# 26 Pez ogro (ruinas): cabezón, oscuro y con colmillos que no le dejan cerrar la boca
+	F(L=1.0, y0=0.6, prof=P(H=0.5, W=0.26, peak=0.22, snout=0.5, ped=0.16, nose=0.55, wpeak=0.18), sides=10, eye=(0.14, 0.6, 0.03, 0.6), rigid=0.4,
+		colors=dict(back="#2b1c18", belly="#5a3a30", fin="#3a2620", tail="#3a2620", accent="#1a100c", glow="#ffb080"),
+		pat=[("mottle", "#1a0f0c", 0.08, 0.55, 21), ("scales", "#22150f", 0.05), ("mouth", 0.22, 0.48, "#080404")],
+		fins=[lambda f: tail(f, "fork", 0.24, 0.14), lambda f: dorsal(f, 0.42, 0.72, 0.08, tip=0.3), lambda f: dorsal(f, 0.62, 0.8, 0.06, side=-1),
+			lambda f: pectoral(f, 0.3, 0.13, 1.0, -0.2), lambda f: mouth_teeth(f, 0.2, -1, 3, 0.09, 1.6)]),
+	# 27 Pez remo (legendaria de las ruinas): cinta larga plateada con la aleta dorsal roja de punta a punta y cresta
+	F(L=2.4, y0=1.15, prof=P(H=0.2, W=0.05, peak=0.08, snout=0.7, ped=0.0, nose=0.35, samples=EEL), sides=6, eye=(0.04, 0.5, 0.032, 0.7), rigid=0.08,
+		colors=dict(back="#8b97a8", belly="#e8edf3", fin="#e0283c", tail="#e0283c", accent="#e0283c", glow="#ffffff"),
+		pat=[("shade", 0.5), ("bars", 18, "#5c6878", 0.12, 0.1, 0.95, 0.4, (0.35, 0.95)), ("spots", "#3d4656", 40, 0.016, (0.3, 0.95), (0.08, 0.95), 31),
+			("mouth", 0.04, 0.45, "#2a2f38")],
+		fins=[lambda f: dorsal(f, 0.06, 1.0, 0.09, tip=0.5, back_h=0.9), lambda f: dorsal(f, 0.0, 0.07, 0.4, spikes=5, back_h=0.6), lambda f: pectoral(f, 0.1, 0.06, 0.6),
+			lambda f: oar_rays(f)]),
 ]
 
 
@@ -620,6 +640,15 @@ def horns(f):
 	hw = f.prof(0.1)[2]
 	for sx in (1, -1):
 		f.cone((sx * hw * 0.5, y, top * 0.8), (sx * 0.08, -0.26, 0.14), 0.045, "accent")
+
+
+def oar_rays(f):  # radios pélvicos del pez remo: dos varillas largas con una paleta roja en la punta
+	bot = f.prof(0.08)[1]
+	y = f.y(0.08)
+	for sx in (1, -1):
+		pts = [(sx * 0.01, y, -bot * 0.9), (sx * 0.03, y - 0.12, -bot - 0.1), (sx * 0.05, y - 0.3, -bot - 0.16)]
+		f.tube(pts, [0.006, 0.005, 0.004], 3, "accent")
+		f.blob(pts[-1], 0.02, "accent", (1, 1.8, 0.6), 1)
 
 
 # ---------------------------------------------------------------- textura

@@ -55,6 +55,8 @@ COLORS = {  # nombre: (color, brillo)
 	"heart": ("#ff5aa8", 1), "heart_vein": ("#ffd0ea", 1), "heart_root": ("#6a1f48", 0.35),
 	"pearl": ("#fffaf0", 0.8), "spine": ("#c27aff", 0.8), "black_pearl": ("#4a55c8", 0.8), "mat_crystal": ("#4dffe6", 1),
 	"mat_sulfur": ("#ffe633", 0.9), "abyss": ("#9a5cff", 1), "abyss_dark": ("#2a1650", 0.4),
+	# ruinas (zona 7): piedra tallada y glifos que brillan con el rosa del Latido
+	"ruin_stone": ("#9a927e", 0), "ruin_dark": ("#6b6456", 0), "ruin_moss": ("#4d6248", 0), "glyph": ("#ff7ac8", 1),
 }
 NAMES = list(COLORS)
 assert len(NAMES) <= (SIZE // CELL) ** 2 // 4, "la paleta no cabe"
@@ -999,7 +1001,7 @@ def note():  # cápsula estanca del Nereida clavada en el fondo; origen en el su
 	return p.build()
 
 
-def materials():  # material recogible de cada zona (mat_0..mat_5, índice de world.MATERIALS); unos 0.45 m, centrados en el origen
+def materials():  # material recogible de cada zona (mat_0..mat_6, índice de world.MATERIALS); unos 0.45 m, centrados en el origen
 	out = []
 	p = Prop("mat_0", 60)  # perla
 	p.ball((0, 0, 0), 0.2, "pearl", subdiv=2)
@@ -1031,7 +1033,126 @@ def materials():  # material recogible de cada zona (mat_0..mat_5, índice de wo
 	p.cyl((0, 0.0, 0), (0, 0.3, 0), 0.15, 0.0, "abyss", 5)
 	p.ball((0, 0.0, 0), 0.08, "crystal_core")
 	out.append(p.build())
+	out.append(relic())
 	return out
+
+
+# ---------------------------------------------------------------- ruinas (zona 7, más allá del Latido)
+
+def ruin_column(name, seed, broken):  # unitaria (1 m): world.gd la estira en alto; plinto, fuste estriado con banda de glifos y capitel
+	p = Prop(name, seed)
+	rng = p.rng
+	p.box((0, 0.03, 0), (1.0, 0.06, 1.0), "ruin_dark")
+	p.cyl((0, 0.06, 0), (0, 0.1, 0), 0.46, 0.4, "ruin_stone", 12)
+	top = rng.uniform(0.5, 0.75) if broken else 0.9
+	p.lathe([(0, 0.1), (0.36, 0.1), (0.34, top), (0, top)], "ruin_stone", 16, wob=lambda i, k: 1.0 - 0.09 * (k % 2))  # estrías
+	band = 0.42 if broken else 0.55
+	p.cyl((0, band, 0), (0, band + 0.035, 0), 0.355, color="glyph", sides=16)
+	if broken:  # rotura irregular y tambores caídos al pie
+		for k in range(5):
+			a = k * 1.3
+			p.lump((0.2 * math.cos(a), top, 0.2 * math.sin(a)), (0.3, rng.uniform(0.04, 0.12), 0.3), ["ruin_stone", "ruin_dark"], 0.3)
+		for k in range(2):
+			a = rng.uniform(0, 2 * math.pi)
+			c = Vector((0.9 * math.cos(a), 0.08, 0.9 * math.sin(a)))
+			d = Vector((-math.sin(a), 0, math.cos(a))) * 0.3
+			p.cyl(c - d, c + d, 0.34, color="ruin_stone", sides=10)
+	else:
+		p.cyl((0, top, 0), (0, top + 0.04, 0), 0.36, 0.48, "ruin_stone", 12)
+		p.box((0, 0.97, 0), (1.05, 0.06, 1.05), "ruin_stone")
+	for k in range(4):  # musgo en la base
+		a = k * 1.7 + 0.3
+		p.lump((0.45 * math.cos(a), 0.05, 0.45 * math.sin(a)), (0.3, 0.06, 0.3), "ruin_moss", 0.3)
+	return p.build()
+
+
+def ruin_block(seed=82):  # unitaria: sillar tallado con glifos en una cara y una esquina rota
+	p = Prop("ruin_block", seed)
+	p.box((0, 0.5, 0), (1.0, 1.0, 1.0), "ruin_stone")
+	p.box((0, 0.94, 0), (1.04, 0.12, 1.04), "ruin_dark")  # moldura
+	for k in range(6):  # glifos de la cara +Z
+		x, y = -0.3 + (k % 3) * 0.3, 0.3 + (k // 3) * 0.32
+		p.box((x, y, 0.5), (0.12 if k % 2 else 0.06, 0.16, 0.03), "glyph")
+	p.lump((0.42, 0.9, -0.42), (0.35, 0.3, 0.35), "ruin_dark", 0.3)
+	p.lump((0, 1.0, 0), (0.7, 0.06, 0.7), "ruin_moss", 0.4)
+	return p.build()
+
+
+def ruin_arch():  # arco de 8 m a tamaño real (no se escala ni choca): dos pilares, dovelas y clave con glifo
+	p = Prop("ruin_arch", 83)
+	rng = p.rng
+	for sx in (-1, 1):
+		p.box((sx * 3.4, 0.25, 0), (1.8, 0.5, 1.8), "ruin_dark")
+		for j in range(5):  # sillares del pilar, un poco desplazados
+			p.box((sx * 3.4 + rng.uniform(-0.05, 0.05), 0.5 + 1.1 * j + 0.55, rng.uniform(-0.05, 0.05)), (1.3, 1.05, 1.3), rng.choice(["ruin_stone", "ruin_stone", "ruin_dark"]))
+		p.box((sx * 3.4, 6.15, 0), (1.6, 0.3, 1.6), "ruin_stone")  # imposta
+	n = 9
+	for k in range(n):  # dovelas sobre un semicírculo de radio 3,4
+		a = math.pi * (k + 0.5) / n
+		c = Vector((3.4 * math.cos(a), 6.3 + 3.4 * math.sin(a), 0))
+		p.box(c, (1.15, 1.1, 1.2), "glyph" if k == n // 2 else rng.choice(["ruin_stone", "ruin_dark"]), r=(0, 0, math.degrees(a) - 90))
+	for k in range(6):  # algas colgando y musgo
+		x = rng.uniform(-3.5, 3.5)
+		top = 6.3 + math.sqrt(max(0.0, 3.4 * 3.4 - x * x)) - 0.4
+		p.tube([(x, top, 0.5), (x + 0.1, top - 0.8, 0.6), (x - 0.1, top - 1.6, 0.55)], [0.07, 0.05, 0.0], "ruin_moss", 3)
+	for sx in (-1, 1):
+		p.lump((sx * 3.4, 0.5, 0.9), (1.0, 0.4, 0.6), "ruin_moss", 0.3)
+	return p.build()
+
+
+def ruin_head():  # cabeza de estatua de 3 m medio enterrada y ladeada; los ojos brillan con los glifos
+	p = Prop("ruin_head", 84)
+	B = rot((8, 25, 16))
+
+	def at(x, y, z):
+		return (B @ Vector((x, y, z, 1))).to_3d() + Vector((0, 0.6, 0))
+
+	p.box(at(0, 1.2, 0), (2.0, 2.4, 2.0), "ruin_stone", basis=B)  # cara y cráneo
+	p.box(at(0, 2.55, 0), (2.3, 0.5, 2.3), "ruin_dark", basis=B)  # tocado
+	p.box(at(0, 2.95, 0), (1.5, 0.4, 1.5), "ruin_stone", basis=B)
+	p.box(at(0, 1.75, 1.02), (1.8, 0.22, 0.2), "ruin_dark", basis=B)  # cejas
+	for sx in (-1, 1):
+		p.box(at(sx * 0.45, 1.45, 1.0), (0.42, 0.2, 0.08), "glyph", basis=B)  # ojos
+		p.box(at(sx * 1.08, 1.2, 0), (0.18, 0.9, 0.6), "ruin_dark", basis=B)  # orejas
+	p.box(at(0, 1.05, 1.12), (0.36, 0.7, 0.3), "ruin_stone", basis=B)  # nariz
+	p.box(at(0, 0.5, 1.02), (0.8, 0.12, 0.08), "ruin_dark", basis=B)  # boca
+	p.lump((0, 0.25, 0), (3.0, 0.7, 2.8), ["silt", "ruin_moss"], 0.25)  # arena que la entierra
+	return p.build()
+
+
+def ruin_altar():  # pedestal escalonado; el material de la zona va encima, a 1,4 m (carry de la tabla)
+	p = Prop("ruin_altar", 85)
+	p.box((0, 0.125, 0), (1.7, 0.25, 1.7), "ruin_dark")
+	p.box((0, 0.65, 0), (1.1, 0.8, 1.1), "ruin_stone")
+	p.box((0, 1.12, 0), (1.4, 0.16, 1.4), "ruin_stone")
+	for k in range(4):  # un glifo por cara
+		a = k * math.pi / 2
+		p.box((0.56 * math.sin(a), 0.7, 0.56 * math.cos(a)), (0.3, 0.36, 0.03), "glyph", r=(0, math.degrees(a), 0))
+	p.lump((0.6, 0.3, 0.5), (0.5, 0.25, 0.4), "ruin_moss", 0.3)
+	return p.build()
+
+
+def ruin_tile():  # losas del suelo de la ciudad, medio hundidas en la arena
+	p = Prop("ruin_tile", 86)
+	rng = p.rng
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			if rng.random() < 0.2:
+				continue
+			p.box((i * 1.3 + rng.uniform(-0.08, 0.08), rng.uniform(-0.04, 0.03), j * 1.3 + rng.uniform(-0.08, 0.08)), (1.2, 0.16, 1.2),
+				rng.choice(["ruin_stone", "ruin_stone", "ruin_dark", "ruin_moss"]), r=(rng.uniform(-3, 3), rng.uniform(-4, 4), rng.uniform(-3, 3)))
+	return p.build()
+
+
+def relic():  # mat_6, Reliquia: tablilla de piedra con glifos encendidos por las dos caras
+	p = Prop("mat_6", 66)
+	p.box((0, -0.04, 0), (0.3, 0.3, 0.06), "ruin_stone")
+	p.cyl((0, 0.11, -0.03), (0, 0.11, 0.03), 0.15, color="ruin_stone", sides=10)
+	for s in (-1, 1):
+		for k in range(5):
+			x, y = -0.08 + (k % 3) * 0.08, 0.1 - (k // 3) * 0.12
+			p.box((x, y, s * 0.032), (0.05 if k % 2 else 0.03, 0.07, 0.01), "glyph")
+	return p.build()
 
 
 def torch():  # linterna de buceo; solo se usa para el icono de la barra de herramientas
@@ -1048,7 +1169,8 @@ def torch():  # linterna de buceo; solo se usa para el icono de la barra de herr
 
 DECOR = [coral_a, coral_b, coral_c, coral_d, lambda: shell_model("clam", "clam", "clam_in"), lambda: shell_model("oyster", "oyster", "oyster_in"),
 	urchin, kelp, lambda: rock("rock_a", 40, True), lambda: rock("rock_b", 41, False), lambda: rock("rock_c", 43, True),
-	lambda: worms("worms_red", "worm_red"), lambda: worms("worms_cyan", "worm_cyan"), anemone, vent, sulfur, crystal]
+	lambda: worms("worms_red", "worm_red"), lambda: worms("worms_cyan", "worm_cyan"), anemone, vent, sulfur, crystal,
+	lambda: ruin_column("ruin_column", 80, False), lambda: ruin_column("ruin_stump", 81, True), ruin_block, ruin_arch, ruin_head, ruin_altar, ruin_tile]
 
 
 # ---------------------------------------------------------------- vista previa y exportación
