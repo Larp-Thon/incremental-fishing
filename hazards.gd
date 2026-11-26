@@ -1,9 +1,11 @@
 extends Node3D
+const PROPS := preload("res://props.gd")
 var main: Node
 var jellyfish: Array[Node3D] = []
 var clock := 0.0
 var current_force := Vector3.ZERO
 var warning: Label
+var currents := []  # {center, dir}: franja de 20 x 14 x 10 m que empuja a lo largo de dir
 
 func setup(owner_node: Node) -> void:
 	main = owner_node
@@ -14,58 +16,51 @@ func setup(owner_node: Node) -> void:
 	warning.add_theme_constant_override("outline_size", 4)
 	main.get_node("HUD").add_child(warning)
 	for zone in range(1, 6):
-		for i in 4:
+		for i in main.world.many(zone, 4, 0.25):
 			var jelly := Node3D.new()
 			add_child(jelly)
 			jelly.position = main.world.spot(zone) + Vector3.UP * 7.0
 			jelly.set_meta("home", jelly.position)
-			var mesh := SphereMesh.new()
-			mesh.radius = 0.7
-			mesh.height = 0.8
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.85, 0.4, 0.95, 0.7)
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.emission_enabled = true
-			mat.emission = Color(0.4, 0.1, 0.6)
-			mesh.material = mat
-			var bell := MeshInstance3D.new()
-			bell.mesh = mesh
-			jelly.add_child(bell)
-			for n in 5:
-				var strand := MeshInstance3D.new()
-				var tube := CylinderMesh.new()
-				tube.top_radius = 0.035
-				tube.bottom_radius = 0.02
-				tube.height = 1.6
-				tube.material = mat
-				strand.mesh = tube
-				strand.position = Vector3(cos(n * TAU / 5) * 0.35, -0.9, sin(n * TAU / 5) * 0.35)
-				jelly.add_child(strand)
+			var model := PROPS.add(jelly, "jelly_sting")
+			model.scale = Vector3.ONE * 0.7
+			model.set_instance_shader_parameter("glow", 0.5)
+			model.set_instance_shader_parameter("phase", randf() * TAU)
 			jellyfish.append(jelly)
 	# Las corrientes se reconocen por partículas que indican su dirección.
+	# Corrientes repartidas por los anillos, a 7 m del fondo y en dirección al azar.
+	var bead_mesh := SphereMesh.new()
+	bead_mesh.radius = 0.09
+	bead_mesh.height = 0.18
+	var bead_mat := StandardMaterial3D.new()
+	bead_mat.albedo_color = Color(0.4, 0.9, 1)
+	bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bead_mesh.material = bead_mat
 	for zone in range(1, 6):
-		for i in 12:
-			var bead := MeshInstance3D.new()
-			var mesh := SphereMesh.new()
-			mesh.radius = 0.09
-			mesh.height = 0.18
-			bead.mesh = mesh
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.4, 0.9, 1)
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			bead.material_override = mat
-			var z: float = -(main.world.BOUNDS[zone] + main.world.BOUNDS[zone + 1]) * 0.5
-			bead.position = Vector3(-8 + i * 1.4, -18 - zone * 20 + 7, z)
-			bead.set_meta("current", true)
-			add_child(bead)
+		for c in main.world.many(zone, 1, 0.25):
+			var angle := randf() * TAU
+			var current := {center = main.world.spot(zone) + Vector3.UP * 7.0, dir = Vector3(cos(angle), 0, sin(angle))}
+			currents.append(current)
+			for i in 12:
+				var bead := MeshInstance3D.new()
+				bead.mesh = bead_mesh
+				bead.position = current.center + current.dir * (-8 + i * 1.4)
+				bead.set_meta("current", current)
+				add_child(bead)
+
+
+# Posición dentro de la franja de la corriente: x a lo largo, y en altura, z a lo ancho.
+func local(current: Dictionary, pos: Vector3) -> Vector3:
+	var d: Vector3 = pos - current.center
+	return Vector3(d.dot(current.dir), d.y, d.dot(current.dir.cross(Vector3.UP)))
+
 
 func flow_at(pos: Vector3) -> Vector3:
 	if pos.y >= 0:
 		return Vector3.ZERO
-	for zone in range(1, 6):
-		var z: float = -(main.world.BOUNDS[zone] + main.world.BOUNDS[zone + 1]) * 0.5
-		if absf(pos.z - z) < 7 and absf(pos.x) < 10 and absf(pos.y - (-18 - zone * 20 + 7)) < 5:
-			return Vector3(2.5 if zone % 2 == 0 else -2.5, 0, 0)
+	for current in currents:
+		var l := local(current, pos)
+		if absf(l.x) < 10 and absf(l.z) < 7 and absf(l.y) < 5:
+			return current.dir * 2.5
 	return Vector3.ZERO
 
 func _process(delta: float) -> void:
@@ -85,8 +80,8 @@ func _process(delta: float) -> void:
 		warning.text = "CORRIENTE LATERAL · nada fuera de la franja luminosa"
 	for bead in get_children():
 		if bead.has_meta("current"):
-			var flow: Vector3 = flow_at(bead.position)
-			bead.position.x += flow.x * delta
-			if absf(bead.position.x) > 9:
-				bead.position.x *= -0.95
+			var current: Dictionary = bead.get_meta("current")
+			bead.position += current.dir * 2.5 * delta
+			if local(current, bead.position).x > 9:
+				bead.position -= current.dir * 17.1  # vuelve al principio de la franja
 

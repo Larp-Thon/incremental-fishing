@@ -4,8 +4,9 @@ extends Node3D
 # shortcut: impacto por distancia contra el grupo "fish" (sin física); cambiar a Area3D si hay cientos de peces.
 # El terreno y el decorado sólido sí paran la lanza (rayo contra la física).
 
+const PROPS := preload("res://props.gd")
 enum { HELD, OUT, BACK }
-const HAND := Vector3(0.3, -0.26, -0.8)  # posición del fusil respecto a la cámara
+const HAND := Vector3(0.27, -0.2, -0.75)  # posición del fusil respecto a la cámara
 const TIP := Vector3(0, 0, -1.2)
 
 var state := HELD
@@ -22,16 +23,14 @@ var tick := 0.0  # segundos hasta el siguiente clic del carrete
 
 
 func _ready() -> void:
-	var steel := Color(0.78, 0.8, 0.83)
-	add_part(self, cyl(0.015, 0.015, 1.0), Vector3(0, 0, -0.5), steel)  # vara
-	add_part(self, cyl(0.0, 0.045, 0.25), Vector3(0, 0, -1.075), steel)  # punta
-
+	PROPS.add(self, "spear")
 	gun.position = HAND
-	add_part(gun, box(Vector3(0.05, 0.06, 0.5)), Vector3.ZERO, Color(0.15, 0.17, 0.2))  # cañón
-	add_part(gun, box(Vector3(0.05, 0.16, 0.06)), Vector3(0, -0.1, 0.17), Color(0.95, 0.45, 0.15))  # empuñadura
+	PROPS.add(gun, "speargun")  # fusil con la mano enguantada del buzo
 	player.add_child(gun)
 
-	rope.mesh = box(Vector3(0.012, 0.012, 1.0))
+	var line := BoxMesh.new()
+	line.size = Vector3(0.012, 0.012, 1.0)
+	rope.mesh = line
 	rope.material_override = rope_mat
 	rope.top_level = true
 	add_child(rope)
@@ -40,33 +39,6 @@ func _ready() -> void:
 func reset() -> void:
 	state = HELD
 	hooked = null
-
-
-func cyl(top: float, bottom: float, height: float) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = height
-	c.radial_segments = 6
-	return c
-
-
-func box(size: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = size
-	return b
-
-
-func add_part(parent: Node3D, mesh: PrimitiveMesh, pos: Vector3, color: Color) -> void:
-	var m := MeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mesh.material = mat
-	m.mesh = mesh
-	m.position = pos
-	if mesh is CylinderMesh:
-		m.rotation.x = -PI / 2.0  # el eje Y del cilindro pasa a apuntar hacia delante (-Z)
-	parent.add_child(m)
 
 
 func _process(delta: float) -> void:

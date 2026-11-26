@@ -11,6 +11,12 @@ var bubble_age: Array[float] = []
 var bubble_cursor := 0
 var bubble_wait := 0.0
 var shafts: Array[MeshInstance3D] = []
+var shaft_mat: ShaderMaterial
+
+const SHAFT_COUNT := 22
+const SHAFT_LENGTH := 45.0
+const SHAFT_REACH := 40.0  # radio alrededor del buzo donde viven los haces
+const SHAFT_TILT := Vector2(0.3, 0.12)  # inclinación común (x, z): todos vienen del mismo sol
 
 @onready var main := get_parent()
 @onready var player: Node3D = main.get_node("Player")
@@ -48,24 +54,36 @@ func _ready() -> void:
 		bubbles.append(b)
 		bubble_age.append(0.0)
 
-	# Volúmenes transparentes que sugieren la luz que cae desde la superficie.
-	var shaft_mesh := CylinderMesh.new()
-	shaft_mesh.top_radius = 3.0
-	shaft_mesh.bottom_radius = 7.0
-	shaft_mesh.height = 26.0
-	shaft_mesh.radial_segments = 12
-	var shaft_mat := StandardMaterial3D.new()
-	shaft_mat.albedo_color = Color(0.55, 0.86, 1.0, 0.055)
-	shaft_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shaft_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shaft_mesh.material = shaft_mat
-	for pos in [Vector3(-18, -12, -30), Vector3(12, -11, -55), Vector3(2, -10, -90)]:
+	# Haces de luz desde la superficie: conos abiertos con un shader aditivo, inclinados como el sol.
+	# Se reciclan alrededor del buzo, igual que las motas.
+	shaft_mat = ShaderMaterial.new()
+	shaft_mat.shader = preload("res://light_shaft.gdshader")
+	for i in SHAFT_COUNT:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = randf_range(0.25, 0.8)
+		mesh.bottom_radius = mesh.top_radius * randf_range(1.5, 2.5)
+		mesh.height = SHAFT_LENGTH
+		mesh.radial_segments = 16
+		mesh.rings = 1
+		mesh.cap_top = false
+		mesh.cap_bottom = false
+		mesh.material = shaft_mat
 		var shaft := MeshInstance3D.new()
-		shaft.mesh = shaft_mesh
-		shaft.position = pos
+		shaft.mesh = mesh
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shaft.set_instance_shader_parameter("seed", randf() * 50.0)
 		add_child(shaft)
+		place_shaft(shaft, randf_range(0.0, SHAFT_REACH))
 		shafts.append(shaft)
 
+
+# Coloca un haz con la boca en la superficie, a "dist" metros del buzo en horizontal.
+func place_shaft(shaft: MeshInstance3D, dist: float) -> void:
+	var a := randf() * TAU
+	shaft.rotation = Vector3(SHAFT_TILT.x, 0.0, SHAFT_TILT.y)
+	var down := shaft.basis * Vector3.DOWN
+	var top := Vector3(player.position.x + cos(a) * dist, -0.3, player.position.z + sin(a) * dist)
+	shaft.position = top + down * SHAFT_LENGTH * 0.5
 
 func _process(delta: float) -> void:
 	var under: bool = main.playing and player.position.y < 0.0
@@ -74,9 +92,13 @@ func _process(delta: float) -> void:
 		p.position.y += sin(Time.get_ticks_msec() * 0.001 + p.position.x) * delta * 0.08
 		if p.position.distance_to(player.position) > 38.0:
 			p.position = player.position + Vector3(randf_range(-24.0, 24.0), randf_range(-15.0, 15.0), randf_range(-24.0, 24.0))
+	# Su fuerza sigue a la luz del sol: se apagan al bajar, de noche y con tormenta.
+	shaft_mat.set_shader_parameter("strength", 0.15 * clampf(main.sun.light_energy * 1.4, 0.0, 1.0))
 	for shaft in shafts:
-		shaft.visible = under and player.position.y > -30.0
-		shaft.rotation.y += delta * 0.015
+		shaft.visible = under and player.position.y > -55.0
+		var flat := Vector2(shaft.position.x - player.position.x, shaft.position.z - player.position.z)
+		if flat.length() > SHAFT_REACH + 15.0:
+			place_shaft(shaft, randf_range(SHAFT_REACH * 0.6, SHAFT_REACH))
 
 	bubble_wait -= delta
 	if under and bubble_wait <= 0.0:

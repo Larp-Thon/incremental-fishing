@@ -16,7 +16,14 @@ func run() -> void:
 	main.playing = true
 	main.upgrades.sonar.level = 3
 	main.player.position = Vector3(0, -10, 0)
+	main.upgrades.lamp.level = 1
+	main.lamp_on = true
+	await process_frame
+	var ahead: Vector3 = main.cam.global_position - main.cam.global_basis.z * 10.0
+	var behind: Vector3 = main.cam.global_position + main.cam.global_basis.z * 10.0
+	check(main.lit_by_lamp(ahead) and not main.lit_by_lamp(behind), "helmet lamp lights only what is in front")
 	var fishes: Array = get_nodes_in_group("fish")
+	check(main.fish_meshes.size() == main.SPECIES.size() and main.fish_meshes.all(func(m): return m.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR), "every species has its Blender model with swim weights")
 	main.select_tool(1)
 	check(main.tool == 1, "sonar is a selectable tool")
 	main.sonar_system.open()
@@ -37,7 +44,7 @@ func run() -> void:
 	var material_count: int = main.world.pickups.size()
 	main.world.pickups.pop_back().queue_free()
 	main.world.respawn_pickups()
-	check(material_count == 37 and main.world.pickups.size() == 37, "materials respawn every day")
+	check(material_count > 37 and main.world.pickups.size() == material_count, "materials respawn every day")
 	var fish = contacts[0].fish.get_ref()
 	var old_generation: int = fish.generation
 	fish.respawn()
@@ -46,6 +53,14 @@ func run() -> void:
 	fish.hidden = false
 	check(not fish.take_harpoon_hit(1) and fish.hp == 2, "one hit removes one resistance")
 	check(fish.take_harpoon_hit(2) and fish.hooked, "net finishes resistant fish")
+	var swimmer = fishes[0]
+	var wall: Node3D = main.world.prop("box", Vector3(0, -8, -42), Vector3(6, 6, 0.5), Color.WHITE, 0.0, Vector3.ZERO, true)
+	await physics_frame
+	await physics_frame
+	swimmer.position = Vector3(0, -5, -40)
+	var moved: Vector3 = swimmer.position + swimmer.blocked(Vector3(0, 0, -3))
+	check(moved.z > -41.75, "fish do not swim through solid scenery")
+	wall.queue_free()
 	main.records.clear()
 	main.record_capture(0, 2.5, 12)
 	main.record_capture(0, 1.0, 20)
@@ -77,8 +92,9 @@ func run() -> void:
 	hider.conceal_time = 0
 	hider._process(0.01)
 	check(not hider.hidden and hider.visible, "fish reemerges and is catchable")
-	check(main.hazards.flow_at(Vector3(0, -31, -65)) != Vector3.ZERO, "current affects its band")
-	check(main.hazards.flow_at(Vector3(30, -31, -65)) == Vector3.ZERO, "current has escape area")
+	var band: Dictionary = main.hazards.currents[0]
+	check(main.hazards.flow_at(band.center) == band.dir * 2.5, "current affects its band")
+	check(main.hazards.flow_at(band.center + band.dir.cross(Vector3.UP) * 9.0) == Vector3.ZERO, "current has escape area")
 	main.bag.clear()
 	main.bag_cash.clear()
 	for i in main.bag_capacity():
@@ -86,16 +102,29 @@ func run() -> void:
 	check(not main.store_catch(0, 1), "bag refuses overflow")
 	# --- Milestone 5: mundo y contenido ---
 	var world = main.world
-	check(world.wall(-75, -68) == 0.0 and world.wall(-75, -30) > 0.5, "secret reef opens the west wall only at its entrance")
-	check(world.wall(75, -145) == 0.0 and world.sites.has("wreck"), "cave alcove and wreck exist")
-	main.player.position = Vector3(-80, -30, -68)
+	check(world.zone_at(world.sites.reef) == 1 and world.zone_at(world.sites.wreck) == 2 and world.zone_at(world.sites.cave) == 3, "sites sit in their zones")
+	# --- Milestone 6: mapa radial ---
+	for angle in [0.0, 1.7, -2.6]:
+		check(world.zone_at(world.polar(angle, 30.0)) == 0 and world.zone_at(world.polar(angle, 100.0)) == 1 and world.zone_at(world.polar(angle, 380.0)) == 5, "zones are rings in every direction")
+		check(absf(world.polar(angle, 235.0).y + 78.0) < 3.0 and absf(world.polar(angle, 380.0).y + 118.0) < 3.0, "floor deepens 20 m per ring")
+	check(world.wall(0, -300) == 0.0 and world.wall(0, -460) > 0.9 and world.wall(460, 0) > 0.9, "outer cliff closes the world")
+	main.player.position = world.sites.reef
 	main.player.velocity = Vector3.ZERO
 	main.player._process(0.016)
-	check(absf(main.player.position.x + 80.0) < 0.5, "diver can swim inside the reef")
-	main.player.position = Vector3(62.9, -10, -30)
-	main.player.velocity = Vector3(100, 0, 0)
+	check(main.player.position.distance_to(world.sites.reef) < 0.5, "diver can swim inside the reef")
+	main.player.position = Vector3(0, -100, -405)
+	main.player.velocity = Vector3(0, 0, -100)
 	main.player._process(0.1)
-	check(main.player.position.x < 63.5, "canyon wall stops the diver")
+	check(-main.player.position.z < world.edge(0, -420) + 4.0, "outer cliff stops the diver")
+	main.player.position = Vector3(300, -60, 0)
+	var roamer = fishes.filter(func(f): return f.species_id == 11 and is_instance_valid(f))[0]
+	roamer.position = Vector3(-380, -100, 0)
+	roamer.check = 0.0
+	roamer._process(0.01)
+	check(world.zone_at(roamer.position) == 5 and roamer.position.distance_to(main.player.position) < 140.0, "far fish reappear in their ring near the diver")
+	roamer._process(2.1)
+	check(roamer.generation == 2 or roamer.position.distance_to(main.player.position) < 140.0, "repopulated fish stay put")
+	main.player.position = Vector3(0, -10, 0)
 	check(world.notes.size() == 8, "eight journal notes in the world")
 	main.collect_note(world.notes[0])
 	check(main.notes == [0] and world.notes.size() == 7, "collecting a note stores it")
@@ -110,13 +139,15 @@ func run() -> void:
 	main._process(0.1)
 	check(main.oxygen == 2.0, "oxygen refills at the surface")
 	check(not get_nodes_in_group("fish").any(func(f): return f.species.get("night", false)), "no nocturnal species by day")
+	main._process(0.01)
+	var day_fog: float = main.env.fog_density
 	main.clock = main.DAY_SECONDS
 	main._process(0.01)
 	check(main.night and main.hunter.visible, "nightfall releases the hunter")
 	check(get_nodes_in_group("fish").any(func(f): return f.species.get("night", false)), "night brings nocturnal species")
 	main.clock = main.DAY_SECONDS + main.DUSK
 	main._process(0.01)
-	check(is_equal_approx(main.env.fog_density, 0.04) and main.sun.light_energy < 0.5, "night dims the light")
+	check(is_equal_approx(main.env.fog_density, day_fog) and main.sun.light_energy < 0.5, "night dims the light")
 	main.player.position = Vector3(0, -10, -40)
 	main.hunter.position = main.player.position + Vector3(0, 0, -6)
 	check(main.hunter.harpooned(main.player.position, main.hunter.position) and main.hunter.stun > 0.0, "harpoon stuns the hunter")
@@ -168,7 +199,7 @@ func run() -> void:
 	check(main.playing and not main.shop.visible and not main.player.locked, "closing the terminal resumes the dive")
 	main.start_day("storm")
 	main._process(0.01)
-	check(is_equal_approx(main.env.fog_density, 0.07), "storm thickens the fog")
+	check(is_equal_approx(main.env.fog_density, main.WATER[0][2] * 1.75), "storm thickens the fog")
 	check(not get_nodes_in_group("fish").any(func(f): return f.species.get("night", false)), "nocturnal species only at night")
 	main.start_day("migration")
 	check(get_nodes_in_group("fish").filter(func(f): return f.species_id == main.migrant).size() == main.SPECIES[main.migrant].count * 2, "migration doubles a species")

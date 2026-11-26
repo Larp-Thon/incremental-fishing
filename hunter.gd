@@ -16,13 +16,11 @@ var growl := 0.0
 
 func setup(owner_node: Node) -> void:
 	main = owner_node
-	var body := Color(0.06, 0.07, 0.09)
-	part(SphereMesh.new(), Vector3.ZERO, Vector3(1.6, 1.3, 4.2), body)  # cuerpo
-	part(PrismMesh.new(), Vector3(0, 1.0, 0.3), Vector3(0.15, 1.2, 1.4), body)  # aleta dorsal
-	part(PrismMesh.new(), Vector3(0, 0, 2.4), Vector3(0.15, 1.8, 1.2), body, Vector3(PI / 2.0, 0, 0))  # cola
-	part(BoxMesh.new(), Vector3(0, -0.35, -1.75), Vector3(1.0, 0.12, 0.5), Color(0.8, 0.8, 0.75), Vector3.ZERO, 0.3)  # dientes
+	const SIZE := 5.0
+	main.fauna.model(self, "hunter", SIZE, 0.6)
+	var eye: Vector3 = main.fauna.hunter_eye * SIZE
 	for side in [-1.0, 1.0]:  # ojos rojos que se ven a través de la niebla
-		part(SphereMesh.new(), Vector3(0.55 * side, 0.25, -1.4), Vector3.ONE * 0.28, Color(1.0, 0.1, 0.05), Vector3.ZERO, 4.0)
+		part(SphereMesh.new(), Vector3(eye.x * side, eye.y, eye.z), Vector3.ONE * 0.22, Color(1.0, 0.1, 0.05), Vector3.ZERO, 4.0)
 	hide()
 
 

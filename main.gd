@@ -9,8 +9,16 @@ const FISH := preload("res://fish.gd")
 const ZONE := 20.0  # metros por zona
 const ZONES := 6
 const MAX_DEPTH := ZONE * ZONES
-const SHALLOW := Color(0.1, 0.55, 0.7)
-const DEEP := Color(0.0, 0.01, 0.04)
+# Agua de cada zona: color del agua y la niebla, color de la luz ambiental, densidad de niebla y luz ambiental mínima
+# (la que queda cuando el sol ya no llega). Se mezcla de una zona a la siguiente según la profundidad.
+const WATER := [
+	[Color(0.12, 0.6, 0.68), Color(1.0, 0.92, 0.78), 0.028, 0.0],  # bajío: turquesa claro, luz cálida
+	[Color(0.06, 0.36, 0.34), Color(0.75, 1.0, 0.7), 0.036, 0.0],  # algas: verde azulado
+	[Color(0.035, 0.16, 0.27), Color(0.6, 0.75, 1.0), 0.044, 0.02],  # roquedal: azul pizarra
+	[Color(0.015, 0.07, 0.13), Color(0.4, 0.95, 0.9), 0.04, 0.05],  # jardín luminoso: añil con luz cian
+	[Color(0.09, 0.035, 0.02), Color(1.0, 0.5, 0.25), 0.058, 0.07],  # fumarolas: agua turbia y rojiza
+	[Color(0.022, 0.004, 0.05), Color(0.65, 0.45, 1.0), 0.034, 0.05],  # fosa: negro violeta
+]
 const START := Vector3(0, 0.8, 0)
 const POWER_SECONDS := 8.0
 const SPEED_BOOST := 1.8
@@ -74,22 +82,22 @@ const SPECIES := [
 	{name = "Pez víbora", rarity = "Épico", value = 180, zone = 3, color = Color(0.7, 1.0, 0.4), big = 1.2, glow = 1.4, count = 6, night = true, behavior = "ambush", resistance = 2, desc = "Caza de noche en el jardín luminoso. Embiste sin dudar."},
 	# Capturas legendarias: una por zona.
 	{name = "Mero gigante", rarity = "Legendario", value = 40, zone = 0, color = Color(0.55, 0.45, 0.3), big = 2.6, glow = 0.3, count = 1, legend = true, resistance = 4, regen = 8.0, desc = "El abuelo del bajío. Lento, pero aguanta cuatro arponazos seguidos."},
-	{name = "Pez vela", rarity = "Legendario", value = 120, zone = 1, color = Color(0.25, 0.4, 0.95), big = 2.4, glow = 0.4, count = 1, legend = true, behavior = "shy", flee = 9.0, resistance = 3, regen = 12.0, desc = "El más rápido del cañón. Sin sedal largo o vehículo no lo alcanzas."},
+	{name = "Pez vela", rarity = "Legendario", value = 120, zone = 1, color = Color(0.25, 0.4, 0.95), big = 2.4, glow = 0.4, count = 1, legend = true, behavior = "shy", flee = 9.0, resistance = 3, regen = 12.0, desc = "El más rápido de estas aguas. Sin sedal largo o vehículo no lo alcanzas."},
 	{name = "Tiburón del pecio", rarity = "Legendario", value = 400, zone = 2, color = Color(0.6, 0.65, 0.7), big = 3.2, glow = 0.3, count = 1, legend = true, site = "wreck", behavior = "ambush", bite = 8.0, resistance = 5, regen = 8.0, desc = "Guarda el barco hundido y embiste a quien se acerca."},
 	{name = "Morena ancestral", rarity = "Legendario", value = 1200, zone = 3, color = Color(0.3, 0.9, 0.5), big = 3.0, glow = 0.8, count = 1, legend = true, site = "cave", behavior = "hide", resistance = 5, regen = 10.0, desc = "Duerme en la cueva de cristal y solo asoma unos segundos."},
 	{name = "Calamar gigante", rarity = "Legendario", value = 3500, zone = 4, color = Color(0.85, 0.15, 0.25), big = 3.4, glow = 0.5, count = 1, legend = true, dark = true, resistance = 6, regen = 8.0, desc = "Desaparece con la luz: hay que cazarlo a oscuras entre las fumarolas."},
 	{name = "Leviatán", rarity = "Legendario", value = 12000, zone = 5, color = Color(0.5, 0.3, 1.0), big = 4.5, glow = 1.0, count = 1, legend = true, behavior = "ambush", bite = 10.0, resistance = 8, regen = 7.0, desc = "El señor de la fosa. Ocho arponazos sin darle un respiro."},
 ]
 
-# Diario del Nereida: notas repartidas por el cañón (posiciones en world.build_sites).
+# Diario del Nereida: notas repartidas por los anillos (posiciones en world.build_sites).
 const NOTES := [
-	{title = "Bitácora del Nereida · 1", text = "Día 3. El hidrófono capta un pulso regular que sube del fondo del cañón. No es un animal ni una máquina nuestra. Mañana bajamos."},
+	{title = "Bitácora del Nereida · 1", text = "Día 3. El hidrófono capta un pulso regular que sube del fondo, más allá de los anillos. No es un animal ni una máquina nuestra. Mañana bajamos."},
 	{title = "Bitácora del Nereida · 2", text = "Tras las algas de la pared oeste hay una grieta. Dentro, un arrecife intacto, lleno de color. El pulso se oye también ahí, más débil."},
 	{title = "Bitácora del Nereida · 3", text = "Los peces mandarín solo viven en este rincón. Marta dice que la señal los calma. A mí me quita el sueño."},
 	{title = "Bitácora del Nereida · 4", text = "La tormenta partió el Nereida y se fue a pique sobre el roquedal. Seguimos con los trajes: el pulso viene de más abajo."},
 	{title = "Bitácora del Nereida · 5", text = "En la pared este del jardín luminoso se abre una cueva de cristal. Algo enorme duerme dentro. Los cristales vibran al ritmo del pulso."},
 	{title = "Bitácora del Nereida · 6", text = "El calor de las fumarolas funde los sellos del traje. Ya solo quedo yo. El pulso se siente en el pecho."},
-	{title = "Bitácora del Nereida · 7", text = "La fosa. Las agujas de cristal apuntan todas al mismo sitio, al final del cañón. No me queda aire para volver. Ha valido la pena."},
+	{title = "Bitácora del Nereida · 7", text = "La fosa. Las agujas de cristal apuntan todas al mismo sitio, al borde de la fosa. No me queda aire para volver. Ha valido la pena."},
 	{title = "El Latido", text = "Un corazón de cristal del tamaño de una casa, latiendo con luz. Lleva aquí más tiempo que el mar. Ahora tú también lo has visto."},
 ]
 
@@ -105,8 +113,8 @@ var upgrades := {
 	reach = {name = "Sedal", desc = "+4 m de alcance del arpón", base = 12, growth = 1.6, level = 0},
 	reel = {name = "Carrete", desc = "+25% velocidad de disparo y recogida", base = 20, growth = 1.7, level = 0},
 	bag = {name = "Almacén de captura", desc = "+5 peces de capacidad", base = 35, growth = 1.75, level = 0, max = 10},
-	scooter = {name = "Scooter submarino", desc = "Velocidad x1,7 · batería 25 s", base = 220, growth = 1.0, level = 0, max = 1},
-	sub = {name = "Minisubmarino", desc = "Velocidad x2,2 · batería 50 s", base = 1800, growth = 1.0, level = 0, max = 1},
+	scooter = {name = "Scooter submarino", desc = "Velocidad x1,7 · batería 25 s", base = 600, growth = 1.0, level = 0, max = 1},
+	sub = {name = "Minisubmarino", desc = "Velocidad x2,2 · batería 50 s", base = 4500, growth = 1.0, level = 0, max = 1},
 	lamp = {name = "Linterna", desc = "Ilumina el entorno cercano", base = 90, growth = 1.8, level = 0, max = 3},
 	sonar = {name = "Sonar", desc = "Herramienta de mano: elige una especie y lanza sondas · 1 objetivo y +5 s de marca por nivel", base = 160, growth = 1.8, level = 0, max = 3},
 	net = {name = "Arpón de red", desc = "Cada impacto cuenta como 2 arponazos", base = 280, growth = 1.0, level = 0, max = 1},
@@ -160,13 +168,13 @@ var vehicle_active := false
 var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar
 var passive_caught := 0
 var vehicle_mesh: Node3D
-var lamp_light: OmniLight3D
+var lamp_light: SpotLight3D
 var mats := [0, 0, 0, 0, 0, 0]  # materiales sin gastar, por zona (world.MATERIALS)
 var oxygen := 0.0
 var air_time := 0.0  # powerup: segundos restantes sin gastar oxígeno
 var speed_time := 0.0  # powerup: segundos restantes de velocidad extra
 var buttons := {}
-var fish_mesh := SphereMesh.new()
+var fish_meshes: Array[Mesh] = []  # una por especie: art/fish/fish.glb, generado con tools/blender/make_fish.py
 var toast_tween: Tween
 var hint_tween: Tween
 var settings := {sens = 0.003, volume = 0.8, binds = {}}
@@ -186,7 +194,7 @@ var save_path := "user://save_auto.json" if automated else "user://save.json"
 @onready var harpoon: Node3D = $Harpoon
 @onready var station: Node3D = $Station
 @onready var world: Node3D = $World
-@onready var mats_label: Label = $HUD/Mats
+@onready var mats_label: RichTextLabel = $HUD/Mats
 @onready var sun: DirectionalLight3D = $Sun
 @onready var env: Environment = $WorldEnvironment.environment
 @onready var helmet: ColorRect = $HUD/Helmet
@@ -202,6 +210,7 @@ var save_path := "user://save_auto.json" if automated else "user://save.json"
 @onready var status: Label = $HUD/Alerts/Status
 @onready var power: Label = $HUD/Alerts/Power
 @onready var toast: Label = $HUD/Toast
+@onready var toast_icon: TextureRect = $HUD/Toast/Icon
 @onready var prompt: Label = $HUD/Prompt
 @onready var marker: Label = $HUD/Marker
 @onready var bag_label: RichTextLabel = $HUD/Bag
@@ -427,17 +436,21 @@ func _ready() -> void:
 	apply_settings()
 	hint_label.modulate.a = 0.0
 
-	fish_mesh.radial_segments = 8
-	fish_mesh.rings = 4
-	var fish_mat := ShaderMaterial.new()
-	fish_mat.shader = preload("res://fish.gdshader")
-	fish_mesh.material = fish_mat
+	var models := preload("res://art/fish/fish.glb").instantiate()
+	for id in SPECIES.size():
+		var fish_mat := ShaderMaterial.new()
+		fish_mat.shader = preload("res://fish.gdshader")
+		fish_mat.set_shader_parameter("tex", load("res://art/fish/tex/f%02d.png" % id))
+		var mesh: Mesh = models.get_node("f%02d" % id).mesh
+		mesh.surface_set_material(0, fish_mat)
+		fish_meshes.append(mesh)
+	models.free()
 	create_gear_visuals()
 	for module_id in ["aquarium", "lab", "traps"]:
 		station.add_module(module_id, lvl(module_id))
 	station.add_module("warehouse", lvl("bag"))
 	for id in trophies:
-		station.add_trophy(SPECIES[id].zone, SPECIES[id].color)
+		station.add_trophy(SPECIES[id].zone, fish_meshes[id])
 	lamp_light.visible = lvl("lamp") > 0
 
 	terminal = preload("res://terminal.gd").new()
@@ -534,11 +547,27 @@ func play_day_intro() -> void:
 	title_tween.parallel().tween_property(clock_label, "scale", Vector2.ONE, 0.7)
 
 
+# Si un punto queda dentro del haz de la linterna encendida.
+func lit_by_lamp(pos: Vector3) -> bool:
+	if not (lamp_light and lamp_light.is_visible_in_tree()):
+		return false
+	var to := pos - lamp_light.global_position
+	return to.length() < lamp_light.spot_range and -lamp_light.global_basis.z.dot(to.normalized()) > cos(deg_to_rad(lamp_light.spot_angle + 8.0))
+
+
 func create_gear_visuals() -> void:
-	lamp_light = OmniLight3D.new()
-	lamp_light.light_color = Color(0.75, 0.92, 1.0)
-	lamp_light.light_energy = 2.2
-	lamp_light.omni_range = 20.0
+	# Foco del casco: un cono hacia delante, no un halo alrededor del buzo.
+	lamp_light = SpotLight3D.new()
+	lamp_light.light_color = Color(0.85, 0.95, 1.0)
+	lamp_light.light_energy = 6.0
+	lamp_light.spot_attenuation = 0.7
+	lamp_light.spot_angle_attenuation = 1.6  # borde suave
+	lamp_light.position = Vector3(0.0, 0.15, 0.0)
+	var spill := OmniLight3D.new()  # rebote corto para ver la mano y el arpón
+	spill.light_color = lamp_light.light_color
+	spill.light_energy = 0.6
+	spill.omni_range = 2.5
+	lamp_light.add_child(spill)
 	lamp_light.visible = false
 	cam.add_child(lamp_light)
 	vehicle_mesh = preload("res://vehicle.gd").new()
@@ -566,7 +595,7 @@ func spawn_fish(nocturnal := false) -> void:
 		var leader: Node3D = null
 		for i in SPECIES[id].count * (2 if id == migrant else 1):
 			var f: MeshInstance3D = FISH.new()
-			f.mesh = fish_mesh
+			f.mesh = fish_meshes[id]
 			f.species_id = id
 			f.species = SPECIES[id]
 			if SPECIES[id].get("school", false):  # cardúmenes de 6: el primero guía y el resto le sigue
@@ -620,7 +649,6 @@ func start_day(forced := "") -> void:
 	player.locked = false
 	shop.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	helmet.material.set_shader_parameter("rim_color", SUIT_COLORS[floori(float(lvl("suit")) / 5.0)])
 	playing = true
 	refresh_bag()
 	var news := ""
@@ -629,7 +657,7 @@ func start_day(forced := "") -> void:
 	play_day_intro()
 	if news != "":
 		show_toast(news.strip_edges(), Color.WHITE)
-	hint("start", "Nada hacia delante y baja por el cañón: cuanto más hondo, más valen los peces. Clic para disparar.\nEntrega la captura en la estación con E para cobrarla. El oxígeno se recarga en la superficie.")
+	hint("start", "Aléjate de la estación en cualquier dirección: el fondo baja en anillos y cuanto más hondo, más valen los peces. Clic para disparar.\nEntrega la captura en la estación con E para cobrarla. El oxígeno se recarga en la superficie.")
 
 
 # lost: motivo por el que se perdió la captura (vacío si se vendió con normalidad).
@@ -769,7 +797,7 @@ func drop_row(row: Dictionary, seconds: float) -> void:
 		var id: int = row.fish[i]
 		var count: int = maxi(1, delivered.get(id, 1))
 		var spot := Vector2(560.0 + 64.0 * i, y)
-		var icon := fish_icon(SPECIES[id].color, SPECIES[id].get("glow", 0.0) > 0.5)
+		var icon := fish_icon(id)
 		icon.position = spot
 		icon.scale = Vector2.ONE * 3.2
 		icon.modulate.a = 0.0
@@ -821,18 +849,19 @@ func land(spot: Vector2, row: Dictionary, first: bool) -> void:
 			stamp("¡LEGENDARIO!", row.color)
 
 
-func fish_icon(color: Color, glows: bool) -> Control:
+# Icono renderizado en Blender, centrado en el origen del Control para que gire y escale sobre sí mismo.
+func fish_icon(id: int) -> Control:
 	var icon := Control.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.draw.connect(func() -> void:
-		if glows:
-			icon.draw_circle(Vector2.ZERO, 20.0, Color(color, 0.25))
-		var body := PackedVector2Array()
-		for k in 12:
-			body.append(Vector2(cos(k * TAU / 12.0) * 15.0, sin(k * TAU / 12.0) * 8.0))
-		icon.draw_colored_polygon(body, color)
-		icon.draw_colored_polygon(PackedVector2Array([Vector2(12, 0), Vector2(22, -8), Vector2(22, 8)]), color.darkened(0.25))
-		icon.draw_circle(Vector2(-8, -2), 2.0, Color(0.05, 0.05, 0.1)))
+	if SPECIES[id].get("glow", 0.0) > 0.5:
+		icon.draw.connect(func() -> void: icon.draw_circle(Vector2.ZERO, 22.0, Color(SPECIES[id].color, 0.25)))
+	var pic := TextureRect.new()
+	pic.texture = load("res://art/fish/icons/f%02d.png" % id)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.size = Vector2(52, 26)
+	pic.position = -pic.size / 2.0
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.add_child(pic)
 	return icon
 
 
@@ -984,9 +1013,11 @@ func refresh_shop() -> void:
 	terminal.refresh()
 
 
-func show_toast(text: String, color: Color) -> void:
+func show_toast(text: String, color: Color, icon: Texture2D = null) -> void:
 	toast.text = text
-	toast.modulate = color
+	toast.add_theme_color_override("font_color", color)  # color en la fuente para no teñir el icono
+	toast.modulate = Color.WHITE
+	toast_icon.texture = icon
 	if toast_tween:
 		toast_tween.kill()
 	toast_tween = create_tween()
@@ -1016,7 +1047,7 @@ func catch_fish(fish: Node) -> void:
 			show_toast("%s · %s\n%.1f kg  ·  %d monedas · mercado %d%%" % [s.name, fish.catch_quality, fish.catch_weight, sold_for, int(100.0 * prices[fish.species_id] / maxf(float(s.value), 1.0))], RARITY[s.rarity])
 			if s.get("legend", false) and not fish.species_id in trophies:
 				trophies.append(fish.species_id)
-				station.add_trophy(s.zone, s.color)
+				station.add_trophy(s.zone, fish_meshes[fish.species_id])
 				show_toast("¡Captura legendaria! %s · %d monedas\nSu trofeo queda en la estación" % [s.name, sold_for], AMBER)
 			save_game()
 			refresh_bag()
@@ -1172,14 +1203,11 @@ func toggle_vehicle() -> void:
 		tool = 0  # las dos manos van al manillar: se dispara el arpón montado
 		show_toast("Minisubmarino activo" if lvl("sub") > 0 else "Scooter activo", CYAN)
 	else:
-		show_toast("Batería agotada · recarga en la superficie", AMBER)
+		show_toast("Batería agotada · recarga en la estación", AMBER)
 
 
 func current_zone() -> int:
-	for zone in range(5, -1, -1):
-		if -player.position.z >= world.BOUNDS[zone]:
-			return zone
-	return 0
+	return world.zone_at(player.position)
 
 
 func sale_price(fish: Node) -> int:
@@ -1294,11 +1322,12 @@ func _process(delta: float) -> void:
 				vehicle_active = false
 				vehicle_mesh.visible = false
 				show_toast("Batería agotada · el vehículo se apagó", AMBER)
-		elif y >= 0.0 and lvl("scooter") > 0:
+		elif near_station() and lvl("scooter") > 0:  # la batería solo se carga atracado en la estación
 			vehicle_battery = minf(vehicle_battery + delta * 2.0, max_vehicle_battery())
 		if lamp_light:
 			lamp_light.visible = lvl("lamp") > 0 and under and lamp_on
-			lamp_light.omni_range = 16.0 + 4.0 * lvl("lamp")
+			lamp_light.spot_range = 18.0 + 6.0 * lvl("lamp")
+			lamp_light.spot_angle = 22.0 + 4.0 * lvl("lamp")
 		air_time = maxf(air_time - delta, 0.0)
 		speed_time = maxf(speed_time - delta, 0.0)
 		if y >= 0.0:
@@ -1310,8 +1339,9 @@ func _process(delta: float) -> void:
 		# Respiración: se acelera con poco oxígeno.
 		breath -= delta
 		if y < 0.0 and breath <= 0.0:
-			breath = 1.1 if oxygen < LOW_OXYGEN else 3.5
-			sfx.play("breath", randf_range(0.9, 1.1))
+			var panting := oxygen < LOW_OXYGEN  # con poco aire: respiraciones más rápidas y cortas
+			breath = 1.7 if panting else 3.8
+			sfx.play("breath", randf_range(1.35, 1.45) if panting else randf_range(0.95, 1.05))
 		if over > 0.0:
 			hint("pressure", "Tu traje no aguanta esta presión: aquí el oxígeno se gasta más rápido.\nMejora el traje de presión para bajar más.")
 		if oxygen < LOW_OXYGEN:
@@ -1324,7 +1354,7 @@ func _process(delta: float) -> void:
 				world.pickups.erase(p)
 				p.queue_free()
 				var m: Dictionary = world.MATERIALS[zone]
-				show_toast("%s\nMaterial de mejoras  ·  tienes %d" % [m.name, mats[zone]], m.color)
+				show_toast("%s\nMaterial de mejoras  ·  tienes %d" % [m.name, mats[zone]], m.color, load("res://art/props/icons/mat_%d.png" % zone))
 				hint("mat", "Los materiales se gastan en la terminal: traje y recetas de equipo. Reaparecen cada día.")
 				sfx.play("pickup")
 				save_game()
@@ -1337,8 +1367,9 @@ func _process(delta: float) -> void:
 	# Bajo el agua: color de fondo + niebla, y cada vez menos luz. Fuera: cielo y sin niebla.
 	if was_under and not under:
 		helmet_wet = 1.0
+		helmet.material.set_shader_parameter("seed", randf() * 100.0)
 	was_under = under
-	helmet_wet = maxf(helmet_wet - delta * 0.33, 0.0)  # las gotas duran unos 3 s
+	helmet_wet = maxf(helmet_wet - delta * 0.22, 0.0)  # las gotas duran unos 4,5 s
 	cam.fov = lerpf(cam.fov, 82.0 if vehicle_active else 75.0, 4.0 * delta)
 	if under != env.fog_enabled:
 		env.fog_enabled = under
@@ -1346,14 +1377,21 @@ func _process(delta: float) -> void:
 	var t := clampf(depth / MAX_DEPTH, 0.0, 1.0)
 	var dark := clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0
 	var dim := lerpf(1.0, 0.4, dark) * (0.6 if event == "storm" else 1.0)  # noche y tormenta oscurecen
-	var c := SHALLOW.lerp(DEEP, sqrt(t)).darkened(1.0 - dim)
+	var zf := clampf(depth / ZONE - 0.5, 0.0, ZONES - 1.0)  # el centro de cada zona da su color puro
+	var wa: Array = WATER[int(zf)]
+	var wb: Array = WATER[mini(int(zf) + 1, ZONES - 1)]
+	zf -= int(zf)
+	var c: Color = wa[0].lerp(wb[0], zf).darkened(1.0 - dim)
 	env.background_color = c
 	env.fog_light_color = c
-	env.fog_density = 0.07 if event == "storm" else 0.04
+	env.fog_density = lerpf(wa[2], wb[2], zf) * (1.75 if event == "storm" else 1.0)
+	env.ambient_light_color = wa[1].lerp(wb[1], zf) if under else Color(0.6, 0.8, 0.9)
 	env.background_energy_multiplier = dim  # el cielo, fuera del agua
 	$Surface.mesh.material.set_shader_parameter("dim", dim)  # y el brillo de la superficie vista desde abajo
-	env.ambient_light_energy = lerpf(0.6, 0.12, t) * dim
-	sun.light_energy = lerpf(1.0, 0.05, t) * dim
+	# La luz cae deprisa con la profundidad: desde la zona 4 casi solo se ve con linterna o lo que brilla.
+	var light := pow(1.0 - t, 4.0)
+	env.ambient_light_energy = maxf(0.6 * light, lerpf(wa[3], wb[3], zf)) * dim
+	sun.light_energy = light * dim
 
 	# Casco: oxígeno, presión y zonas.
 	var blink := fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25
@@ -1377,6 +1415,9 @@ func _process(delta: float) -> void:
 	pressure_label.modulate = state if over > 0.0 else Color.WHITE
 	# Los efectos de visor ya están en el shader: solo se alimentan desde el estado real.
 	helmet.material.set_shader_parameter("danger", clampf(over / CRUSH_OVER, 0.0, 1.0))
+	var suit_look := mini(floori(float(lvl("suit")) / 5.0), SUIT_COLORS.size() - 1)  # el casco cambia en cuanto se compra el tramo
+	helmet.material.set_shader_parameter("rim_color", SUIT_COLORS[suit_look])
+	helmet.material.set_shader_parameter("tier", suit_look)
 	helmet.material.set_shader_parameter("haze", clampf((LOW_OXYGEN - oxygen) / LOW_OXYGEN, 0.0, 0.45) if under else 0.0)
 	helmet.material.set_shader_parameter("wet", helmet_wet)
 	gauge.depth = depth
@@ -1396,10 +1437,12 @@ func _process(delta: float) -> void:
 		power.text += "Aire infinito %ds   " % ceili(air_time)
 	if speed_time > 0.0:
 		power.text += "Velocidad extra %ds" % ceili(speed_time)
-	mats_label.text = ""
+	var mats_text := ""
 	for i in mats.size():
 		if mats[i] > 0:
-			mats_label.text += "%s x%d\n" % [world.MATERIALS[i].name, mats[i]]
+			mats_text += "[img=20x20]res://art/props/icons/mat_%d.png[/img] %s x%d\n" % [i, world.MATERIALS[i].name, mats[i]]
+	if mats_label.text != mats_text:  # no reanalizar el BBCode en cada fotograma
+		mats_label.text = mats_text
 
 	# Mantener E en la estación termina el día; soltar antes solo entrega.
 	if playing and near_station() and not player.locked and Input.is_action_pressed("use"):

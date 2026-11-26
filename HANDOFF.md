@@ -7,7 +7,8 @@ Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con
 - **Motor**: Godot 4.7.2 (Forward+), GDScript. Sin dependencias; el único asset externo es la fuente `Jersey10.ttf` (licencia OFL), aplicada como fuente global en `project.godot`.
 - **Cómo abrirlo**: importar `project.godot` en Godot y pulsar F5. La escena principal es `main.tscn`.
 - **Git**: repositorio activo en la rama `chatsito`.
-- **Estilo visual**: low-poly de colores planos, sin texturas. Todo el decorado se genera por código con cajas, esferas, conos y cilindros. La atmósfera (niebla, luz que baja con la profundidad, brillo de peces) hace el trabajo pesado.
+- **Estilo visual**: low-poly facetado en la línea de *How to Fish*. Los **peces** son modelos de Blender con textura pintada (lomo oscuro, vientre claro, rayas, manchas, fotóforos) y ojos saltones. Medusas, fusil con la mano del buzo, lanza, estación, módulos, peanas de trofeo, scooter, minisubmarino, sonar de mano, el decorado del fondo, los sitios (pecio, cueva, Latido), las notas y los materiales también salen de Blender, con caras de color plano tomadas de una paleta compartida. Las colisiones siguen siendo cajas y cilindros. La atmósfera (niebla, luz que baja con la profundidad, brillo de peces) hace el trabajo pesado.
+- **Arte generado**: `tools/blender/make_fish.py` crea los peces y la fauna (malla, textura, icono) y `tools/blender/make_props.py` los props. Se regeneran con `blender --background --factory-startup --python tools/blender/make_fish.py -- .` (o `make_props.py`; a este se le puede añadir una carpeta tras el `.` para guardar renders grandes de cada prop) y después hay que reimportar en Godot (`--headless --path . --import`).
 - **Principio de diseño**: las mejoras amplifican lo que el jugador hace con las manos, no lo reemplazan.
 
 ## Controles
@@ -37,7 +38,12 @@ Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con
 
 ### Mundo
 
-Un cañón con acantilados que baja en 6 terrazas hacia -Z (hacia delante, más allá de la estación). Cada zona es 20 m más honda que la anterior, con su decorado, sus peces y cinco materiales recogibles para mejoras y recetas.
+Mapa **radial**: la estación es el epicentro y el fondo baja en 6 anillos concéntricos en todas direcciones (`world.RINGS` = 0, 60, 130, 200, 270, 340, 420 m de radio). Cada anillo es 20 m más hondo que el anterior y tiene su decorado, sus peces y sus materiales. Un acantilado exterior ondulado cierra el mundo hacia los 420 m (`world.edge`). La zona se calcula por la distancia horizontal a la estación (`world.zone_at`).
+
+- **Densidad**: el decorado, los materiales, las medusas y las corrientes escalan con el área del anillo (`world.many`), con menos densidad que el cañón antiguo (40 % para el decorado y 20 % para los materiales). El decorado deja de dibujarse a 110 m (`DRAW`). En total salen unas 5700 piezas y 118 materiales, y el arranque tarda alrededor de 1 s.
+- **Peces que siguen al buzo**: los anillos exteriores son enormes, así que cada 2 s un pez comprueba si está a más de 100 m (`SLACK`) de lo más cerca que el buzo puede estar de su anillo. Si es así reaparece en su anillo, dentro de un arco de unos 70 m alrededor del rumbo del buzo y a más de 45 m de él. Los peces de sitio no se mueven. Junto a la estación sirve cualquier punto del anillo.
+- **Rastro y sitios**: las notas van hacia delante de la estación (ángulo 0, -Z) hasta el Latido, en el borde de la fosa. El arrecife (zona 2, a -70°) es un claro con una cortina circular de algas. El pecio está en la zona 3, a 10°. La cueva (zona 4, a 60°) tiene paredes de roca en tres lados y techo de losas, con la boca hacia +Z.
+- **Luz**: la luz del sol y la ambiental caen con `(1 - profundidad/120)^4`; la ambiental nunca baja de la mínima de su zona y toma el color de `main.WATER`. La zona 3 queda en penumbra; en las zonas 5 y 6 solo se ve lo que brilla y lo que alumbra la linterna.
 
 | Zona | Fondo | Decorado | Peces (valor) | Material |
 |---|---|---|---|---|
@@ -100,28 +106,37 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 |---|---|
 | `main.tscn` | Escena única: entorno, sol, superficie, mundo, estación, jugador, arpón y todo el HUD |
 | `main.gd` | Estado y reglas: especies, mejoras, días, presión, tienda, HUD. Es el archivo central |
-| `world.gd` | Terreno en terrazas (`floor_y`), entrantes laterales (`ALCOVES`), sitios y notas (`build_sites`), decorado por zona y materiales recogibles |
+| `world.gd` | Terreno en anillos (`floor_y`, `zone_at`, `edge`), sitios y notas (`build_sites`), decorado por zona escalado por área (`many`) y materiales recogibles |
 | `player.gd` | Cámara en primera persona, nado con inercia, límites del cañón y del fondo |
 | `harpoon.gd` | Lanza con sedal (estados HELD / OUT / BACK) y fusil en mano |
 | `fish.gd` | Pez: comportamientos, resistencia, peso y calidad de captura |
-| `station.gd` | Estación flotante: cubierta, cabina con ventanas, terminal (letrero TERMINAL), arco ámbar del muelle de entrega (ENTREGA) en la proa, mástil, foco y módulos/trofeos |
+| `station.gd` | Estación flotante: carga el modelo `station` y pone sus colisiones de caja, letreros TERMINAL y ENTREGA, foco, módulos (un modelo por nivel) y trofeos (el pez legendario, quieto, sobre su peana) |
 | `sfx.gd` | Efectos, música y ambientes sintetizados (superficie y bajo el agua) |
-| `juice.gd` | Partículas, burbujas y rayos de luz |
+| `juice.gd` | Partículas, burbujas y rayos de luz (22 haces inclinados que se reciclan alrededor del buzo y se apagan con la luz del sol) |
+| `light_shaft.gdshader` | Haz de luz aditivo: bordes suaves, franjas animadas, se diluye al bajar y cerca de la cámara. También es el haz ámbar de las notas (`world.beam`) |
 | `sonar.gd` | Sonar de mano: modelo, pantalla de especies por zona, sondas y marcas |
-| `vehicle.gd` | Modelo del scooter/minisubmarino en primera persona (manos, hélice, arpón montado) y piezas de equipo compartidas |
+| `vehicle.gd` | Scooter/minisubmarino en primera persona: casco (`scooter` o `minisub`), hélice que gira, manillar con las manos y arpón montado (`scooter_bars`) y la barra de batería |
 | `hotbar.gd` | Barra de herramientas del HUD |
-| `hazards.gd` | Medusas, corrientes y señales visuales de peligro |
-| `fauna.gd` | Fauna no pescable: tortugas, mantas, ballena y medusas luminosas |
+| `hazards.gd` | Medusas que pican (modelo `jelly_sting`), corrientes y señales visuales de peligro |
+| `props.gd` | Carga `art/props/props.glb` una vez y reparte los modelos con su material (`mesh`, `add`) |
+| `prop.gdshader` | Props opacos: color de la paleta por cara, facetado y brillo con máscara en el alfa. Por instancia: `tint` (tiñe) y `lit` (brillo extra); el material del alga activa `sway` (vaivén) |
+| `jelly.gdshader` | Medusas translúcidas: la campana late y los tentáculos ondean según la altura del vértice |
+| `art/props/` | `props.glb` (`jelly_sting`, `jelly_glow`, `spear`, `speargun`, `station`, `aquarium`, `lab`, `traps`, `warehouse`, `trophy`, `scooter`, `minisub`, `scooter_blades`, `scooter_bars`, `sonar`, los sitios `wreck`, `cave`, `heart`, la nota `note`, los materiales `mat_0`-`mat_5` (índice de `world.MATERIALS`) y el decorado: `coral_a`-`d`, `clam`, `oyster`, `urchin`, `kelp`, `rock_a`-`c`, `worms_red`, `worms_cyan`, `anemone`, `vent`, `sulfur`, `crystal`, más `torch`, solo para su icono), `palette.png` (256 px, hasta 256 colores), `preview.png` e `icons/` (iconos de 96 px del HUD) |
+| `tools/capture/` | Capturas con ventana: `gear.gd` (scooter, minisub, sonar, fusil) y `zones.gd` (decorado de cada zona, arrecife y cueva) `sites.gd` (pecio, cueva, Latido, nota de cerca y de lejos, y un material por zona) y `hud.gd` (casco de cada tramo con la barra de herramientas y la lista de materiales completas). `godot --path . --script tools/capture/zones.gd -- <carpeta>` |
+| `tools/blender/make_props.py` | Generador de los props: primitivas (caja, cilindro, torno, tubo, toro, prisma, bloque irregular `lump`), mano enguantada sobre un mango (`grip_hand`) en coordenadas de Godot y paleta de 4 tonos por color |
+| `fauna.gd` | Fauna no pescable: tortugas, mantas, ballena y medusas luminosas. Carga los modelos de `art/fauna/` (también el del cazador) y les da su movimiento de shader (`MOTION`) |
 | `hunter.gd` | Cazador nocturno: aparición, persecución, aturdido por el arpón y muerte del buzo |
 | `terminal.gd` | Mejoras agrupadas, requisitos, récords, enciclopedia de especies y diario |
 | `tests_milestone.gd` | Comprobaciones de integración de pesca, sonar, peligros y terminal |
 | `depth_gauge.gd` | Dibujo del indicador de zonas |
-| `fish.gdshader` | Ondulación de nado, facetado low-poly, color y brillo por instancia |
+| `fish.gdshader` | Textura pintada, ondulación de nado según el color de vértice (R = flexión, G = aleteo), facetado, tinte de variantes albina/dorada y brillo con máscara en el alfa |
+| `art/fish/` | `fish.glb` (un objeto `fNN` por índice de `SPECIES`), `tex/fNN.png` (textura; alfa 0,5-1 = máscara de brillo), `icons/fNN.png` (recuento y enciclopedia) y `preview.png` (hoja de contacto) |
+| `art/fauna/` | `fauna.glb` (tortuga, manta, ballena, cazador y el punto `hunter_eye`), `tex/` y `preview.png` |
+| `tools/blender/make_fish.py` | Generador de los peces en Blender 5.3: perfil del cuerpo, aletas, ojos, dientes, señuelos, calamares y pintura de la textura con numpy |
 | `water.gdshader` | Superficie del agua vista por arriba y por abajo |
-| `helmet.gdshader` | Marco del casco |
-| `kelp.gdshader` | Algas que se mecen |
+| `helmet.gdshader` | Marco del casco; gotas al salir del agua que refractan la pantalla como una lupa y dejan rastro (`seed` cambia en cada salida) |
 
-Para equilibrar, casi todo está en constantes al principio de `main.gd` (`SPECIES`, `NOTES`, `EVENTS`, `upgrades`, `SUIT_BASE_COST`, `BASE_SUPPORT`, `SUIT_STEP`) y de `world.gd` (`BOUNDS`, `ALCOVES`, `MATERIALS`).
+Para equilibrar, casi todo está en constantes al principio de `main.gd` (`SPECIES`, `NOTES`, `EVENTS`, `upgrades`, `SUIT_BASE_COST`, `BASE_SUPPORT`, `SUIT_STEP`) y de `world.gd` (`RINGS`, `MATERIALS`).
 
 **Las especies nuevas se añaden siempre al final de `SPECIES`**: récords y trofeos guardan el índice. Claves opcionales de una especie: `site` (vive en `world.sites`), `night`, `dark` (evita la linterna), `legend`, `regen`, `flee` (velocidad de huida), `bite` (daño de la embestida) y `desc` (enciclopedia).
 
@@ -135,11 +150,13 @@ Para equilibrar, casi todo está en constantes al principio de `main.gd` (`SPECI
 - **HUD pensado para ventanas de unos 1150 px de ancho o más**; en más estrecho el panel inferior puede cortarse.
 - El primer movimiento del ratón al arrancar puede girar la cámara de golpe.
 - `main.gd` acepta argumentos de arranque solo para capturas automáticas (`cam=x,y,z,pitch,yaw`, `catch`, `end`, `shop`, `event=storm|migration`, `night` (empieza ya de noche)). No afectan al juego normal.
-- **La cueva no es una cueva de terreno**: el suelo es un mapa de alturas, así que es un entrante en la pared con losas sólidas por techo. Se puede nadar por encima de las losas.
-- Los peces de sitio y la fauna no tienen colisión: pueden atravesar el pecio o las losas.
+- **La cueva no es una cueva de terreno**: el suelo es un mapa de alturas, así que la cueva son paredes de roca sueltas con losas sólidas por techo. Se puede nadar por encima de las losas.
+- Los peces que reaparecen junto al buzo son ejemplares nuevos (`respawn`): cambian de calidad y pierden las marcas del sonar. Para el jugador es invisible porque ocurre fuera de su vista.
+- Las especies con guarida mueven su refugio al reaparecer.
+- Los peces chocan con el terreno, el decorado sólido, el pecio, las losas y la estación (`fish.blocked`: un rayo por pez y fotograma; se deslizan por la superficie y, si chocan de frente, suben por encima). La fauna y el cazador siguen sin colisión. El arpón sigue detectando peces por distancia a su segmento, pero la pared corta el segmento, así que no se acierta a través de la roca. Rendimiento sin medir con muchos más peces.
 - El sonar lista al pez mandarín y a las legendarias aunque no se hayan descubierto: sirve de pista para encontrar los sitios.
 - Equilibrio sin probar también aquí: valor y resistencia de las legendarias, frecuencia de eventos y premio del arrecife.
-- Todo lo que se comprobó fue por arranque sin errores y capturas estáticas; nadie ha verificado por automatización el flujo jugado con input real.
+- El mapa radial se comprobó con pruebas de integración y capturas estáticas en cada zona. Todo lo que se comprobó fue por arranque sin errores y capturas estáticas; nadie ha verificado por automatización el flujo jugado con input real.
 
 ## Lista de mejoras
 
@@ -173,14 +190,14 @@ Sonar de mano: es la herramienta 2 del inventario. Con él en la mano, el clic a
 
 Terminal: pestañas Buceo, Pesca, Vehículos, Estación, Especialidad, Récords, Especies, Diario y Prestigio. **Especies** es la enciclopedia: cada especie capturada muestra rareza, dónde vive y su descripción; las demás salen como "???" con su zona. **Diario** reúne las notas leídas y los trofeos. Cada mejora muestra nivel, efecto, precio, receta y motivo de bloqueo. El botón de empezar el día permanece visible.
 
-Validación: ejecutar Godot con `--headless --path . --script tests.gd` y `--headless --path . --script tests_milestone.gd -- smoke`. El segundo usa un guardado temporal independiente; comprueba inventario, sonar, scooter, reaparición de materiales, resistencia, peligros, bolsa, récords y terminal, y del milestone 5: entrantes y límite de pared, notas, eventos, peces de sitio, fauna, regeneración y trofeo de las legendarias, guardado y enciclopedia. Para captura visual, ejecutar sin headless con `--rendering-method gl_compatibility --script tests_milestone.gd -- smoke --capture`.
+Validación: ejecutar Godot con `--headless --path . --script tests.gd` y `--headless --path . --script tests_milestone.gd -- smoke`. El segundo usa un guardado temporal independiente; comprueba inventario, sonar, scooter, reaparición de materiales, resistencia, peligros, bolsa, récords y terminal, y del milestone 5: entrantes y límite de pared, notas, eventos, peces de sitio, fauna, regeneración y trofeo de las legendarias, guardado y enciclopedia; del milestone 6, que un pez no atraviesa una pared sólida. Para captura visual, ejecutar sin headless con `--rendering-method gl_compatibility --script tests_milestone.gd -- smoke --capture`.
 
 ### 4. Progresión y economía (hecho)
 
 - Bolsa de captura con capacidad inicial de 5 peces y mejoras de +5 por nivel (hasta 55); la bolsa llena impide guardar capturas nuevas.
 - El mercado asigna un precio diario aleatorio a cada especie y el recuento muestra el total realmente pagado.
 - Encargo diario de una especie con recompensa adicional por completar el objetivo.
-- Scooter submarino y minisubmarino desbloqueable, ambos con batería que se recarga al volver a la superficie.
+- Scooter submarino (600) y minisubmarino (4500) desbloqueable, ambos con batería que solo se recarga atracado en la estación (`near_station`).
 - Ramas de linterna, sonar, arpón de red y estabilizador abisal; el sonar marca peces cercanos y la red refuerza cada impacto.
 - Elección excluyente entre Cazador (mayor precio de venta) y Explorador (más oxígeno y batería).
 - Almacén, acuario, laboratorio y trampas amplían visualmente la estación y aportan capacidad, bonificaciones de venta, calidad y capturas pasivas.
@@ -199,7 +216,7 @@ Validación: ejecutar Godot con `--headless --path . --script tests.gd` y `--hea
 
 Queda fuera: una séptima zona de profundidad (el traje, los materiales y el indicador asumen 6), recompensa por completar el diario o los trofeos, y lluvia u oleaje visibles en la tormenta.
 
-### 6. Retroalimentación de juego: ciclo del día, mapa y estación (pendiente)
+### 6. Retroalimentación de juego: ciclo del día, mapa y estación (hecho)
 
 Retroalimentación del autor tras jugar el milestone 5. Cambia el bucle central, así que conviene hacerlo en este orden: primero el ciclo del día (de él dependen oxígeno, entrega y recuento), luego el mapa, y al final el equilibrio.
 
@@ -222,25 +239,35 @@ Retroalimentación del autor tras jugar el milestone 5. Cambia el bucle central,
 - **Recuento paso a paso**: de menor a mayor rareza, mostrando cuánto generó el conjunto de peces de cada rareza, con animaciones que escalan con la cantidad de monedas y la rareza de lo capturado.
 - El menú de mejoras pasa a ser **su propio apartado dentro de la nave**, con más presencia que el panel actual.
 
-**Mapa**
+**Mapa** — hecho (ver "Mundo"). Equilibrio sin probar: radios de los anillos, densidad de decorado y materiales, curva de luz y distancias a nado. Con el oxígeno base (30 s a 6 m/s) se llega a la zona 2; las zonas hondas piden más oxígeno o vehículo, así que el equilibrio de vehículos de abajo pasa a ser urgente.
 
 - **Zonas muchísimo más grandes**, a lo largo y a lo ancho.
 - El mapa deja de ser una escalera hacia abajo en una sola dirección: se extiende **en todas direcciones desde el epicentro**, que es la nave. Hoy es un cañón recto hacia -Z (`world.BOUNDS`, `steps`, `floor_y`, `wall`) y casi todo asume esa forma: zona del jugador y de los peces por `z`, corrientes, sitios laterales, notas, fauna, indicador de zonas y límites del jugador. Es el cambio más caro de la lista.
 - **Más oscuro cuanto más se baja**, hasta hacer casi obligatoria la linterna.
 
-**Peces**
+**Peces** — hecho: los peces tienen colisión (ver "Limitaciones").
 
 - Que los peces tengan **colisión**: hoy atraviesan decorado, pecio y losas, y el arpón los detecta por distancia.
 
-**Equilibrio**
+**Equilibrio** — hecho: scooter 220 → 600 y minisubmarino 1800 → 4500 (llegan a la altura de los tramos 3 y 5 del traje), y la batería ya no se recarga en cualquier punto de la superficie, solo en la estación: cada viaje en vehículo sale y vuelve a casa. Sin probar jugando.
 
 - **Vehículos**: hacen el juego mucho más fácil y son baratísimos (scooter 220, minisubmarino 1800). Subir el coste o añadir coste de uso. Revisarlo después de agrandar el mapa, porque con zonas grandes pasan de comodidad a necesidad.
 
-### 7. Arte
+### 7. Arte (hecho)
 
-- Sustituir primitivas por modelos low-poly de una sola fuente o estilo: buzo, fusil, peces con silueta propia, estación.
-- Paleta definida por zona y revisión de la niebla y la luz en cada una.
-- Tipografía e iconos propios para el HUD; rediseño del casco por nivel de traje.
+Referencia de estilo: *How to Fish* (low-poly facetado, texturas pintadas simples, luz cálida y suave).
+
+- **Peces — hecho**: las 25 especies tienen modelo y textura propios generados en Blender, con silueta por especie (globo con púas, rape con señuelo, calamares con brazos, morenas, pez vela con vela, tiburón, celacanto con aletas lobuladas, leviatán con cuernos y espinas). Los iconos renderizados sustituyen al pez dibujado del recuento y salen en la enciclopedia (silueta oscura si aún no se ha pescado). **Una especie nueva necesita su entrada en `SPECIES` de `make_fish.py`, en el mismo orden que `main.SPECIES`**.
+- **Fauna y cazador — hecho**: tortuga (caparazón de placas), manta (marcas blancas en los hombros), ballena (pliegues de la garganta) y cazador nocturno (dientes, espinas y ojos rojos que siguen viéndose a través de la niebla) salen del mismo generador (`FAUNA` en `make_fish.py`). Las aletas ya no son piezas sueltas con pivote: baten en el shader según el color de vértice G.
+- **Props — hecho** (`make_props.py`): medusas que pican (campana festoneada, gónadas, brazos orales y tentáculos) y luminosas (canales que brillan), con latido y ondulación en `jelly.gdshader`; fusil con gomas, carrete y empuñadura sujeta por la mano enguantada del buzo (puño naranja y ordenador de buceo en la muñeca); lanza con aletas; estación (flotadores con morro y percebes, cubierta de tablones, cabina con tejado a dos aguas, ojos de buey y salvavidas, terminal con teclado, muelle de entrega con postes de franjas ámbar, gancho y escalerilla, cajón con hielo y peces, mástil con baliza y radar, defensas, barriles y cadena de eslabones luminosos); módulos (acuario, laboratorio, nasa, almacén) y peanas de trofeo. Las colisiones de la estación siguen siendo cajas en `station.gd`. El fusil sigue en `HAND` (algo más alto que antes para que asome la mano); el marco del casco tapa buena parte de la mano.
+- **Vehículos y sonar — hecho**: scooter naranja y minisubmarino amarillo (lastres, cúpula, faros extra; sigue escalado x1,25) con carenado, estabilizadores y asas; la hélice es pieza aparte que gira; manillar con las dos manos enguantadas (la izquierda lleva el ordenador de buceo) y el arpón montado con gomas. Sonar con pantalla redonda (anillos, cruz y ecos), botones, transductor, antena y mano en el mango. El brazo del sonar se calcula para la posición y giro de `sonar.gd`: si cambian, regenerar.
+- **Decorado — hecho**: cada pieza del fondo es un modelo (`world.deco`, origen en el suelo) en lugar de 3-8 primitivas: 4 corales, almeja y ostra, erizo, alga de 10 m con hojas y flotadores (se mece en el shader), 3 rocas, gusanos tubícolas rojos y cian, anémona, fumarola con grietas incandescentes, depósito de azufre y cristales. Rocas, fumarolas y cristales son unitarios (1 m) y se escalan como las antiguas primitivas, con la misma colisión. Los sitios reutilizan modelos con tinte: almejas rosas y corales brillantes en el arrecife, cristales cian en la cueva y morados en el Latido. Densidad y reparto sin cambios. Rendimiento sin medir, aunque hay muchos menos nodos que antes.
+- **Sitios, notas y materiales — hecho**: pecio del Nereida de tablas (costado de estribor partido con cuadernas a la vista, cubierta de popa, camarote con ojos de buey y farol, mástil caído con jirones de vela, barriles, ancla y cadena, percebes y algas); cueva de bloques de roca solapados con estalactitas, cristales colgantes y vetas luminosas; el Latido, un núcleo carnoso con raíces sobre una cuna de roca que late (escala y luz en `world._process`); la nota es una cápsula estanca con ventana ámbar clavada en el fondo (el haz sigue siendo un cilindro); cada zona tiene su material (perla, espinas, perla negra, cristal, azufre, fragmento abisal). La guarida de las morenas es una roca. Las colisiones son las mismas cajas de antes, ahora sin malla (`world.collide`); los giros de las losas de la cueva son fijos y están duplicados en `SLABS` de `make_props.py`: si cambian, cambiarlos en los dos sitios. El haz de las notas usa `light_shaft.gdshader` en ámbar (`world.beam`): un cono abierto dado la vuelta, intenso en la cápsula y sin niebla, visible hasta unos 75 m. La boca de las fumarolas se cierra con magma dentro del modelo `vent`; ya no hay bola encima. Ya no queda ninguna primitiva a la vista, salvo efectos (partículas, burbujas, sondas del sonar, ojos del cazador).
+- **Agua por zona — hecho** (`main.WATER`): cada zona tiene color de agua y niebla, color de luz ambiental, densidad de niebla y una luz ambiental mínima, y se mezclan según la profundidad (el centro de cada zona da su color puro). Bajío turquesa con luz cálida y niebla clara; algas verde azulado; roquedal azul pizarra; jardín luminoso añil con luz cian; fumarolas turbias y rojizas (la niebla más espesa); fosa negro violeta. La tormenta multiplica la niebla x1,75. La luz mínima (0,02-0,07 desde la zona 3) tiñe lo oscuro sin quitar la necesidad de linterna. Capturas en `capturas/m7_water_*`. Sin probar jugando; la linterna blanca azulada apaga parte del tinte de cerca.
+- **Iconos del HUD y casco por tramo — hecho**: cada ranura de la barra de herramientas lleva un icono renderizado de su modelo (fusil, sonar, linterna `torch`, scooter o minisubmarino) en `art/props/icons/`, junto a los de los materiales (`mat_0`-`mat_5`, aún sin usar en el HUD). El casco cambia en cuanto se compra el tramo: aro más grueso, 4 tornillos más 2 por tramo, filo interior claro desde el tramo 2 y tornillos encendidos en el último (`helmet.gdshader`, `tier`). La tipografía sigue siendo Jersey10. Capturas en `capturas/m7_helmet_0-5`.
+- **Iconos de materiales — hecho**: el aviso al recoger un material lleva su icono encima (`show_toast(..., icon)`, nodo `HUD/Toast/Icon`; el color del aviso va en la fuente para no teñirlo) y la terminal los muestra en la línea de materiales y en el coste adicional de cada receta (`RichTextLabel` con `[img]`). La lista de materiales de la esquina del HUD (`HUD/Mats`, ahora un `RichTextLabel` que crece hacia arriba) lleva el icono de cada material. Con los 6 materiales a la vez roza el indicador de zonas, igual que antes.
+- **Linterna y oscuridad — hecho**: la linterna es un foco del casco (`SpotLight3D`, alcance 18 m + 6 por nivel, ángulo 22° + 4 por nivel) con un rebote corto de 2,5 m para ver la mano; ya no es un halo alrededor del buzo. Los peces que evitan la luz solo huyen si quedan dentro del haz (`main.lit_by_lamp`), así que se puede apuntar a otro lado para acercarse. La bioluminiscencia queda en los fotóforos: el cuerpo de peces y medusas apenas emite (`fish.gdshader`, `jelly.gdshader`) y el tinte luminoso del decorado (`lit`) baja a 0,4. Los cristales de la fosa siguen brillando por su máscara. Capturas en `capturas/m7_lamp_*`. Sin probar jugando.
+- **Sonido bajo el agua — hecho**: el ambiente submarino pasa a ser un zumbido grave constante; antes tenía un vaivén de ruido cada 4 s que sonaba a olas. Las olas ya solo sonaban fuera del agua. La respiración (cada 3,5 s bajo el agua) también era un soplo de ruido grave que sonaba a ola: ahora es un regulador (`sfx.regulator`, 1,9 s): inhalación de ruido pasado por tres resonancias (aire dentro de la máscara, al estilo Darth Vader) y exhalación de burbujas; con poco oxígeno suena más rápida y aguda cada 1,7 s.
 
 ### 8. Técnica
 

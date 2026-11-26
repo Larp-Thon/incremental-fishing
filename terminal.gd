@@ -13,7 +13,7 @@ var records_view: RichTextLabel
 var species_view: RichTextLabel
 var journal_view: RichTextLabel
 const SITES := {reef = "arrecife secreto", wreck = "pecio del Nereida", cave = "cueva de cristal"}
-var materials: Label
+var materials: RichTextLabel
 
 func setup(owner_node: Node) -> void:
 	main = owner_node
@@ -24,9 +24,10 @@ func setup(owner_node: Node) -> void:
 	main.shop.offset_bottom = 285
 	main.shop.custom_minimum_size = Vector2(940, 570)
 	main.get_node("HUD/Shop/Margin/Upgrades/Buttons").hide()
-	materials = Label.new()
-	materials.add_theme_font_size_override("font_size", 18)
-	materials.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	materials = RichTextLabel.new()
+	materials.bbcode_enabled = true
+	materials.fit_content = true
+	materials.add_theme_font_size_override("normal_font_size", 18)
 	main.upgrades_page.add_child(materials)
 	main.upgrades_page.move_child(materials, 1)
 	tabs = TabContainer.new()
@@ -67,9 +68,10 @@ func setup(owner_node: Node) -> void:
 			var title := Label.new()
 			title.add_theme_font_size_override("font_size", 22)
 			copy.add_child(title)
-			var detail := Label.new()
-			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			detail.add_theme_font_size_override("font_size", 18)
+			var detail := RichTextLabel.new()  # rich para el icono del material de la receta
+			detail.bbcode_enabled = true
+			detail.fit_content = true
+			detail.add_theme_font_size_override("normal_font_size", 18)
 			copy.add_child(detail)
 			var reason := Label.new()
 			reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -119,7 +121,7 @@ func refresh() -> void:
 	main.start_button.text = "Volver al agua" if main.playing else "Iniciar día %d" % (main.day + 1)
 	materials.text = "Materiales: "
 	for i in main.mats.size():
-		materials.text += "%s %d   " % [main.world.MATERIALS[i].name, main.mats[i]]
+		materials.text += "[img=24x24]res://art/props/icons/mat_%d.png[/img] %s %d   " % [i, main.world.MATERIALS[i].name, main.mats[i]]
 	for id in cards:
 		var card: Dictionary = cards[id]
 		var data: Dictionary = main.upgrades[id]
@@ -136,7 +138,7 @@ func refresh() -> void:
 		card.buy.text = "Completado" if main.maxed(id) else "Mejorar\n%d monedas" % main.cost(id)
 		var material: int = main.recipe_material(id)
 		if material >= 0 and not main.maxed(id):
-			card.detail.text += "\nCoste adicional: 1 %s" % main.world.MATERIALS[material].name
+			card.detail.text += "\nCoste adicional: 1 [img=22x22]res://art/props/icons/mat_%d.png[/img] %s" % [material, main.world.MATERIALS[material].name]
 	main.prestige_button.disabled = main.lvl("suit") < 25 or main.coins < 100000
 	records_view.text = "[b]Récords personales · se conservan al renacer[/b]\n\n"
 	var found := 0
@@ -149,9 +151,12 @@ func refresh() -> void:
 		if int(s.value) > 0:
 			records_view.text += "%s: %s\n\n" % [s.name if known else "???",
 				"%.2f kg · mejor venta %d monedas · %d capturas" % [record.get("weight", 0), record.get("value", 0), record.get("count", 0)] if known else "Sin capturas"]
+		var icon := "res://art/fish/icons/f%02d.png" % id
 		if known:
+			species += "[img=64x32]%s[/img] " % icon
 			species += "[color=#%s]%s[/color] · %s%s\n%s\n%s\n\n" % [main.RARITY[s.rarity].to_html(false), s.name, s.rarity, " · captura legendaria" if s.get("legend", false) else "", habitat(s, true), s.desc]
 		else:
+			species += "[img=64x32 color=#0b1520]%s[/img] " % icon  # silueta: se ve la forma, no el pez
 			species += "[color=#778899]??? · %s\n%s[/color]\n\n" % [habitat(s, false), "Captura legendaria: aún sin pescar" if s.get("legend", false) else "Aún sin pescar"]
 	species_view.text = "[b]Enciclopedia · %d/%d especies descubiertas[/b]\n\n%s" % [found, main.SPECIES.size(), species]
 	journal_view.text = "[b]Diario del Nereida · %d/%d notas[/b]\n\n" % [main.notes.size(), main.NOTES.size()]

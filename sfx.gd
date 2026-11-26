@@ -23,18 +23,44 @@ func _ready() -> void:
 	add("whale", 2.6, func(t: float) -> float: return sin(TAU * (120.0 - 14.0 * t) * t + 3.0 * sin(TAU * 4.0 * t)) * pow(sin(PI * t / 2.6), 2.0) * 0.35)
 	add("thud", 0.25, func(t: float) -> float: return sin(TAU * (95.0 - 120.0 * t) * t) * exp(-t * 16.0) * 0.6 + noise() * exp(-t * 40.0) * 0.25)
 	add("growl", 0.8, func(t: float) -> float: return (signf(sin(TAU * 55.0 * t)) * 0.5 + noise()) * pow(sin(PI * t / 0.8), 2.0) * 0.35)
-	add("breath", 0.9, func(t: float) -> float: return noise() * pow(sin(PI * t / 0.9), 2.0) * 0.5)
+	add("breath", 1.9, regulator)
 	add("pad", 3.0, func(t: float) -> float: return (sin(TAU * 220.0 * t) + sin(TAU * 440.0 * t) * 0.3) * pow(sin(PI * t / 3.0), 2.0) * 0.1)
 	# Ambiente en bucle de 4 s: las frecuencias dan ciclos enteros para que no haga clic al repetirse.
 	add("waves", 4.0, func(t: float) -> float: return (noise() * 0.12 + sin(TAU * 48.0 * t) * 0.05 + sin(TAU * 72.0 * t) * 0.035) * (0.25 + 0.75 * pow(sin(PI * (t + 0.35) / 4.0), 2.0)), true)
-	add("underwater", 4.0, func(t: float) -> float: return (sin(TAU * 62.0 * t) * 0.11 + sin(TAU * 93.0 * t) * 0.07 + noise() * 0.07) * (0.55 + 0.45 * sin(PI * t / 4.0)), true)
+	# Bajo el agua: zumbido grave y constante, sin el vaivén de las olas.
+	add("underwater", 4.0, func(t: float) -> float: return sin(TAU * 62.0 * t) * 0.1 + sin(TAU * 93.0 * t) * 0.06 + noise(0.01) * 0.12, true)
 	players.waves.play()
 	players.underwater.play()
 
 
-func noise() -> float:
-	lp = lerpf(lp, randf_range(-1.0, 1.0), 0.08)
-	return lp * 4.0
+# Respiración con regulador. Inhalar: ruido por tres resonancias, como el aire dentro de la máscara.
+# Exhalar: burbujas que suben.
+const FORMANTS := [[550.0, 0.985, 1.0], [1250.0, 0.98, 0.7], [2600.0, 0.97, 0.35]]  # hz, resonancia, peso
+var res_state := [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]]
+
+func regulator(t: float) -> float:
+	if t < 1.0:
+		var x := randf_range(-1.0, 1.0)
+		var y := 0.0
+		for k in FORMANTS.size():
+			var w: float = TAU * FORMANTS[k][0] * (1.0 + 0.15 * t) / RATE  # el tono sube al llenar el pulmón
+			var r: float = FORMANTS[k][1]
+			var st: Array = res_state[k]
+			var v: float = 2.0 * r * cos(w) * st[0] - r * r * st[1] + x * (1.0 - r)
+			st[1] = st[0]
+			st[0] = v
+			y += v * FORMANTS[k][2]
+		return y * pow(sin(PI * minf(t / 0.95, 1.0)), 1.2) * 0.25
+	var u := t - 1.1
+	if u < 0.0:
+		return 0.0
+	var b := fmod(u * 11.0, 1.0)  # una burbuja cada ~0,09 s
+	return sin(TAU * (500.0 + 900.0 * b) * b / 11.0) * exp(-b * 7.0) * 0.16 * (1.0 - u / 0.8)
+
+
+func noise(cutoff := 0.08) -> float:
+	lp = lerpf(lp, randf_range(-1.0, 1.0), cutoff)
+	return lp * 4.0 * sqrt(0.08 / cutoff)  # compensa el volumen que quita un corte más bajo
 
 
 func _exit_tree() -> void:

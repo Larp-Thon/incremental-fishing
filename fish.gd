@@ -1,6 +1,8 @@
 extends MeshInstance3D
 
 const MARGIN := 7.0  # se mantienen lejos de rampas y paredes de su zona
+const SLACK := 100.0  # un pez más lejos del buzo que su zona + esto reaparece cerca de él
+const SPREAD := 70.0  # metros de arco alrededor del rumbo del buzo donde reaparece
 
 var species: Dictionary  # entrada de main.SPECIES
 var species_id := 0
@@ -25,6 +27,7 @@ var hidden := false
 var catch_weight := 1.0
 var catch_quality := "Estándar"
 var catch_price := 0
+var check := randf() * 2.0  # segundos hasta comprobar si está demasiado lejos del buzo
 
 @onready var main := get_parent()
 @onready var world: Node3D = main.world
@@ -53,16 +56,14 @@ func respawn() -> void:
 	var luck := 3.0 if main.event == "storm" else 1.0  # la tormenta saca a las variantes raras
 	if quality_roll < (0.025 + rare_bonus * 0.35) * luck:
 		catch_quality = "Albino"
-		set_instance_shader_parameter("color", Color(0.95, 0.92, 0.82))
 	elif quality_roll < (0.075 + rare_bonus) * luck:
 		catch_quality = "Dorado"
-		set_instance_shader_parameter("color", Color(1.0, 0.73, 0.18))
 	catch_price = int(round(float(species.value) * size_factor * (1.0 if catch_quality == "Estándar" or catch_quality == "Pequeño" or catch_quality == "Colosal" else 3.0)))
 	zone = species.zone if species.zone >= 0 else randi() % 6  # zone -1: aparece en cualquier zona
 	var big: float = float(species.big) * size_factor
 	hit_radius = 0.5 + 0.4 * big
-	# Viven cerca del fondo de su zona.
-	position = world.spot(zone) + Vector3.UP * randf_range(3.0, 12.0)
+	# Viven cerca del fondo de su zona, en la parte del anillo cercana al buzo.
+	position = near_player_spot() + Vector3.UP * randf_range(3.0, 12.0)
 	position.y = minf(position.y, -2.0)
 	if species.has("site"):
 		home = world.sites[species.site]
@@ -72,23 +73,42 @@ func respawn() -> void:
 		position = leader.position + offset
 	rotation = Vector3(0.0, randf() * TAU, 0.0)
 	shelter = position
-	for prop in world.get_children():
-		if prop is MeshInstance3D and prop.scale.y > 2.0 and prop.position.distance_to(position) < 12.0:
-			shelter = prop.position + Vector3.UP * 0.25
-			break
 	if species.get("behavior", "") == "hide":
+		var floor_pos := Vector3(position.x, world.floor_y(position.x, position.z), position.z)
 		if not is_instance_valid(refuge):
-			var floor_pos := Vector3(position.x, world.floor_y(position.x, position.z), position.z)
-			refuge = world.prop("box", floor_pos, Vector3(3.0, 1.4, 2.3), Color(0.25, 0.3, 0.32))
-		shelter = refuge.position
-	scale = Vector3(0.35, 0.6, 1.4) * big
-	set_instance_shader_parameter("color", species.color)
+			refuge = world.deco("rock_b", floor_pos, Vector3(3.0, 1.4, 2.3))
+		refuge.position = floor_pos  # su guarida le sigue al reaparecer
+		shelter = floor_pos + Vector3.UP * 0.7
+	scale = Vector3.ONE * big
+	set_instance_shader_parameter("variant", Color(0, 0, 0, 0))
 	if catch_quality == "Albino":
-		set_instance_shader_parameter("color", Color(0.95, 0.92, 0.82))
+		set_instance_shader_parameter("variant", Color(0.95, 0.92, 0.82, 0.85))
 	elif catch_quality == "Dorado":
-		set_instance_shader_parameter("color", Color(1.0, 0.73, 0.18))
+		set_instance_shader_parameter("variant", Color(1.0, 0.73, 0.18, 0.8))
 	set_instance_shader_parameter("glow", species.glow)
 	set_instance_shader_parameter("phase", randf() * TAU)
+
+
+# Punto al azar de su zona dentro de un arco alrededor del rumbo del buzo y fuera de su vista.
+# Junto a la estación el rumbo no dice nada: cualquier punto del anillo vale.
+func near_player_spot() -> Vector3:
+	var p: Vector3 = main.player.position
+	var r := Vector2(p.x, p.z).length()
+	var mid: float = (world.RINGS[zone] + world.RINGS[zone + 1]) * 0.5
+	var spread := PI if r < 20.0 else minf(SPREAD / mid, PI)
+	var s: Vector3 = world.spot_in(zone, atan2(p.x, -p.z), spread)
+	for i in 8:
+		if s.distance_to(p) > 45.0:
+			break
+		s = world.spot_in(zone, atan2(p.x, -p.z), spread)
+	return s
+
+
+# Lo más cerca que puede estar el buzo de este anillo, en horizontal.
+func gap_to_zone() -> float:
+	var p: Vector3 = main.player.position
+	var r := Vector2(p.x, p.z).length()
+	return maxf(0.0, maxf(world.RINGS[zone] - r, r - world.RINGS[zone + 1]))
 
 
 func _process(delta: float) -> void:
@@ -97,6 +117,13 @@ func _process(delta: float) -> void:
 	if hooked:
 		rotation.y += sin(Time.get_ticks_msec() * 0.04) * 10.0 * delta  # forcejea en el sedal
 		return
+	# Las zonas son enormes: la población sigue al buzo para que no se quede en el otro lado del anillo.
+	check -= delta
+	if check <= 0.0:
+		check = 2.0
+		if not species.has("site") and position.distance_to(main.player.position) > gap_to_zone() + SLACK:
+			respawn()
+			return
 	var behavior: String = species.get("behavior", "wander")
 	if hp < max_hp:
 		heal -= delta
@@ -112,7 +139,7 @@ func _process(delta: float) -> void:
 		hidden = false
 		visible = true
 		action_timer = 5.0
-	if species.get("dark", false) and main.lamp_on and main.lvl("lamp") > 0 and distance < 18.0:
+	if species.get("dark", false) and main.lit_by_lamp(global_position):
 		main.hint("light_fish", "Pez linterna y calamar vampiro evitan la luz.\n[%s] apaga la linterna para acercarte." % main.key_name("lamp"))
 		fear = 1.0
 		if distance < 7.0 and action_timer <= 0:
@@ -122,10 +149,17 @@ func _process(delta: float) -> void:
 			return
 	var speed := 2.0
 	var want := Vector3.ZERO  # hacia dónde quiere ir; cero = deambular
-	var d := -position.z
+	var flat := Vector2(position.x, position.z)
+	var d := flat.length()
 	var sited: bool = species.has("site")  # vive en un sitio (arrecife, pecio, cueva) en vez de en toda la zona
-	if position.distance_to(home) > 9.0 if sited else (absf(position.x) > world.HALF_WIDTH - MARGIN or d < world.BOUNDS[zone] + MARGIN or d > world.BOUNDS[zone + 1] - MARGIN):
-		want = home - position if sited else Vector3(-position.x, 0.0, -(world.BOUNDS[zone] + world.BOUNDS[zone + 1]) * 0.5 - position.z)  # vuelve a su sitio o al centro de su zona
+	var inner: float = 0.0 if zone == 0 else world.RINGS[zone] + MARGIN
+	var outer: float = world.RINGS[zone + 1] - (16.0 if zone == 5 else MARGIN)
+	if position.distance_to(home) > 9.0 if sited else (d < inner or d > outer):
+		if sited:
+			want = home - position
+		else:  # vuelve hacia el centro de su anillo, en línea recta desde la estación
+			var to := flat.normalized() * (inner + outer) * 0.5 - flat
+			want = Vector3(to.x, 0.0, to.y)
 	elif fear > 0.0 or (behavior == "shy" and position.distance_to(main.player.position) < 12.0):
 		want = position - main.player.position
 		speed = float(species.get("flee", 5.5))
@@ -156,15 +190,32 @@ func _process(delta: float) -> void:
 			want = -leader.basis.z  # ya en su sitio: nada hacia donde va el guía
 	else:
 		hidden = false
+	var step := Vector3.ZERO
 	if want == Vector3.ZERO:
 		if randf() < delta * 0.5:
 			turn = randf_range(-1.0, 1.0)
 		rotate_y(turn * delta)
 	else:
 		rotation.y = lerp_angle(rotation.y, atan2(-want.x, -want.z), 4.0 * delta)
-		position.y = clampf(position.y + clampf(want.y, -1.0, 1.0) * speed * 0.5 * delta, world.floor_y(position.x, position.z) + 1.0, -1.5)
-	if speed > 0.0:
-		position -= basis.z.normalized() * speed * delta
+		step.y = clampf(want.y, -1.0, 1.0) * speed * 0.5 * delta
+	step -= basis.z.normalized() * speed * delta
+	position += blocked(step)
+	position.y = clampf(position.y, world.floor_y(position.x, position.z) + 1.0, -1.5)
+
+
+# Colisión con el decorado sólido, el pecio, las losas y la estación: el pez se desliza por la superficie.
+# Si choca de frente, sube por encima del obstáculo.
+func blocked(step: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	for i in 2:
+		var ahead := step + step.normalized() * hit_radius * 0.5
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position, global_position + ahead, 0xFFFFFFFF, [main.player.get_rid()]))
+		if hit.is_empty():
+			return step
+		var slid := step.slide(hit.normal)
+		step = slid if slid.length() > step.length() * 0.3 else Vector3.UP * step.length()
+		turn = -turn if i == 0 else turn
+	return Vector3.ZERO
 
 
 func take_harpoon_hit(strength := 1) -> bool:

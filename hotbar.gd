@@ -3,7 +3,8 @@ extends HBoxContainer
 # Solo aparecen las que ya tienes; la que está en uso se resalta.
 
 var main: Node
-var slots := {}  # id -> {panel, style, label}
+var slots := {}  # id -> {panel, style, label, icon}
+const ICONS := {harpoon = "speargun", sonar = "sonar", lamp = "torch", vehicle = "scooter"}  # art/props/icons/
 
 
 func setup(owner_node: Node) -> void:
@@ -19,18 +20,28 @@ func setup(owner_node: Node) -> void:
 		var style := StyleBoxFlat.new()
 		style.set_border_width_all(2)
 		style.set_corner_radius_all(4)
-		style.content_margin_left = 12
+		style.content_margin_left = 6
 		style.content_margin_right = 12
-		style.content_margin_top = 5
-		style.content_margin_bottom = 5
+		style.content_margin_top = 2
+		style.content_margin_bottom = 2
 		var panel := PanelContainer.new()
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_theme_stylebox_override("panel", style)
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon := TextureRect.new()
+		icon.texture = load("res://art/props/icons/%s.png" % ICONS[id])
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(36, 36)
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 18)
-		panel.add_child(label)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(icon)
+		row.add_child(label)
+		panel.add_child(row)
 		add_child(panel)
-		slots[id] = {panel = panel, style = style, label = label}
+		slots[id] = {panel = panel, style = style, label = label, icon = icon}
 
 
 func slot(id: String, owned: bool, text: String, active: bool, color: Color) -> void:
@@ -38,6 +49,7 @@ func slot(id: String, owned: bool, text: String, active: bool, color: Color) -> 
 	s.panel.visible = owned
 	s.label.text = text
 	s.label.modulate = Color.WHITE if active else Color(0.7, 0.78, 0.82)
+	s.icon.modulate = Color.WHITE if active else Color(0.6, 0.65, 0.7)
 	s.style.bg_color = Color(color, 0.28) if active else Color(0.03, 0.06, 0.09, 0.7)
 	s.style.border_color = color if active else Color(0.3, 0.38, 0.44)
 
@@ -51,5 +63,6 @@ func _process(_delta: float) -> void:
 	var left: float = maxf(main.sonar_system.remaining, main.sonar_system.wait)
 	slot("sonar", main.lvl("sonar") > 0, "[%s] Sonar%s" % [main.key_name("tool2"), " · %d s" % ceili(left) if left > 0.0 else ""], main.tool == 1, main.CYAN)
 	slot("lamp", main.lvl("lamp") > 0, "[%s] Linterna %s" % [main.key_name("lamp"), "ON" if main.lamp_on else "OFF"], main.lamp_on, main.AMBER)
+	slots.vehicle.icon.texture = load("res://art/props/icons/%s.png" % ("minisub" if main.lvl("sub") > 0 else "scooter"))
 	var charge: float = main.vehicle_battery / main.max_vehicle_battery() * 100.0
 	slot("vehicle", main.lvl("scooter") > 0, "[%s] %s %d%%" % [main.key_name("vehicle"), "Sub" if main.lvl("sub") > 0 else "Scooter", charge], main.vehicle_active, main.GREEN if charge > 25.0 else main.RED)

@@ -2,7 +2,7 @@ extends Node
 # Sonar de mano: herramienta del inventario. En su pantalla se elige una especie (ordenadas por
 # zona) y salen sondas que se pegan a los ejemplares más cercanos como balizas (sin texto en pantalla). Una captura o un respawn
 # invalida la marca: cada contacto recuerda la "generation" del pez.
-const GEAR := preload("res://vehicle.gd")
+const PROPS := preload("res://props.gd")
 const ZONES := ["Bajío", "Algas", "Roquedal", "Jardín", "Fumarolas", "Fosa"]
 const COOLDOWN := 3.0
 
@@ -31,16 +31,12 @@ func setup(owner_node: Node) -> void:
 	glow.no_depth_test = true  # la baliza se ve a través de rocas y algas
 	probe_mesh.material = glow
 
-	# Dispositivo en la mano: carcasa, pantalla encendida, antena y empuñadura.
+	# Dispositivo en la mano (modelo de make_props.py, que asume esta posición y giro para el brazo).
 	device.position = Vector3(0.27, -0.23, -0.6)
 	device.rotation = Vector3(-0.25, -0.2, 0.0)
 	device.visible = false
 	main.player.add_child(device)
-	GEAR.part(device, GEAR.box(Vector3(0.21, 0.14, 0.04)), Vector3.ZERO, Color(0.13, 0.15, 0.19))
-	GEAR.part(device, GEAR.box(Vector3(0.17, 0.09, 0.01)), Vector3(0, 0.012, 0.02), Color(0.2, 0.9, 1.0), 1.6)
-	GEAR.part(device, GEAR.box(Vector3(0.05, 0.14, 0.04)), Vector3(0, -0.13, 0), Color(0.95, 0.42, 0.14))
-	GEAR.part(device, GEAR.box(Vector3(0.012, 0.16, 0.012)), Vector3(0.085, 0.14, 0), Color(0.75, 0.78, 0.8))
-	GEAR.part(device, GEAR.ball(0.018), Vector3(0.085, 0.23, 0), Color(1.0, 0.8, 0.25), 3.0)
+	PROPS.add(device, "sonar")
 
 	build_panel(hud)
 	clear()
