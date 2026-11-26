@@ -11,9 +11,9 @@ func run() -> void:
 	await process_frame
 	main.save_path = "user://capture-save.json"
 	main.upgrades.lamp.level = 3
-	main.upgrades.suit.level = 25  # sin gasto extra de oxígeno: el buzo no se desmaya a mitad de medida
+	main.upgrades.suit.level = main.upgrades.suit.max  # sin gasto extra de oxígeno: el buzo no se desmaya a mitad de medida
 	var world = main.world
-	var spots := {z1 = [0.5, 30.0], z2 = [0.6, 95.0], z3 = [-0.4, 165.0], z4 = [-0.8, 235.0], z5 = [1.2, 305.0], z6 = [-1.0, 380.0], station = [0.0, 12.0]}
+	var spots := {z1 = [0.5, 30.0], z2 = [0.6, 95.0], z3 = [-0.4, 165.0], z4 = [-0.8, 235.0], z5 = [1.2, 305.0], z6 = [-1.0, 380.0], z7 = [0.4, 460.0], station = [0.0, 12.0]}
 	print("zona      ms_media  ms_peor  fps  draw_calls  objetos")
 	for name in spots:
 		var p: Vector3 = world.polar(spots[name][0], spots[name][1])
