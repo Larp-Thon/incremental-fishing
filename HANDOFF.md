@@ -1,12 +1,12 @@
 # Handoff — Incremental Buceo
 
-Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con arpón, vende la captura y mejora su equipo para bajar cada vez más hondo. Está en fase de prototipo jugable: el bucle completo funciona y el arte low-poly está hecho; falta equilibrarlo jugando.
+Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con arpón, vende la captura y mejora su equipo para bajar cada vez más hondo. Está en fase de prototipo jugable: el bucle completo funciona, el arte low-poly está hecho y la economía tiene un simulador; falta contrastarlo con partidas reales largas.
 
 ## Datos generales
 
 - **Motor**: Godot 4.7.2 (Forward+), GDScript. Sin dependencias; el único asset externo es la fuente `Jersey10.ttf` (licencia OFL), aplicada como fuente global en `project.godot`.
 - **Cómo abrirlo**: importar `project.godot` en Godot y pulsar F5. La escena principal es `main.tscn`.
-- **Git**: rama principal `main`. La milestone 8 se hizo en la rama `milestone-8`.
+- **Git**: rama principal `main`. La milestone 8 se hizo en la rama `milestone-8`; las 9 y 10, en `milestone-9`.
 - **Estilo visual**: low-poly facetado en la línea de *How to Fish*. Los **peces** son modelos de Blender con textura pintada (lomo oscuro, vientre claro, rayas, manchas, fotóforos) y ojos saltones. Medusas, fusil con la mano del buzo, lanza, estación, módulos, peanas de trofeo, scooter, minisubmarino, sonar de mano, el decorado del fondo, los sitios (pecio, cueva, Latido), las notas y los materiales también salen de Blender, con caras de color plano tomadas de una paleta compartida. Las colisiones siguen siendo cajas y cilindros. La atmósfera (niebla, luz que baja con la profundidad, brillo de peces) hace el trabajo pesado.
 - **Arte generado**: `tools/blender/make_fish.py` crea los peces y la fauna (malla, textura, icono) y `tools/blender/make_props.py` los props. Se regeneran con `blender --background --factory-startup --python tools/blender/make_fish.py -- .` (o `make_props.py`; a este se le puede añadir una carpeta tras el `.` para guardar renders grandes de cada prop) y después hay que reimportar en Godot (`--headless --path . --import`).
 - **Principio de diseño**: las mejoras amplifican lo que el jugador hace con las manos, no lo reemplazan.
@@ -38,12 +38,12 @@ Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con
 
 ### Mundo
 
-Mapa **radial**: la estación es el epicentro y el fondo baja en 6 anillos concéntricos en todas direcciones (`world.RINGS` = 0, 60, 130, 200, 270, 340, 420 m de radio). Cada anillo es 20 m más hondo que el anterior y tiene su decorado, sus peces y sus materiales. Un acantilado exterior ondulado cierra el mundo hacia los 420 m (`world.edge`). La zona se calcula por la distancia horizontal a la estación (`world.zone_at`).
+Mapa **radial**: la estación es el epicentro y el fondo baja en 7 anillos concéntricos en todas direcciones (radios 0, 60, 130, 200, 270, 340 y 420 m, de `data.ZONE_TABLE`). Cada anillo es 20 m más hondo que el anterior y tiene su decorado, sus peces y sus materiales. Un acantilado exterior ondulado cierra el mundo hacia los 500 m (`data.EDGE`, `world.edge`). La zona se calcula por la distancia horizontal a la estación (`world.zone_at`).
 
-- **Densidad**: el decorado, los materiales, las medusas y las corrientes escalan con el área del anillo (`world.many`), con menos densidad que el cañón antiguo (40 % para el decorado y 20 % para los materiales). El decorado deja de dibujarse a 110 m (`DRAW`). En total salen unas 5700 piezas y 118 materiales, y el arranque tarda alrededor de 1 s.
+- **Densidad**: el decorado, los materiales, las medusas y las corrientes escalan con el área del anillo (`world.many`), con menos densidad que el cañón antiguo (40 % para el decorado y 20 % para los materiales). El decorado deja de dibujarse a 110 m (`DRAW`). En total salen unas 6900 piezas, y el arranque tarda alrededor de 1 s. Las ruinas llevan menos densidad que el resto (unas 1200 piezas, como la fosa) para no disparar las colisiones.
 - **Peces que siguen al buzo**: los anillos exteriores son enormes, así que cada 2 s un pez comprueba si está a más de 100 m (`SLACK`) de lo más cerca que el buzo puede estar de su anillo. Si es así reaparece en su anillo, dentro de un arco de unos 70 m alrededor del rumbo del buzo y a más de 45 m de él. Los peces de sitio no se mueven. Junto a la estación sirve cualquier punto del anillo.
 - **Rastro y sitios**: las notas van hacia delante de la estación (ángulo 0, -Z) hasta el Latido, en el borde de la fosa. El arrecife (zona 2, a -70°) es un claro con una cortina circular de algas. El pecio está en la zona 3, a 10°. La cueva (zona 4, a 60°) tiene paredes de roca en tres lados y techo de losas, con la boca hacia +Z.
-- **Luz**: la luz del sol y la ambiental caen con `(1 - profundidad/120)^4`; la ambiental nunca baja de la mínima de su zona y toma el color de `main.WATER`. La zona 3 queda en penumbra; en las zonas 5 y 6 solo se ve lo que brilla y lo que alumbra la linterna.
+- **Luz**: la luz del sol y la ambiental caen con `(1 - profundidad/120)^4`; la ambiental nunca baja de la mínima de su zona y toma el color del agua de la zona (`water` en la tabla de zonas). La zona 3 queda en penumbra; de la 5 a la 7 solo se ve lo que brilla y lo que alumbra la linterna. La curva de luz sigue en 120 m (`main.LIGHT_DEPTH`), así que las ruinas están a oscuras.
 
 | Zona | Fondo | Decorado | Peces (valor) | Material |
 |---|---|---|---|---|
@@ -53,6 +53,7 @@ Mapa **radial**: la estación es el epicentro y el fondo baja en 6 anillos conc�
 | 4 · Jardín luminoso | 78 m | Gusanos tubícolas, anémonas | Pez linterna 50, Morena 70 | Cristal |
 | 5 · Fumarolas | 98 m | Chimeneas volcánicas | Rape abisal 150, Calamar vampiro 200 | Azufre |
 | 6 · Fosa | 118 m | Agujas de cristal | Pez dragón 350, Celacanto 900 | Fragmento abisal |
+| 7 · Ruinas | 138 m | Columnas enteras y rotas, sillares, arcos, cabezas de estatua, altares y losas con glifos rosas | Pez hacha 600, Pez ogro 1500 | Reliquia (sobre los altares) |
 
 Además hay dos peces con powerup instantáneo en cualquier zona (5 de cada uno): **Pez burbuja** (aire infinito 8 s) y **Pez rayo** (velocidad x1,8 durante 8 s). No se venden.
 
@@ -71,13 +72,14 @@ Además hay dos peces con powerup instantáneo en cualquier zona (5 de cada uno)
 | 4 | Morena ancestral | 1200 | Se esconde en la cueva; 5 impactos |
 | 5 | Calamar gigante | 3500 | Desaparece con la linterna encendida; 6 impactos |
 | 6 | Leviatán | 12000 | Embiste (-10 s); 8 impactos, se recupera en 7 s |
+| 7 | Pez remo | 30000 | Huye a 8 m/s; 9 impactos, se recupera en 9 s |
 
 - **Fauna que no se pesca** (`fauna.gd`): 3 tortugas en el bajío, 2 mantas, una ballena que cruza las zonas 3-5 a media agua (canta al acercarte) y dos bancos de medusas luminosas pequeñas y cian, que no pican. No tienen colisión y el arpón las atraviesa.
 
 ### Presión
 
 - Presión en atm = 1 + profundidad / 10.
-- El traje aguanta 3,0 atm de base y +0,4 atm por nivel (25 niveles; 5 niveles = una zona más).
+- El traje aguanta 3,0 atm de base y +0,4 atm por nivel (30 niveles; 5 niveles = una zona más). El prestigio pide 25 (hasta la fosa, `MAX_PRESTIGE_SUIT`); el último tramo, el de las ruinas, es opcional.
 - Por encima del soporte, el gasto de oxígeno se multiplica por `1 + exceso + 0,5 · exceso²` (exceso en atm).
 - Aviso pequeño con el multiplicador en cuanto hay exceso; aviso grande a partir de 2 atm de exceso.
 
@@ -89,10 +91,11 @@ Además hay dos peces con powerup instantáneo en cualquier zona (5 de cada uno)
 | Aletas | +1 m/s | 15 · 1,7^nivel |
 | Sedal | +4 m de alcance | 12 · 1,6^nivel |
 | Carrete | +25 % velocidad de disparo y recogida | 20 · 1,7^nivel |
-| Aletas / vehículo | +1 m/s por nivel / scooter o minisubmarino con batería | Costes en la terminal |
+| Scooter | x1,7 de velocidad, 25 s de batería | 600 y una perla, desde el día 1 |
+| Minisubmarino | x2,2 de velocidad, 50 s de batería | 4500 y una perla negra; **solo después de renacer** (y con el scooter comprado) |
 | Linterna / sonar / red | Luz, marcas periódicas de peces, fuerza de arpón | Costes y receta material en la terminal |
 | Estabilizador abisal | +0,2 atm por nivel | Coste y fragmento abisal en la terminal |
-| Traje de presión | +0,4 atm de soporte | Base por tramo (30, 150, 450, 1300, 4000) · 1,3^(nivel dentro del tramo) **más 1 material** de la zona del tramo |
+| Traje de presión | +0,4 atm de soporte | Base por tramo (30, 150, 450, 1300, 4000, 12000; `suit_cost` de la zona a la que lleva) · 1,3^(nivel dentro del tramo) **más 1 material** de la zona del tramo |
 
 Los materiales se recogen tocándolos, **reaparecen cada día** (antes eran finitos y las recetas podían bloquear el traje: la zona 1 daba 5 perlas y pedía 8) y los recogidos se conservan aunque acabe el día.
 
@@ -106,7 +109,7 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 |---|---|
 | `main.tscn` | Escena única: entorno, sol, superficie, mundo, estación, jugador, arpón y todo el HUD |
 | `main.gd` | Estado y reglas: días, presión, tienda, guardado, HUD. Es el archivo central (~1200 líneas). Expone las tablas de `data.gd` con el mismo nombre (`main.SPECIES`, `main.upgrades`...) |
-| `data.gd` | Tablas del juego: agua por zona (`WATER`), rarezas, especies (`SPECIES`), notas, eventos, mejoras (`UPGRADES`, que `main` copia por partida en `upgrades`) y recetas. Aquí se añade contenido |
+| `data.gd` | Tablas del juego: zonas (`ZONE_TABLE`, ver "Zonas por datos"), rarezas, especies (`SPECIES`), notas, eventos, mejoras (`UPGRADES`, que `main` copia por partida en `upgrades`) y recetas. Aquí se añade contenido |
 | `recount.gd` | Recuento animado del fin del día (filas por rareza, peces que caen, efectos por rareza). `main` lo usa con `recount.play`, `skip` y `clear` |
 | `world.gd` | Terreno en anillos (`floor_y`, `zone_at`, `edge`), sitios y notas (`build_sites`), decorado por zona escalado por área (`many`) y materiales recogibles |
 | `player.gd` | Cámara en primera persona, nado con inercia, límites del cañón y del fondo |
@@ -123,8 +126,9 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 | `props.gd` | Carga `art/props/props.glb` una vez y reparte los modelos con su material (`mesh`, `add`) |
 | `prop.gdshader` | Props opacos: color de la paleta por cara, facetado y brillo con máscara en el alfa. Por instancia: `tint` (tiñe) y `lit` (brillo extra); el material del alga activa `sway` (vaivén) |
 | `jelly.gdshader` | Medusas translúcidas: la campana late y los tentáculos ondean según la altura del vértice |
-| `art/props/` | `props.glb` (`jelly_sting`, `jelly_glow`, `spear`, `speargun`, `station`, `aquarium`, `lab`, `traps`, `warehouse`, `trophy`, `scooter`, `minisub`, `scooter_blades`, `scooter_bars`, `sonar`, los sitios `wreck`, `cave`, `heart`, la nota `note`, los materiales `mat_0`-`mat_5` (índice de `world.MATERIALS`) y el decorado: `coral_a`-`d`, `clam`, `oyster`, `urchin`, `kelp`, `rock_a`-`c`, `worms_red`, `worms_cyan`, `anemone`, `vent`, `sulfur`, `crystal`, más `torch`, solo para su icono), `palette.png` (256 px, hasta 256 colores), `preview.png` e `icons/` (iconos de 96 px del HUD) |
+| `art/props/` | `props.glb` (`jelly_sting`, `jelly_glow`, `spear`, `speargun`, `station`, `aquarium`, `lab`, `traps`, `warehouse`, `trophy`, `scooter`, `minisub`, `scooter_blades`, `scooter_bars`, `sonar`, los sitios `wreck`, `cave`, `heart`, la nota `note`, los materiales `mat_0`-`mat_6` (índice de `world.MATERIALS`) y el decorado: `coral_a`-`d`, `clam`, `oyster`, `urchin`, `kelp`, `rock_a`-`c`, `worms_red`, `worms_cyan`, `anemone`, `vent`, `sulfur`, `crystal`, las ruinas `ruin_column`, `ruin_stump`, `ruin_block`, `ruin_arch`, `ruin_head`, `ruin_altar`, `ruin_tile`, más `torch`, solo para su icono), `palette.png` (256 px, hasta 256 colores), `preview.png` e `icons/` (iconos de 96 px del HUD) |
 | `tools/capture/` | Capturas con ventana: `gear.gd` (scooter, minisub, sonar, fusil) y `zones.gd` (decorado de cada zona, arrecife y cueva) `sites.gd` (pecio, cueva, Latido, nota de cerca y de lejos, y un material por zona) y `hud.gd` (casco de cada tramo con la barra de herramientas y la lista de materiales completas). `godot --path . --script tools/capture/zones.gd -- <carpeta>`. `perf.gd` mide el rendimiento por zona sin vsync (ms por fotograma, llamadas de dibujo, objetos) y lo imprime en consola |
+| `tools/sim.gd` | Simulador de economía (ver "Simulador") |
 | `tools/blender/make_props.py` | Generador de los props: primitivas (caja, cilindro, torno, tubo, toro, prisma, bloque irregular `lump`), mano enguantada sobre un mango (`grip_hand`) en coordenadas de Godot y paleta de 4 tonos por color |
 | `fauna.gd` | Fauna no pescable: tortugas, mantas, ballena y medusas luminosas. Carga los modelos de `art/fauna/` (también el del cazador) y les da su movimiento de shader (`MOTION`) |
 | `hunter.gd` | Cazador nocturno: aparición, persecución, aturdido por el arpón y muerte del buzo |
@@ -138,7 +142,27 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 | `water.gdshader` | Superficie del agua vista por arriba y por abajo |
 | `helmet.gdshader` | Marco del casco; gotas al salir del agua que refractan la pantalla como una lupa y dejan rastro (`seed` cambia en cada salida) |
 
-Para equilibrar, casi todo está en `data.gd` (`SPECIES`, `NOTES`, `EVENTS`, `UPGRADES`, `WATER`), en constantes al principio de `main.gd` (`DAY_SECONDS`, `NIGHT_SECONDS`, `OXYGEN_REFILL`, `SUIT_BASE_COST`, `BASE_SUPPORT`, `SUIT_STEP`) y en `world.gd` (`RINGS`, `MATERIALS`).
+Para equilibrar, casi todo está en `data.gd` (`ZONE_TABLE`, `SPECIES`, `NOTES`, `EVENTS`, `UPGRADES`) y en constantes al principio de `main.gd` (`DAY_SECONDS`, `NIGHT_SECONDS`, `OXYGEN_REFILL`, `BASE_SUPPORT`, `SUIT_STEP`). Después de tocar precios, `tools/sim.gd` enseña la curva nueva en segundos.
+
+### Zonas por datos
+
+Todo lo que cambia de una zona a otra sale de una fila de `data.ZONE_TABLE`: nombre (sonar), radio interior del anillo (`ring`), color del suelo, color del aro del casco, coste base del tramo de traje que lleva a ella (`suit_cost`), área de referencia para la densidad (`area`), agua (`water`: color de agua y niebla, luz ambiental, densidad de niebla y luz mínima), material (`material`: nombre y color) y decorado (`decor`). `world.RINGS`, `world.MATERIALS`, `main.mats`, el máximo del traje, el indicador de profundidad, el sonar, la fauna, los peligros y el casco se derivan de ella.
+
+Cada fila de `decor` es `{ids, n, density, size, gap, tilt, solid, tint, glow, carry}`: `ids` son modelos de `props.glb` (uno al azar por pieza; vacío = solo materiales), `n` piezas de referencia escaladas por área y `density`, `size` es `[mín, máx]` (número o `Vector3`), `gap` pide sitio libre alrededor, `tilt` inclina en vez de solo girar, `solid` añade colisión (caja para `rock*` y `ruin_*`, cilindro para el resto) y `carry` pone un material de la zona encima de la pieza, a esa altura por su escala (los altares de las ruinas).
+
+**Para añadir una zona**: añadir su fila al final de `ZONE_TABLE`, subir `data.ZONES` (es un literal porque GDScript no deja plegar `size()` en una constante; un `assert` en `main._ready` y `tests.gd` avisan si no coinciden) y `data.EDGE` (el acantilado), crear sus modelos y su material `mat_N` en `make_props.py` y sus peces al final de `SPECIES` (con su `zone`) y en `make_fish.py`, regenerar el arte y reimportar. El sonar pasa a 4 columnas; con más de 8 zonas habría que repensar su rejilla y la lista de materiales del HUD.
+
+### Simulador
+
+`tools/sim.gd` juega días seguidos con las fórmulas reales de `main.gd` (instanciado sin escena, como `tests.gd`; la compra y el prestigio usan `main.pay` y `main.rebirth`):
+
+```
+godot --headless --path . --script tools/sim.gd -- 60
+```
+
+Un día simulado elige la zona que más gana de entre las que el traje aguanta (gasto de oxígeno hasta x1,5 en su borde de arriba), viaja por la superficie (con el vehículo mientras dure la batería, que carga al entregar), hace inmersiones de oxígeno / gasto menos la bajada y la subida, pesca una captura cada `CATCH_SECONDS` (2,5 s) por la resistencia media de la zona, vuelve a entregar con la bolsa llena y recoge 2 materiales de cada zona alcanzada. Compra el traje si puede y si no la mejora más barata de tanque, aletas, bolsa, carrete, sedal, scooter, minisub, cazador y acuario; con el traje al máximo ahorra y renace en cuanto puede. Escribe `dia,ganado,monedas,zona,traje,compras` por día y al final los hitos. Sale con error si un día no gana nada. El ritmo está calibrado con el registro real: días 1-3 de 153, 191 y 213 monedas frente a 159, 277 y 260.
+
+Curva actual (jugador perfecto, sin eventos, noche ni desmayos): zona 2 el día 1, zona 4 el día 8, scooter el 14, traje 25 el 17, ruinas el 18 y primer prestigio el 24; cada prestigio acorta la vuelta siguiente. Cerca de la curva objetivo (zona 2 el día 2, scooter hacia el 6, zona 4 hacia el 10, prestigio entre el 25 y el 35), así que no se tocó ningún precio. El scooter llega tarde porque la estrategia compra antes el traje. Las ruinas ganan el doble que la fosa y su primer nivel de traje (12000) se paga con menos de un día de fosa, así que adelantan el prestigio. `.superpowers/sdd/test.sh` lo corre 40 días y falla si no llega al prestigio.
 
 **Las especies nuevas se añaden siempre al final de `SPECIES` (en `data.gd`)**: récords y trofeos guardan el índice.
 
@@ -150,9 +174,9 @@ Para equilibrar, casi todo está en `data.gd` (`SPECIES`, `NOTES`, `EVENTS`, `UP
 - El guardado conserva progreso y récords; una inmersión a medias se reinicia al cargar.
 - **Sin grabaciones de audio**: efectos, música y ambientes se sintetizan por código.
 - Controles reasignables desde las opciones, incluidos sonar, linterna y vehículo.
-- **Equilibrio sin probar**: duración del día, precios y costes son primeras estimaciones.
-- **HUD**: está maquetado a 1152×648 y se escala con la ventana (`canvas_items` + `expand`, en `main._ready`). Comprobado con capturas a 1280×720, 1024×768, 900×900 y 1920×800 (21:9). El panel de la terminal y el recuento tapan el panel inferior en cualquier proporción.
-- El primer movimiento del ratón al arrancar puede girar la cámara de golpe.
+- **Equilibrio**: los precios solo están probados con 3 días reales y con el simulador (ver "Simulador"), que es un jugador medio perfecto.
+- **HUD**: está maquetado a 1152×648 y se escala con la ventana (`canvas_items` + `expand`, en `main._ready`). Comprobado con capturas a 1280×720, 1024×768, 900×900 y 1920×800 (21:9). La terminal (y el recuento, que va dentro) acaba por encima del panel inferior.
+- **Giro brusco al capturar el ratón**: `player.gd` ignora el movimiento del ratón durante 0,12 s después de capturarlo (`settle`). En headless el ratón nunca se captura, así que la prueba solo comprueba el estado: **sin probar en una ventana real**.
 - `main.gd` acepta argumentos de arranque solo para capturas automáticas (`cam=x,y,z,pitch,yaw`, `catch`, `end`, `shop`, `event=storm|migration`, `night` (empieza ya de noche)). No afectan al juego normal.
 - **La cueva no es una cueva de terreno**: el suelo es un mapa de alturas, así que la cueva son paredes de roca sueltas con losas sólidas por techo. Se puede nadar por encima de las losas.
 - Los peces que reaparecen junto al buzo son ejemplares nuevos (`respawn`): cambian de calidad y pierden las marcas del sonar. Para el jugador es invisible porque ocurre fuera de su vista.
@@ -273,6 +297,17 @@ Referencia de estilo: *How to Fish* (low-poly facetado, texturas pintadas simple
 - **Linterna y oscuridad — hecho**: la linterna es un foco del casco (`SpotLight3D`, alcance 18 m + 6 por nivel, ángulo 22° + 4 por nivel) con un rebote corto de 2,5 m para ver la mano; ya no es un halo alrededor del buzo. Los peces que evitan la luz solo huyen si quedan dentro del haz (`main.lit_by_lamp`), así que se puede apuntar a otro lado para acercarse. La bioluminiscencia queda en los fotóforos: el cuerpo de peces y medusas apenas emite (`fish.gdshader`, `jelly.gdshader`) y el tinte luminoso del decorado (`lit`) baja a 0,4. Los cristales de la fosa siguen brillando por su máscara. Capturas en `capturas/m7_lamp_*`. Sin probar jugando.
 - **Sonido bajo el agua — hecho**: el ambiente submarino pasa a ser un zumbido grave constante; antes tenía un vaivén de ruido cada 4 s que sonaba a olas. Las olas ya solo sonaban fuera del agua. La respiración (cada 3,5 s bajo el agua) también era un soplo de ruido grave que sonaba a ola: ahora es un regulador (`sfx.regulator`, 1,9 s): inhalación de ruido pasado por tres resonancias (aire dentro de la máscara, al estilo Darth Vader) y exhalación de burbujas; con poco oxígeno suena más rápida y aguda cada 1,7 s.
 
+### 9. Equilibrio, simulador y arreglos (hecho)
+
+- **Vehículos**: el scooter se queda en 600 y una perla, comprable desde el día 1; el minisubmarino solo se desbloquea al renacer (la terminal lo explica con "Se desbloquea al renacer").
+- **Simulador de economía** `tools/sim.gd` (ver "Simulador"). Su curva queda cerca de la objetivo, así que los precios no cambiaron.
+- **Arreglos**: el giro brusco de cámara con el primer movimiento del ratón; la terminal que tapaba el panel inferior; y el recuento, que devolvía el panel a una posición vieja si la ventana había cambiado de tamaño.
+
+### 10. Zonas por datos y zona 7 (hecho)
+
+- **Tabla única de zonas** (ver "Zonas por datos"): fuera `WATER`, `SUIT_BASE_COST`, `SUIT_COLORS`, `OLD_AREA`, `GROUND` y `ROCKS`, y el decorado por zona pasa a filas de datos con un único `world.decorate()`. Comprobado que las zonas 1-6 tienen las mismas piezas de cada tipo que antes y el mismo aspecto en capturas.
+- **Zona 7, las ruinas** (420-500 m, fondo 138 m): una ciudad hundida más allá del Latido, oscura y con glifos rosas. Pez hacha (épico, en bancos, huidizo), pez ogro (emboscada, 3 impactos), el legendario pez remo y la Reliquia, que descansa sobre los altares. Casco rosa para su tramo. Rendimiento medido: 1,30 ms por fotograma en las ruinas frente a 1,28 en la fosa (7543 nodos).
+
 ### 8. Técnica (hecho)
 
 Objetivo: dejar el proyecto listo para crecer mucho sin cambiar nada del juego. Diseño y plan en `docs/superpowers/`.
@@ -287,25 +322,11 @@ Objetivo: dejar el proyecto listo para crecer mucho sin cambiar nada del juego. 
 
 Ordenadas por lo que desbloquean. Las dos primeras conviene hacerlas antes de añadir mucho contenido.
 
-### 9. Equilibrio con partidas reales
-
-Nadie ha jugado el bucle completo con números reales. Sin esto, cada contenido nuevo se equilibra a ciegas.
-
-- Jugar 10-15 días con el registro de días activado y fijar una curva objetivo: por ejemplo, zona 2 el día 2, scooter hacia el día 6, zona 4 hacia el día 10 y prestigio entre los días 25 y 35.
-- Ajustar con esos datos la duración del día y la noche, la recarga de oxígeno, los precios de mercado, el coste del traje por tramo y los vehículos.
-- Un **simulador de economía** sin gráficos (`tools/sim.gd`): un "jugador" que pesca según su equipo, compra con una estrategia simple y escribe la curva día a día. Sirve para probar cambios de precios en segundos en vez de en partidas.
-- Arreglar lo pequeño que se note jugando: el giro brusco de cámara con el primer movimiento del ratón, la terminal que tapa el panel inferior.
-
-### 10. Zonas definidas por datos
-
-Hoy hay 6 zonas fijas en varios sitios a la vez: `world.RINGS`, `world.MATERIALS`, `data.WATER`, `SUIT_BASE_COST`, el indicador de profundidad, el decorado por zona y `make_props.py`. Añadir una séptima zona obliga a tocarlos todos.
-
-- Una tabla única de zonas en `data.gd` (radio y profundidad del anillo, agua, material, decorado, coste de su tramo de traje) de la que salgan los demás.
-- Con eso, la **séptima zona** pendiente desde el milestone 5: algo más allá del Latido (ruinas, una llanura abisal o una sima), con dos especies, su legendaria, su material y su decorado.
+Las 9 (equilibrio y simulador) y 10 (zonas por datos y zona 7) están hechas; ver "Lista de mejoras". Lo que queda de la 9: jugar 10-15 días reales con el registro y comparar con el simulador, sobre todo el ritmo de pesca de las zonas hondas.
 
 ### 11. Cierre de la historia y metas a largo plazo
 
-- **El Latido como final**: llegar a él con el diario completo dispara una escena (luz, sonido, la estación lo detecta) y desbloquea algo: el modo sin límite de días, la zona 7 o un prestigio especial.
+- **El Latido como final**: llegar a él con el diario completo dispara una escena (luz, sonido, la estación lo detecta) y desbloquea algo: el modo sin límite de días o un prestigio especial. Las ruinas ya existen y se pueden atar a la historia con notas nuevas.
 - **Recompensas por colección**: diario completo, todos los trofeos o la enciclopedia entera dan un premio permanente (un casco nuevo, un bonus pequeño de venta, un color de linterna).
 - **Logros** en una pestaña de la terminal: récords de peso, días sin desmayarse, legendaria en el primer intento, noche completa sin volver a la estación.
 
@@ -343,4 +364,4 @@ Solo cuando el crecimiento lo pida:
 
 ### Orden sugerido
 
-Equilibrio (9) → zonas por datos (10) → contenido y metas (11-13) → accesibilidad e idiomas (14). La 15 se va haciendo cuando algo de lo anterior la pida; la versión del guardado, antes de publicar nada.
+Partidas reales contra el simulador → contenido y metas (11-13) → accesibilidad e idiomas (14). La 15 se va haciendo cuando algo de lo anterior la pida; la versión del guardado, antes de publicar nada.
