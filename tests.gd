@@ -29,6 +29,12 @@ func _init() -> void:
 	check(m.can_buy("suit"), "con material y monedas se puede comprar el traje")
 	m.upgrades.suit.level = m.upgrades.suit.max
 	check(m.maxed("suit") and not m.can_buy("suit"), "traje al máximo")
+	m.coins = 10000
+	m.mats.fill(5)
+	m.upgrades.scooter.level = 1
+	check(not m.can_buy("sub") and m.purchase_blocker("sub") == "Se desbloquea al renacer", "el minisub no se compra sin prestigio")
+	m.prestige_count = 1
+	check(m.can_buy("sub"), "con prestigio el minisub se puede comprar")
 	var fresh = load("res://main.gd").new()  # el prestigio recarga la escena: los niveles no pueden ser compartidos
 	check(fresh.upgrades.tank.level == 0 and fresh.upgrades.suit.level == 0, "cada partida nueva empieza sin mejoras")
 	check(fresh.SPECIES == load("res://data.gd").SPECIES and fresh.SPECIES[0].name == "Anchoa", "las especies siguen accesibles desde main")

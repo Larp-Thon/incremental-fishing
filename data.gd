@@ -83,7 +83,7 @@ const UPGRADES := {
 	reel = {name = "Carrete", desc = "+25% velocidad de disparo y recogida", base = 20, growth = 1.7, level = 0},
 	bag = {name = "Almacén de captura", desc = "+5 peces de capacidad", base = 35, growth = 1.75, level = 0, max = 10},
 	scooter = {name = "Scooter submarino", desc = "Velocidad x1,7 · batería 25 s", base = 600, growth = 1.0, level = 0, max = 1},
-	sub = {name = "Minisubmarino", desc = "Velocidad x2,2 · batería 50 s", base = 4500, growth = 1.0, level = 0, max = 1},
+	sub = {name = "Minisubmarino", desc = "Velocidad x2,2 · batería 50 s · se desbloquea al renacer", base = 4500, growth = 1.0, level = 0, max = 1},
 	lamp = {name = "Linterna", desc = "Ilumina el entorno cercano", base = 90, growth = 1.8, level = 0, max = 3},
 	sonar = {name = "Sonar", desc = "Herramienta de mano: elige una especie y lanza sondas · 1 objetivo y +5 s de marca por nivel", base = 160, growth = 1.8, level = 0, max = 3},
 	net = {name = "Arpón de red", desc = "Cada impacto cuenta como 2 arponazos", base = 280, growth = 1.0, level = 0, max = 1},

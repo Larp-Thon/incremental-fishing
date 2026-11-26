@@ -161,7 +161,7 @@ func can_buy(id: String) -> bool:
 		return false
 	if RECIPES.has(id) and lvl(id) == 0 and mats[RECIPES[id]] <= 0:
 		return false
-	if id == "sub" and lvl("scooter") == 0:
+	if id == "sub" and (prestige_count < 1 or lvl("scooter") == 0):
 		return false
 	if (id == "hunter" and lvl("scout") > 0) or (id == "scout" and lvl("hunter") > 0):
 		return false
@@ -1033,6 +1033,8 @@ func purchase_blocker(id: String) -> String:
 		return "Nivel máximo alcanzado"
 	if (id == "hunter" and lvl("scout") > 0) or (id == "scout" and lvl("hunter") > 0):
 		return "Bloqueada por tu especialidad actual"
+	if id == "sub" and prestige_count < 1:
+		return "Se desbloquea al renacer"
 	if id == "sub" and lvl("scooter") == 0:
 		return "Primero compra el scooter"
 	var material := recipe_material(id)
