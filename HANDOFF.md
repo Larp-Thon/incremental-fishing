@@ -1,12 +1,12 @@
 # Handoff — Incremental Buceo
 
-Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con arpón, vende la captura y mejora su equipo para bajar cada vez más hondo. Está en fase de prototipo jugable: el bucle completo funciona, el arte son primitivas a propósito.
+Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con arpón, vende la captura y mejora su equipo para bajar cada vez más hondo. Está en fase de prototipo jugable: el bucle completo funciona y el arte low-poly está hecho; falta equilibrarlo jugando.
 
 ## Datos generales
 
 - **Motor**: Godot 4.7.2 (Forward+), GDScript. Sin dependencias; el único asset externo es la fuente `Jersey10.ttf` (licencia OFL), aplicada como fuente global en `project.godot`.
 - **Cómo abrirlo**: importar `project.godot` en Godot y pulsar F5. La escena principal es `main.tscn`.
-- **Git**: repositorio activo en la rama `chatsito`.
+- **Git**: rama principal `main`. La milestone 8 se hizo en la rama `milestone-8`.
 - **Estilo visual**: low-poly facetado en la línea de *How to Fish*. Los **peces** son modelos de Blender con textura pintada (lomo oscuro, vientre claro, rayas, manchas, fotóforos) y ojos saltones. Medusas, fusil con la mano del buzo, lanza, estación, módulos, peanas de trofeo, scooter, minisubmarino, sonar de mano, el decorado del fondo, los sitios (pecio, cueva, Latido), las notas y los materiales también salen de Blender, con caras de color plano tomadas de una paleta compartida. Las colisiones siguen siendo cajas y cilindros. La atmósfera (niebla, luz que baja con la profundidad, brillo de peces) hace el trabajo pesado.
 - **Arte generado**: `tools/blender/make_fish.py` crea los peces y la fauna (malla, textura, icono) y `tools/blender/make_props.py` los props. Se regeneran con `blender --background --factory-startup --python tools/blender/make_fish.py -- .` (o `make_props.py`; a este se le puede añadir una carpeta tras el `.` para guardar renders grandes de cada prop) y después hay que reimportar en Godot (`--headless --path . --import`).
 - **Principio de diseño**: las mejoras amplifican lo que el jugador hace con las manos, no lo reemplazan.
@@ -105,7 +105,9 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 | Archivo | Qué contiene |
 |---|---|
 | `main.tscn` | Escena única: entorno, sol, superficie, mundo, estación, jugador, arpón y todo el HUD |
-| `main.gd` | Estado y reglas: especies, mejoras, días, presión, tienda, HUD. Es el archivo central |
+| `main.gd` | Estado y reglas: días, presión, tienda, guardado, HUD. Es el archivo central (~1200 líneas). Expone las tablas de `data.gd` con el mismo nombre (`main.SPECIES`, `main.upgrades`...) |
+| `data.gd` | Tablas del juego: agua por zona (`WATER`), rarezas, especies (`SPECIES`), notas, eventos, mejoras (`UPGRADES`, que `main` copia por partida en `upgrades`) y recetas. Aquí se añade contenido |
+| `recount.gd` | Recuento animado del fin del día (filas por rareza, peces que caen, efectos por rareza). `main` lo usa con `recount.play`, `skip` y `clear` |
 | `world.gd` | Terreno en anillos (`floor_y`, `zone_at`, `edge`), sitios y notas (`build_sites`), decorado por zona escalado por área (`many`) y materiales recogibles |
 | `player.gd` | Cámara en primera persona, nado con inercia, límites del cañón y del fondo |
 | `harpoon.gd` | Lanza con sedal (estados HELD / OUT / BACK) y fusil en mano |
@@ -122,7 +124,7 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 | `prop.gdshader` | Props opacos: color de la paleta por cara, facetado y brillo con máscara en el alfa. Por instancia: `tint` (tiñe) y `lit` (brillo extra); el material del alga activa `sway` (vaivén) |
 | `jelly.gdshader` | Medusas translúcidas: la campana late y los tentáculos ondean según la altura del vértice |
 | `art/props/` | `props.glb` (`jelly_sting`, `jelly_glow`, `spear`, `speargun`, `station`, `aquarium`, `lab`, `traps`, `warehouse`, `trophy`, `scooter`, `minisub`, `scooter_blades`, `scooter_bars`, `sonar`, los sitios `wreck`, `cave`, `heart`, la nota `note`, los materiales `mat_0`-`mat_5` (índice de `world.MATERIALS`) y el decorado: `coral_a`-`d`, `clam`, `oyster`, `urchin`, `kelp`, `rock_a`-`c`, `worms_red`, `worms_cyan`, `anemone`, `vent`, `sulfur`, `crystal`, más `torch`, solo para su icono), `palette.png` (256 px, hasta 256 colores), `preview.png` e `icons/` (iconos de 96 px del HUD) |
-| `tools/capture/` | Capturas con ventana: `gear.gd` (scooter, minisub, sonar, fusil) y `zones.gd` (decorado de cada zona, arrecife y cueva) `sites.gd` (pecio, cueva, Latido, nota de cerca y de lejos, y un material por zona) y `hud.gd` (casco de cada tramo con la barra de herramientas y la lista de materiales completas). `godot --path . --script tools/capture/zones.gd -- <carpeta>` |
+| `tools/capture/` | Capturas con ventana: `gear.gd` (scooter, minisub, sonar, fusil) y `zones.gd` (decorado de cada zona, arrecife y cueva) `sites.gd` (pecio, cueva, Latido, nota de cerca y de lejos, y un material por zona) y `hud.gd` (casco de cada tramo con la barra de herramientas y la lista de materiales completas). `godot --path . --script tools/capture/zones.gd -- <carpeta>`. `perf.gd` mide el rendimiento por zona sin vsync (ms por fotograma, llamadas de dibujo, objetos) y lo imprime en consola |
 | `tools/blender/make_props.py` | Generador de los props: primitivas (caja, cilindro, torno, tubo, toro, prisma, bloque irregular `lump`), mano enguantada sobre un mango (`grip_hand`) en coordenadas de Godot y paleta de 4 tonos por color |
 | `fauna.gd` | Fauna no pescable: tortugas, mantas, ballena y medusas luminosas. Carga los modelos de `art/fauna/` (también el del cazador) y les da su movimiento de shader (`MOTION`) |
 | `hunter.gd` | Cazador nocturno: aparición, persecución, aturdido por el arpón y muerte del buzo |
@@ -136,9 +138,11 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 | `water.gdshader` | Superficie del agua vista por arriba y por abajo |
 | `helmet.gdshader` | Marco del casco; gotas al salir del agua que refractan la pantalla como una lupa y dejan rastro (`seed` cambia en cada salida) |
 
-Para equilibrar, casi todo está en constantes al principio de `main.gd` (`SPECIES`, `NOTES`, `EVENTS`, `upgrades`, `SUIT_BASE_COST`, `BASE_SUPPORT`, `SUIT_STEP`) y de `world.gd` (`RINGS`, `MATERIALS`).
+Para equilibrar, casi todo está en `data.gd` (`SPECIES`, `NOTES`, `EVENTS`, `UPGRADES`, `WATER`), en constantes al principio de `main.gd` (`DAY_SECONDS`, `NIGHT_SECONDS`, `OXYGEN_REFILL`, `SUIT_BASE_COST`, `BASE_SUPPORT`, `SUIT_STEP`) y en `world.gd` (`RINGS`, `MATERIALS`).
 
-**Las especies nuevas se añaden siempre al final de `SPECIES`**: récords y trofeos guardan el índice. Claves opcionales de una especie: `site` (vive en `world.sites`), `night`, `dark` (evita la linterna), `legend`, `regen`, `flee` (velocidad de huida), `bite` (daño de la embestida) y `desc` (enciclopedia).
+**Las especies nuevas se añaden siempre al final de `SPECIES` (en `data.gd`)**: récords y trofeos guardan el índice.
+
+**Registro de días**: cada día terminado añade una línea a `user://days.csv` (en Windows, `%APPDATA%\Godot\app_userdata\Incremental Buceo\days.csv`) con día, segundos jugados, peces entregados, monedas ganadas y totales, profundidad máxima, desmayos, motivo de pérdida, nivel del traje y prestigio. Se abre con cualquier hoja de cálculo y es la base de la pasada de equilibrio. Las pruebas y capturas escriben en `days_auto.csv`. Claves opcionales de una especie: `site` (vive en `world.sites`), `night`, `dark` (evita la linterna), `legend`, `regen`, `flee` (velocidad de huida), `bite` (daño de la embestida) y `desc` (enciclopedia).
 
 ## Limitaciones y atajos conocidos
 
@@ -147,7 +151,7 @@ Para equilibrar, casi todo está en constantes al principio de `main.gd` (`SPECI
 - **Sin grabaciones de audio**: efectos, música y ambientes se sintetizan por código.
 - Controles reasignables desde las opciones, incluidos sonar, linterna y vehículo.
 - **Equilibrio sin probar**: duración del día, precios y costes son primeras estimaciones.
-- **HUD pensado para ventanas de unos 1150 px de ancho o más**; en más estrecho el panel inferior puede cortarse.
+- **HUD**: está maquetado a 1152×648 y se escala con la ventana (`canvas_items` + `expand`, en `main._ready`). Comprobado con capturas a 1280×720, 1024×768, 900×900 y 1920×800 (21:9). El panel de la terminal y el recuento tapan el panel inferior en cualquier proporción.
 - El primer movimiento del ratón al arrancar puede girar la cámara de golpe.
 - `main.gd` acepta argumentos de arranque solo para capturas automáticas (`cam=x,y,z,pitch,yaw`, `catch`, `end`, `shop`, `event=storm|migration`, `night` (empieza ya de noche)). No afectan al juego normal.
 - **La cueva no es una cueva de terreno**: el suelo es un mapa de alturas, así que la cueva son paredes de roca sueltas con losas sólidas por techo. Se puede nadar por encima de las losas.
@@ -190,7 +194,7 @@ Sonar de mano: es la herramienta 2 del inventario. Con él en la mano, el clic a
 
 Terminal: pestañas Buceo, Pesca, Vehículos, Estación, Especialidad, Récords, Especies, Diario y Prestigio. **Especies** es la enciclopedia: cada especie capturada muestra rareza, dónde vive y su descripción; las demás salen como "???" con su zona. **Diario** reúne las notas leídas y los trofeos. Cada mejora muestra nivel, efecto, precio, receta y motivo de bloqueo. El botón de empezar el día permanece visible.
 
-Validación: ejecutar Godot con `--headless --path . --script tests.gd` y `--headless --path . --script tests_milestone.gd -- smoke`. El segundo usa un guardado temporal independiente; comprueba inventario, sonar, scooter, reaparición de materiales, resistencia, peligros, bolsa, récords y terminal, y del milestone 5: entrantes y límite de pared, notas, eventos, peces de sitio, fauna, regeneración y trofeo de las legendarias, guardado y enciclopedia; del milestone 6, que un pez no atraviesa una pared sólida. Para captura visual, ejecutar sin headless con `--rendering-method gl_compatibility --script tests_milestone.gd -- smoke --capture`.
+Validación: ejecutar Godot con `--headless --path . --script tests.gd` y `--headless --path . --script tests_milestone.gd -- smoke`. El segundo usa un guardado temporal independiente; comprueba inventario, sonar, scooter, reaparición de materiales, resistencia, peligros, bolsa, récords y terminal, y del milestone 5: entrantes y límite de pared, notas, eventos, peces de sitio, fauna, regeneración y trofeo de las legendarias, guardado y enciclopedia; del milestone 6, que un pez no atraviesa una pared sólida; del milestone 8, que el recuento suelta los peces y la terminal limpia sus efectos, que el título del día, el reloj y la lluvia de monedas siguen centrados en una ventana 1920×800, y que cada día terminado escribe su línea en el registro. `tests.gd` comprueba además que cada partida nueva empieza sin mejoras (la tabla de `data.gd` es de solo lectura y `main` la copia). Para captura visual, ejecutar sin headless con `--rendering-method gl_compatibility --script tests_milestone.gd -- smoke --capture`.
 
 ### 4. Progresión y economía (hecho)
 
@@ -257,7 +261,7 @@ Retroalimentación del autor tras jugar el milestone 5. Cambia el bucle central,
 
 Referencia de estilo: *How to Fish* (low-poly facetado, texturas pintadas simples, luz cálida y suave).
 
-- **Peces — hecho**: las 25 especies tienen modelo y textura propios generados en Blender, con silueta por especie (globo con púas, rape con señuelo, calamares con brazos, morenas, pez vela con vela, tiburón, celacanto con aletas lobuladas, leviatán con cuernos y espinas). Los iconos renderizados sustituyen al pez dibujado del recuento y salen en la enciclopedia (silueta oscura si aún no se ha pescado). **Una especie nueva necesita su entrada en `SPECIES` de `make_fish.py`, en el mismo orden que `main.SPECIES`**.
+- **Peces — hecho**: las 25 especies tienen modelo y textura propios generados en Blender, con silueta por especie (globo con púas, rape con señuelo, calamares con brazos, morenas, pez vela con vela, tiburón, celacanto con aletas lobuladas, leviatán con cuernos y espinas). Los iconos renderizados sustituyen al pez dibujado del recuento y salen en la enciclopedia (silueta oscura si aún no se ha pescado). **Una especie nueva necesita su entrada en `SPECIES` de `make_fish.py`, en el mismo orden que `SPECIES` de `data.gd`**.
 - **Fauna y cazador — hecho**: tortuga (caparazón de placas), manta (marcas blancas en los hombros), ballena (pliegues de la garganta) y cazador nocturno (dientes, espinas y ojos rojos que siguen viéndose a través de la niebla) salen del mismo generador (`FAUNA` en `make_fish.py`). Las aletas ya no son piezas sueltas con pivote: baten en el shader según el color de vértice G.
 - **Props — hecho** (`make_props.py`): medusas que pican (campana festoneada, gónadas, brazos orales y tentáculos) y luminosas (canales que brillan), con latido y ondulación en `jelly.gdshader`; fusil con gomas, carrete y empuñadura sujeta por la mano enguantada del buzo (puño naranja y ordenador de buceo en la muñeca); lanza con aletas; estación (flotadores con morro y percebes, cubierta de tablones, cabina con tejado a dos aguas, ojos de buey y salvavidas, terminal con teclado, muelle de entrega con postes de franjas ámbar, gancho y escalerilla, cajón con hielo y peces, mástil con baliza y radar, defensas, barriles y cadena de eslabones luminosos); módulos (acuario, laboratorio, nasa, almacén) y peanas de trofeo. Las colisiones de la estación siguen siendo cajas en `station.gd`. El fusil sigue en `HAND` (algo más alto que antes para que asome la mano); el marco del casco tapa buena parte de la mano.
 - **Vehículos y sonar — hecho**: scooter naranja y minisubmarino amarillo (lastres, cúpula, faros extra; sigue escalado x1,25) con carenado, estabilizadores y asas; la hélice es pieza aparte que gira; manillar con las dos manos enguantadas (la izquierda lleva el ordenador de buceo) y el arpón montado con gomas. Sonar con pantalla redonda (anillos, cruz y ecos), botones, transductor, antena y mano en el mango. El brazo del sonar se calcula para la posición y giro de `sonar.gd`: si cambian, regenerar.
@@ -269,14 +273,74 @@ Referencia de estilo: *How to Fish* (low-poly facetado, texturas pintadas simple
 - **Linterna y oscuridad — hecho**: la linterna es un foco del casco (`SpotLight3D`, alcance 18 m + 6 por nivel, ángulo 22° + 4 por nivel) con un rebote corto de 2,5 m para ver la mano; ya no es un halo alrededor del buzo. Los peces que evitan la luz solo huyen si quedan dentro del haz (`main.lit_by_lamp`), así que se puede apuntar a otro lado para acercarse. La bioluminiscencia queda en los fotóforos: el cuerpo de peces y medusas apenas emite (`fish.gdshader`, `jelly.gdshader`) y el tinte luminoso del decorado (`lit`) baja a 0,4. Los cristales de la fosa siguen brillando por su máscara. Capturas en `capturas/m7_lamp_*`. Sin probar jugando.
 - **Sonido bajo el agua — hecho**: el ambiente submarino pasa a ser un zumbido grave constante; antes tenía un vaivén de ruido cada 4 s que sonaba a olas. Las olas ya solo sonaban fuera del agua. La respiración (cada 3,5 s bajo el agua) también era un soplo de ruido grave que sonaba a ola: ahora es un regulador (`sfx.regulator`, 1,9 s): inhalación de ruido pasado por tres resonancias (aire dentro de la máscara, al estilo Darth Vader) y exhalación de burbujas; con poco oxígeno suena más rápida y aguda cada 1,7 s.
 
-### 8. Técnica
+### 8. Técnica (hecho)
 
-- Separar `main.gd` (estado, tienda y HUD) en piezas cuando siga creciendo.
-- Pasar las especies y mejoras a recursos (`.tres`) editables desde el editor.
-- `MultiMesh` para decorado y peces si se multiplican las cantidades.
-- Escalado del HUD para cualquier resolución.
-- Pruebas automáticas de las fórmulas (presión, costes) y una pasada de equilibrio con datos reales de partidas.
+Objetivo: dejar el proyecto listo para crecer mucho sin cambiar nada del juego. Diseño y plan en `docs/superpowers/`.
+
+- **`main.gd` partido** (1465 → ~1200 líneas): las tablas pasan a `data.gd` y el recuento animado a `recount.gd`, con el mismo patrón de `terminal.gd` (`setup(main)`). `main` conserva los nombres (`main.SPECIES`, `main.upgrades`...), así que ningún otro script cambió. `upgrades` es ahora una copia profunda de `data.UPGRADES` por partida.
+- **HUD a cualquier resolución**: el escalado ya existía; lo que fallaba eran posiciones fijas. El título del día y el reloj se anclan al centro, y la lluvia de monedas sale del centro de la vista y vuela al contador de monedas del panel inferior.
+- **Rendimiento medido** (`tools/capture/perf.gd`, Radeon RX 6600, sin vsync): a 1152×648, 1,3-1,4 ms por fotograma en todas las zonas (~740 FPS); a 1920×1080, 2,6 ms (~380 FPS). 130-220 llamadas de dibujo, 5455 nodos, 225 peces. **MultiMesh no hace falta**: volver a medir si se multiplican peces o decorado.
+- **Registro de días** (`days.csv`, ver "Archivos") para la pasada de equilibrio.
+- **Descartado a propósito**: especies y mejoras en `.tres` (un diccionario en `data.gd` se edita igual y `make_fish.py` seguiría con su copia) y un `save.gd` aparte (guardado y carga tocan casi todo el estado de `main`; separarlos solo añadiría `main.` a cada línea).
+
+## Propuestas para la siguiente iteración
+
+Ordenadas por lo que desbloquean. Las dos primeras conviene hacerlas antes de añadir mucho contenido.
+
+### 9. Equilibrio con partidas reales
+
+Nadie ha jugado el bucle completo con números reales. Sin esto, cada contenido nuevo se equilibra a ciegas.
+
+- Jugar 10-15 días con el registro de días activado y fijar una curva objetivo: por ejemplo, zona 2 el día 2, scooter hacia el día 6, zona 4 hacia el día 10 y prestigio entre los días 25 y 35.
+- Ajustar con esos datos la duración del día y la noche, la recarga de oxígeno, los precios de mercado, el coste del traje por tramo y los vehículos.
+- Un **simulador de economía** sin gráficos (`tools/sim.gd`): un "jugador" que pesca según su equipo, compra con una estrategia simple y escribe la curva día a día. Sirve para probar cambios de precios en segundos en vez de en partidas.
+- Arreglar lo pequeño que se note jugando: el giro brusco de cámara con el primer movimiento del ratón, la terminal que tapa el panel inferior.
+
+### 10. Zonas definidas por datos
+
+Hoy hay 6 zonas fijas en varios sitios a la vez: `world.RINGS`, `world.MATERIALS`, `data.WATER`, `SUIT_BASE_COST`, el indicador de profundidad, el decorado por zona y `make_props.py`. Añadir una séptima zona obliga a tocarlos todos.
+
+- Una tabla única de zonas en `data.gd` (radio y profundidad del anillo, agua, material, decorado, coste de su tramo de traje) de la que salgan los demás.
+- Con eso, la **séptima zona** pendiente desde el milestone 5: algo más allá del Latido (ruinas, una llanura abisal o una sima), con dos especies, su legendaria, su material y su decorado.
+
+### 11. Cierre de la historia y metas a largo plazo
+
+- **El Latido como final**: llegar a él con el diario completo dispara una escena (luz, sonido, la estación lo detecta) y desbloquea algo: el modo sin límite de días, la zona 7 o un prestigio especial.
+- **Recompensas por colección**: diario completo, todos los trofeos o la enciclopedia entera dan un premio permanente (un casco nuevo, un bonus pequeño de venta, un color de linterna).
+- **Logros** en una pestaña de la terminal: récords de peso, días sin desmayarse, legendaria en el primer intento, noche completa sin volver a la estación.
+
+### 12. Un mar más vivo
+
+- Tormenta visible: lluvia y oleaje en la superficie y más corriente bajo el agua.
+- Eventos nuevos: marea roja (peces raros y agua turbia), un banco gigante de sardinas que arrastra depredadores, una corriente fría que empuja hacia el fondo, una noche de luna llena con más nocturnos.
+- **Radio de la estación**: una voz (texto) que anuncia el evento, el encargo y las noticias del mercado; el tablón de encargos pasa a tener 2-3 a elegir.
+- Más fauna que reacciona al buzo: delfines que siguen al scooter, gaviotas en la superficie.
+
+### 13. Equipo con más decisiones
+
+El principio de diseño sigue siendo amplificar lo que hace el jugador con las manos.
+
+- **Cámara submarina**: encargos de fotografiar especies en vez de pescarlas (y fotos en la enciclopedia).
+- **Cebo y nasa colocable**: dejarlas en un sitio y volver a por la captura antes de que acabe el día.
+- **Puntas de arpón**: eléctrica (aturde a las legendarias y al cazador más tiempo), de red ancha (bancos) o de largo alcance; se cambian en la estación.
+- **Mejoras del vehículo**: batería, faros, arpón doble y un compartimento que amplía la bolsa mientras se conduce.
+
+### 14. Accesibilidad, idiomas y mando
+
+- **Mando**: todo el juego con gamepad (apuntado con asistencia suave, terminal navegable con la cruceta).
+- **Textos traducibles**: hoy todo el texto está escrito dentro del código. Pasarlo a `tr()` con un CSV de traducción y añadir inglés.
+- Opciones de tamaño del texto, modo para daltónicos en los colores de rareza y aviso visual para los sonidos importantes (gruñido del cazador, alarma de presión).
+
+### 15. Técnica, segunda vuelta
+
+Solo cuando el crecimiento lo pida:
+
+- **Versión en el guardado**: hoy el JSON no lleva versión. Añadirla antes de cambiar el formato, con una función de migración, para no romper partidas de jugadores.
+- **Una sola lista de especies**: que `make_fish.py` lea las especies de un JSON exportado desde `data.gd` en vez de mantener su propia copia.
+- Seguir partiendo `main.gd` si pasa de ~1500 líneas: el refresco del HUD de `_process` (~80 líneas) a `hud.gd` y la economía (`cost`, `can_buy`, `purchase_blocker`, `buy`) a `economy.gd`.
+- **Partida automática de prueba**: un bot que nada, dispara, entrega y termina el día con input real, para detectar regresiones del flujo jugado que hoy nadie verifica.
+- Exportación: preajustes para Windows y Linux, icono, pantalla de carga y número de versión visible en el menú.
 
 ### Orden sugerido
 
-Guardado → colisiones → sonido y juice → comportamientos de peces → vehículo → encargos y mercado → contenido nuevo → arte definitivo. Las cuatro primeras son las que más cambian la sensación de "juego de verdad" con menos trabajo.
+Equilibrio (9) → zonas por datos (10) → contenido y metas (11-13) → accesibilidad e idiomas (14). La 15 se va haciendo cuando algo de lo anterior la pida; la versión del guardado, antes de publicar nada.

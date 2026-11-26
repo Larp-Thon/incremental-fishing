@@ -5,20 +5,12 @@ extends Node3D
 # Al acabar el día sale el recuento, se compran mejoras y empieza el siguiente.
 # El mar se divide en zonas de profundidad; el traje decide hasta cuál aguantas la presión.
 
+const Data := preload("res://data.gd")  # tablas de especies, mejoras, notas y agua
 const FISH := preload("res://fish.gd")
 const ZONE := 20.0  # metros por zona
-const ZONES := 6
+const ZONES := Data.ZONES
 const MAX_DEPTH := ZONE * ZONES
-# Agua de cada zona: color del agua y la niebla, color de la luz ambiental, densidad de niebla y luz ambiental mínima
-# (la que queda cuando el sol ya no llega). Se mezcla de una zona a la siguiente según la profundidad.
-const WATER := [
-	[Color(0.12, 0.6, 0.68), Color(1.0, 0.92, 0.78), 0.028, 0.0],  # bajío: turquesa claro, luz cálida
-	[Color(0.06, 0.36, 0.34), Color(0.75, 1.0, 0.7), 0.036, 0.0],  # algas: verde azulado
-	[Color(0.035, 0.16, 0.27), Color(0.6, 0.75, 1.0), 0.044, 0.02],  # roquedal: azul pizarra
-	[Color(0.015, 0.07, 0.13), Color(0.4, 0.95, 0.9), 0.04, 0.05],  # jardín luminoso: añil con luz cian
-	[Color(0.09, 0.035, 0.02), Color(1.0, 0.5, 0.25), 0.058, 0.07],  # fumarolas: agua turbia y rojiza
-	[Color(0.022, 0.004, 0.05), Color(0.65, 0.45, 1.0), 0.034, 0.05],  # fosa: negro violeta
-]
+const WATER := Data.WATER
 const START := Vector3(0, 0.8, 0)
 const POWER_SECONDS := 8.0
 const SPEED_BOOST := 1.8
@@ -43,90 +35,13 @@ const RED := Color(1.0, 0.3, 0.3)
 # Color del casco según el nivel del traje.
 const SUIT_COLORS := [Color(0.8, 0.6, 0.25), Color(0.85, 0.45, 0.2), Color(0.6, 0.65, 0.7), Color(0.3, 0.55, 0.75), Color(0.5, 0.4, 0.8), Color(0.9, 0.9, 0.95)]
 
-const RARITY := {
-	"Común": Color(0.85, 0.85, 0.85),
-	"Poco común": Color(0.4, 0.9, 0.4),
-	"Raro": Color(0.4, 0.65, 1.0),
-	"Épico": Color(0.8, 0.45, 1.0),
-	"Legendario": Color(1.0, 0.75, 0.2),
-	"Especial": Color(0.4, 1.0, 1.0),
-}
-
-# zone: zona (0-5) donde vive, cerca del fondo; -1 = cualquiera. big: escala. count: cuántos hay.
-# power: efecto instantáneo al pescarlo (no se vende). desc: texto de la enciclopedia.
-# site: vive en un sitio de world.sites. night: solo sale de noche. dark: evita la linterna.
-# legend: captura legendaria (una por zona, deja trofeo); regen: segundos sin impacto hasta recuperarse.
-# Las especies nuevas van SIEMPRE al final: récords y trofeos guardan el índice.
-const SPECIES := [
-	{name = "Anchoa", rarity = "Común", value = 1, zone = 0, color = Color(0.6, 0.78, 0.75), big = 0.45, glow = 0.0, count = 24, school = true, desc = "Diminuta y nerviosa. Nada en bancos que huyen juntos."},
-	{name = "Sardina", rarity = "Común", value = 1, zone = 0, color = Color(0.75, 0.8, 0.85), big = 0.6, glow = 0.0, count = 26, school = true, desc = "El banco plateado del bajío. Fácil de ver, difícil de acertar."},
-	{name = "Jurel", rarity = "Común", value = 2, zone = 0, color = Color(0.4, 0.6, 0.5), big = 0.8, glow = 0.0, count = 16, desc = "Solitario y confiado. La primera captura de todo buzo."},
-	{name = "Dorada", rarity = "Común", value = 5, zone = 1, color = Color(0.95, 0.8, 0.3), big = 0.9, glow = 0.0, count = 20, desc = "Brilla entre las algas. Buen precio para tan poca profundidad."},
-	{name = "Pez loro", rarity = "Poco común", value = 8, zone = 1, color = Color(0.2, 0.8, 0.7), big = 1.0, glow = 0.0, count = 16, behavior = "shy", desc = "Huye en cuanto te acercas: dispara desde lejos."},
-	{name = "Pez globo", rarity = "Poco común", value = 16, zone = 2, color = Color(0.95, 0.6, 0.4), big = 1.1, glow = 0.1, count = 18, desc = "Lento y redondo. Se deja ver entre las rocas."},
-	{name = "Barracuda", rarity = "Poco común", value = 24, zone = 2, color = Color(0.5, 0.6, 0.75), big = 1.6, glow = 0.1, count = 14, behavior = "ambush", resistance = 2, desc = "Embiste tras un destello. Aguanta dos arponazos."},
-	{name = "Pez linterna", rarity = "Raro", value = 50, zone = 3, color = Color(0.3, 0.5, 1.0), big = 0.8, glow = 1.0, count = 16, dark = true, desc = "Evita la luz: apaga la linterna para acercarte."},
-	{name = "Morena", rarity = "Raro", value = 70, zone = 3, color = Color(0.45, 0.6, 0.25), big = 1.8, glow = 0.4, count = 12, behavior = "hide", resistance = 2, desc = "Se esconde en su guarida y solo asoma unos segundos."},
-	{name = "Rape abisal", rarity = "Épico", value = 150, zone = 4, color = Color(0.7, 0.3, 0.9), big = 1.3, glow = 0.7, count = 14, behavior = "ambush", resistance = 2, desc = "Cazador de las fumarolas. Su brillo avisa de la embestida."},
-	{name = "Calamar vampiro", rarity = "Épico", value = 200, zone = 4, color = Color(0.9, 0.2, 0.3), big = 1.5, glow = 0.7, count = 10, dark = true, desc = "Odia la luz y desaparece si lo alumbras."},
-	{name = "Pez dragón", rarity = "Épico", value = 350, zone = 5, color = Color(0.2, 0.9, 0.6), big = 1.4, glow = 0.9, count = 12, behavior = "shy", resistance = 2, desc = "Huidizo y resistente. Hay que acorralarlo."},
-	{name = "Celacanto", rarity = "Legendario", value = 900, zone = 5, color = Color(1.0, 0.75, 0.2), big = 2.0, glow = 0.6, count = 3, resistance = 3, desc = "Un fósil vivo. Tres arponazos y una fortuna."},
-	# Powerups: siempre disponibles, escasos.
-	{name = "Pez burbuja", rarity = "Especial", value = 0, zone = -1, color = Color(0.5, 1.0, 1.0), big = 0.7, glow = 1.5, count = 5, power = "air", desc = "No se vende: da aire infinito unos segundos."},
-	{name = "Pez rayo", rarity = "Especial", value = 0, zone = -1, color = Color(1.0, 1.0, 0.3), big = 0.7, glow = 1.5, count = 5, power = "speed", desc = "No se vende: da velocidad extra unos segundos."},
-	# Arrecife secreto.
-	{name = "Pez mandarín", rarity = "Raro", value = 30, zone = 1, color = Color(1.0, 0.5, 0.1), big = 0.7, glow = 0.5, count = 8, site = "reef", desc = "Colores imposibles. Solo vive en un rincón escondido tras las algas."},
-	# Nocturnas: solo aparecen en la fase de noche de cada día.
-	{name = "Pez luna", rarity = "Raro", value = 12, zone = 0, color = Color(0.85, 0.9, 1.0), big = 1.5, glow = 1.2, count = 8, night = true, desc = "Sube al bajío cuando oscurece. Enorme, pálido y tranquilo."},
-	{name = "Calamar luciérnaga", rarity = "Raro", value = 30, zone = 1, color = Color(0.4, 0.75, 1.0), big = 0.7, glow = 1.6, count = 8, night = true, behavior = "shy", desc = "Un punto de luz azul entre las algas. Asustadizo."},
-	{name = "Pez víbora", rarity = "Épico", value = 180, zone = 3, color = Color(0.7, 1.0, 0.4), big = 1.2, glow = 1.4, count = 6, night = true, behavior = "ambush", resistance = 2, desc = "Caza de noche en el jardín luminoso. Embiste sin dudar."},
-	# Capturas legendarias: una por zona.
-	{name = "Mero gigante", rarity = "Legendario", value = 40, zone = 0, color = Color(0.55, 0.45, 0.3), big = 2.6, glow = 0.3, count = 1, legend = true, resistance = 4, regen = 8.0, desc = "El abuelo del bajío. Lento, pero aguanta cuatro arponazos seguidos."},
-	{name = "Pez vela", rarity = "Legendario", value = 120, zone = 1, color = Color(0.25, 0.4, 0.95), big = 2.4, glow = 0.4, count = 1, legend = true, behavior = "shy", flee = 9.0, resistance = 3, regen = 12.0, desc = "El más rápido de estas aguas. Sin sedal largo o vehículo no lo alcanzas."},
-	{name = "Tiburón del pecio", rarity = "Legendario", value = 400, zone = 2, color = Color(0.6, 0.65, 0.7), big = 3.2, glow = 0.3, count = 1, legend = true, site = "wreck", behavior = "ambush", bite = 8.0, resistance = 5, regen = 8.0, desc = "Guarda el barco hundido y embiste a quien se acerca."},
-	{name = "Morena ancestral", rarity = "Legendario", value = 1200, zone = 3, color = Color(0.3, 0.9, 0.5), big = 3.0, glow = 0.8, count = 1, legend = true, site = "cave", behavior = "hide", resistance = 5, regen = 10.0, desc = "Duerme en la cueva de cristal y solo asoma unos segundos."},
-	{name = "Calamar gigante", rarity = "Legendario", value = 3500, zone = 4, color = Color(0.85, 0.15, 0.25), big = 3.4, glow = 0.5, count = 1, legend = true, dark = true, resistance = 6, regen = 8.0, desc = "Desaparece con la luz: hay que cazarlo a oscuras entre las fumarolas."},
-	{name = "Leviatán", rarity = "Legendario", value = 12000, zone = 5, color = Color(0.5, 0.3, 1.0), big = 4.5, glow = 1.0, count = 1, legend = true, behavior = "ambush", bite = 10.0, resistance = 8, regen = 7.0, desc = "El señor de la fosa. Ocho arponazos sin darle un respiro."},
-]
-
-# Diario del Nereida: notas repartidas por los anillos (posiciones en world.build_sites).
-const NOTES := [
-	{title = "Bitácora del Nereida · 1", text = "Día 3. El hidrófono capta un pulso regular que sube del fondo, más allá de los anillos. No es un animal ni una máquina nuestra. Mañana bajamos."},
-	{title = "Bitácora del Nereida · 2", text = "Tras las algas de la pared oeste hay una grieta. Dentro, un arrecife intacto, lleno de color. El pulso se oye también ahí, más débil."},
-	{title = "Bitácora del Nereida · 3", text = "Los peces mandarín solo viven en este rincón. Marta dice que la señal los calma. A mí me quita el sueño."},
-	{title = "Bitácora del Nereida · 4", text = "La tormenta partió el Nereida y se fue a pique sobre el roquedal. Seguimos con los trajes: el pulso viene de más abajo."},
-	{title = "Bitácora del Nereida · 5", text = "En la pared este del jardín luminoso se abre una cueva de cristal. Algo enorme duerme dentro. Los cristales vibran al ritmo del pulso."},
-	{title = "Bitácora del Nereida · 6", text = "El calor de las fumarolas funde los sellos del traje. Ya solo quedo yo. El pulso se siente en el pecho."},
-	{title = "Bitácora del Nereida · 7", text = "La fosa. Las agujas de cristal apuntan todas al mismo sitio, al borde de la fosa. No me queda aire para volver. Ha valido la pena."},
-	{title = "El Latido", text = "Un corazón de cristal del tamaño de una casa, latiendo con luz. Lleva aquí más tiempo que el mar. Ahora tú también lo has visto."},
-]
-
-# Eventos del día: a partir del día 3, algunos días traen uno.
-const EVENTS := {
-	storm = {name = "Tormenta", text = "poca visibilidad, más variantes raras"},
-	migration = {name = "Migración", text = ""},
-}
-
-var upgrades := {
-	tank = {name = "Tanque de oxígeno", desc = "+6 s de oxígeno por inmersión", base = 10, growth = 1.6, level = 0},
-	fins = {name = "Aletas", desc = "+1 m/s nadando", base = 15, growth = 1.7, level = 0},
-	reach = {name = "Sedal", desc = "+4 m de alcance del arpón", base = 12, growth = 1.6, level = 0},
-	reel = {name = "Carrete", desc = "+25% velocidad de disparo y recogida", base = 20, growth = 1.7, level = 0},
-	bag = {name = "Almacén de captura", desc = "+5 peces de capacidad", base = 35, growth = 1.75, level = 0, max = 10},
-	scooter = {name = "Scooter submarino", desc = "Velocidad x1,7 · batería 25 s", base = 600, growth = 1.0, level = 0, max = 1},
-	sub = {name = "Minisubmarino", desc = "Velocidad x2,2 · batería 50 s", base = 4500, growth = 1.0, level = 0, max = 1},
-	lamp = {name = "Linterna", desc = "Ilumina el entorno cercano", base = 90, growth = 1.8, level = 0, max = 3},
-	sonar = {name = "Sonar", desc = "Herramienta de mano: elige una especie y lanza sondas · 1 objetivo y +5 s de marca por nivel", base = 160, growth = 1.8, level = 0, max = 3},
-	net = {name = "Arpón de red", desc = "Cada impacto cuenta como 2 arponazos", base = 280, growth = 1.0, level = 0, max = 1},
-	hunter = {name = "Especialidad: Cazador", desc = "+20% valor de venta · excluye Explorador", base = 500, growth = 1.0, level = 0, max = 1},
-	scout = {name = "Especialidad: Explorador", desc = "+30% batería y oxígeno · excluye Cazador", base = 500, growth = 1.0, level = 0, max = 1},
-	aquarium = {name = "Acuario", desc = "La estación paga 5 monedas por captura y nivel", base = 260, growth = 1.8, level = 0, max = 3},
-	lab = {name = "Laboratorio", desc = "Mejora la probabilidad de variantes raras", base = 400, growth = 1.8, level = 0, max = 3},
-	traps = {name = "Trampas de pesca", desc = "Añade hasta 2 capturas comunes al terminar el día", base = 320, growth = 1.8, level = 0, max = 2},
-	stabilizer = {name = "Estabilizador abisal", desc = "+0,2 atm de soporte por nivel", base = 1200, growth = 1.6, level = 0, max = 5},
-	suit = {name = "Traje de presión", desc = "", base = 30, growth = 3.0, level = 0, max = (ZONES - 1) * 5},
-}
-const RECIPES := {bag = 1, scooter = 0, sub = 2, lamp = 0, sonar = 1, net = 2, aquarium = 0, lab = 3, traps = 4, stabilizer = 5}
+const RARITY := Data.RARITY
+# Las especies nuevas van SIEMPRE al final de data.SPECIES: récords y trofeos guardan el índice.
+const SPECIES := Data.SPECIES
+const NOTES := Data.NOTES
+const EVENTS := Data.EVENTS
+var upgrades: Dictionary = Data.UPGRADES.duplicate(true)  # copia por partida: los niveles cambian
+const RECIPES := Data.RECIPES
 const MAX_PRESTIGE_SUIT := (ZONES - 1) * 5
 var records := {}
 var notes := []  # índices de NOTES ya leídas
@@ -153,11 +68,7 @@ var bag_cash := {}  # valor real por especie tras tamaño y calidad
 var delivered := {}  # lo entregado hoy en la estación (ya cobrado): índice de SPECIES -> cantidad
 var delivered_cash := {}
 var hold_use := 0.0  # segundos que se lleva mantenida E en la estación
-var recount_tween: Tween
-var recount_text := ""
-var recount_stage: Control
-var shop_home := Vector2.ZERO  # posición del panel en reposo (el temblor vuelve aquí)
-var shake_tween: Tween
+var recount: RefCounted  # recount.gd: recuento animado del fin del día
 var prices: Array[int] = []
 var contract_id := -1
 var contract_goal := 0
@@ -185,6 +96,9 @@ var helmet_wet := 0.0
 # Con argumentos de arranque (capturas automáticas) se usa otro archivo y no se carga salvo con "load".
 var automated := not OS.get_cmdline_user_args().is_empty()
 var save_path := "user://save_auto.json" if automated else "user://save.json"
+var log_path := "user://days_auto.csv" if automated else "user://days.csv"  # una línea por día jugado (log_day)
+var day_depth := 0.0  # profundidad máxima del día, para el registro
+var day_faints := 0
 
 @onready var player: CharacterBody3D = $Player
 @onready var cam: Camera3D = $Player/Camera
@@ -455,6 +369,8 @@ func _ready() -> void:
 
 	terminal = preload("res://terminal.gd").new()
 	terminal.setup(self)
+	recount = preload("res://recount.gd").new()
+	recount.setup(self)
 	sonar_system = preload("res://sonar.gd").new()
 	add_child(sonar_system)
 	sonar_system.setup(self)
@@ -516,8 +432,9 @@ func create_clock() -> void:
 	day_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	day_title.add_theme_constant_override("outline_size", 10)
 	day_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	day_title.position = Vector2(0, 150)
-	day_title.size = Vector2(1152, 110)
+	day_title.anchor_right = 1.0  # todo el ancho: sigue centrado en pantallas panorámicas
+	day_title.offset_top = 150
+	day_title.offset_bottom = 260
 	day_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$HUD.add_child(day_title)
 	clock_label = Label.new()
@@ -525,8 +442,12 @@ func create_clock() -> void:
 	clock_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	clock_label.add_theme_constant_override("outline_size", 6)
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	clock_label.size = Vector2(300, 46)
-	clock_label.pivot_offset = clock_label.size / 2.0
+	clock_label.anchor_left = 0.5  # anclado al centro: solo se mueve en vertical
+	clock_label.anchor_right = 0.5
+	clock_label.offset_left = -150
+	clock_label.offset_right = 150
+	clock_label.offset_bottom = 46
+	clock_label.pivot_offset = Vector2(150, 23)
 	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clock_label.hide()  # _process los muestra al jugar; con el menú de inicio el árbol está en pausa
 	day_title.hide()
@@ -536,14 +457,14 @@ func create_clock() -> void:
 func play_day_intro() -> void:
 	day_title.text = "Día %d" % day
 	day_title.modulate.a = 1.0
-	clock_label.position = Vector2(426, 265)
+	clock_label.position.y = 265
 	clock_label.scale = Vector2.ONE * 1.6
 	if title_tween:
 		title_tween.kill()
 	title_tween = create_tween()
 	title_tween.tween_interval(2.2)  # el contador se ve bajar bajo el título
 	title_tween.tween_property(day_title, "modulate:a", 0.0, 0.4)
-	title_tween.tween_property(clock_label, "position", Vector2(426, 10), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	title_tween.tween_property(clock_label, "position:y", 10.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	title_tween.parallel().tween_property(clock_label, "scale", Vector2.ONE, 0.7)
 
 
@@ -628,6 +549,8 @@ func start_day(forced := "") -> void:
 	delivered.clear()
 	delivered_cash.clear()
 	hold_use = 0.0
+	day_depth = 0.0
+	day_faints = 0
 	prices.clear()
 	for s in SPECIES:
 		prices.append(int(round(float(s.value) * randf_range(0.8, 1.25))))
@@ -724,9 +647,22 @@ func end_day(lost := "") -> void:
 	upgrades_page.hide()
 	summary_page.show()
 	shop.show()
-	play_recount(header + "\n", rows, "\n%s[color=#ffbf33][font_size=30]Total del día: %d monedas[/font_size][/color]\nTienes: %d monedas" % [contract_line, total, coins])
+	recount.play(header + "\n", rows, "\n%s[color=#ffbf33][font_size=30]Total del día: %d monedas[/font_size][/color]\nTienes: %d monedas" % [contract_line, total, coins])
 	hint_label.modulate.a = 0.0
+	log_day(fish_total, total, lost)
 	save_game()
+
+
+# Registro para equilibrar con partidas reales: una línea CSV por día terminado (se abre con cualquier hoja de cálculo).
+func log_day(fish_count: int, earned: int, lost: String) -> void:
+	var fresh := not FileAccess.file_exists(log_path)
+	var f := FileAccess.open(log_path, FileAccess.WRITE if fresh else FileAccess.READ_WRITE)
+	if not f:
+		return
+	if fresh:
+		f.store_line("dia,segundos,peces,ganado,monedas,prof_max,desmayos,perdida,traje,prestigio")
+	f.seek_end()
+	f.store_line(",".join([day, int(clock), fish_count, earned, coins, int(day_depth), day_faints, lost.replace(",", ";"), lvl("suit"), prestige_count]))
 
 
 # Cobra lo que hay en la bolsa y lo pasa a lo entregado hoy. Devuelve lo ganado.
@@ -754,212 +690,15 @@ func deliver() -> void:
 	save_game()
 
 
-func row_line(row: Dictionary, shown: int) -> String:
-	return "[color=#%s][font_size=26]%s[/font_size][/color]   [color=#ffbf33][font_size=24]+%d[/font_size][/color] monedas\n[color=#8899aa][font_size=16]%s[/font_size][/color]\n" % [row.color.to_html(false), row.label, shown, row.detail]
-
-
-# Recuento paso a paso: cada fila sube su contador; más monedas y más rareza = más tiempo, monedas y brillo.
-func play_recount(header: String, rows: Array, footer: String) -> void:
-	recount_text = header
-	summary_list.text = header
-	next_button.text = "Saltar"
-	if recount_tween:
-		recount_tween.kill()
-	if not recount_stage:
-		recount_stage = Control.new()  # capa sobre el panel: aquí caen los peces del recuento
-		recount_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		shop.add_child(recount_stage)
-		shop_home = shop.position
-	for child in recount_stage.get_children():
-		child.queue_free()
-	recount_tween = create_tween()
-	for row in rows:
-		# Rápido: cada fila dura entre 0,25 y 1,1 s según monedas y rareza.
-		var seconds := clampf(0.2 + 0.07 * log(1.0 + float(row.amount)) + 0.12 * row.tier, 0.25, 1.1)
-		recount_tween.tween_callback(func() -> void:
-			drop_row(row, seconds)
-			sfx.play("coin", 1.0 + 0.15 * row.tier)
-			animate_sale_coins(row.amount, row.color, 4 + 4 * row.tier))
-		recount_tween.tween_method(func(v: float) -> void: summary_list.text = recount_text + row_line(row, int(v)), 0, row.amount, seconds).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		recount_tween.tween_callback(func() -> void: recount_text += row_line(row, row.amount))
-		recount_tween.tween_interval(0.06)
-	recount_tween.tween_callback(func() -> void:
-		summary_list.text = recount_text + footer
-		next_button.text = "Ir a la terminal")
-
-
-# Peces de una fila del recuento: caen de grande a pequeño uno tras otro, golpean (temblor, sonido
-# y chispas) y giran sin parar mientras suben las monedas, más rápido cuantos más se pescaron.
-func drop_row(row: Dictionary, seconds: float) -> void:
-	summary_list.text = recount_text
-	var y := summary_list.global_position.y - recount_stage.global_position.y + summary_list.get_content_height() + 16.0
-	for i in row.fish.size():
-		var id: int = row.fish[i]
-		var count: int = maxi(1, delivered.get(id, 1))
-		var spot := Vector2(560.0 + 64.0 * i, y)
-		var icon := fish_icon(id)
-		icon.position = spot
-		icon.scale = Vector2.ONE * 3.2
-		icon.modulate.a = 0.0
-		recount_stage.add_child(icon)
-		var tag := Label.new()
-		tag.text = "x%d" % count
-		tag.position = spot + Vector2(24, 2)
-		tag.add_theme_font_size_override("font_size", 16)
-		tag.modulate.a = 0.0
-		recount_stage.add_child(tag)
-		var fall := 0.2 + (0.25 if row.fx == 4 else 0.0)  # la legendaria cae a cámara lenta
-		var t := icon.create_tween()  # muere con el pez si se cierra el recuento
-		t.tween_interval(0.07 * i)
-		t.tween_property(icon, "modulate:a", 1.0, 0.06)
-		t.parallel().tween_property(icon, "scale", Vector2.ONE, fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		t.tween_callback(func() -> void:
-			land(spot, row, i == 0)
-			tag.modulate.a = 1.0)
-		# Giro constante mientras sube el contador: una vuelta por pez, hasta 6.
-		t.tween_property(icon, "rotation", TAU * mini(count, 6), maxf(seconds, 0.3 + 0.1 * mini(count, 6)))
-		t.tween_callback(func() -> void: icon.rotation = 0.0)
-		if row.fx == 2:  # Raro: late una vez al terminar
-			t.tween_property(icon, "scale", Vector2.ONE * 1.35, 0.08)
-			t.tween_property(icon, "scale", Vector2.ONE, 0.12)
-
-
-# Golpe al caer: temblor, sonido y chispas; el primero de cada fila dispara el efecto de su rareza.
-func land(spot: Vector2, row: Dictionary, first: bool) -> void:
-	var fx: int = row.fx
-	sfx.play("thud", randf_range(0.9, 1.1) - 0.08 * maxi(fx, 0))
-	shake(3.0 + 3.0 * maxi(fx, 0))
-	sparks(spot, row.color, 8 + 5 * maxi(fx, 0))
-	if not first:
-		return
-	match fx:
-		1:  # Poco común: chispas extra en anillo
-			sparks(spot, Color.WHITE, 10)
-		2:  # Raro: destello suave
-			flash(row.color, 0.18)
-		3:  # Épico: destello fuerte y lluvia de monedas
-			flash(row.color, 0.35)
-			sfx.play("catch", 0.9)
-			animate_sale_coins(row.amount, row.color, 20)
-		4:  # Legendario: rayos que giran, sello y destello dorado
-			flash(row.color, 0.5)
-			sfx.play("catch", 0.7)
-			sfx.play("whale", 1.6)
-			rays(spot, row.color)
-			stamp("¡LEGENDARIO!", row.color)
-
-
-# Icono renderizado en Blender, centrado en el origen del Control para que gire y escale sobre sí mismo.
-func fish_icon(id: int) -> Control:
-	var icon := Control.new()
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if SPECIES[id].get("glow", 0.0) > 0.5:
-		icon.draw.connect(func() -> void: icon.draw_circle(Vector2.ZERO, 22.0, Color(SPECIES[id].color, 0.25)))
-	var pic := TextureRect.new()
-	pic.texture = load("res://art/fish/icons/f%02d.png" % id)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.size = Vector2(52, 26)
-	pic.position = -pic.size / 2.0
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.add_child(pic)
-	return icon
-
-
-func sparks(at: Vector2, color: Color, count: int) -> void:
-	for k in count:
-		var spark := ColorRect.new()
-		spark.size = Vector2(4, 4)
-		spark.color = color.lightened(0.3)
-		spark.position = at
-		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		recount_stage.add_child(spark)
-		var dir := Vector2.from_angle(randf() * TAU) * randf_range(25.0, 70.0)
-		var t := spark.create_tween().set_parallel(true)
-		t.tween_property(spark, "position", at + dir, 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		t.tween_property(spark, "modulate:a", 0.0, 0.4)
-		t.tween_property(spark, "rotation", randf_range(-6.0, 6.0), 0.4)
-		t.chain().tween_callback(spark.queue_free)
-
-
-func shake(power: float) -> void:
-	if shake_tween:
-		shake_tween.kill()
-	shake_tween = create_tween()
-	for k in 4:
-		shake_tween.tween_property(shop, "position", shop_home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * power * (1.0 - k / 4.0), 0.03)
-	shake_tween.tween_property(shop, "position", shop_home, 0.03)
-
-
-func flash(color: Color, strength: float) -> void:
-	var cover := ColorRect.new()
-	cover.color = Color(color, strength)
-	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cover.size = shop.size
-	recount_stage.add_child(cover)
-	var t := cover.create_tween()
-	t.tween_property(cover, "modulate:a", 0.0, 0.45)
-	t.tween_callback(cover.queue_free)
-
-
-# Legendario: estrella de rayos que gira detrás del pez y se apaga.
-func rays(at: Vector2, color: Color) -> void:
-	var star := Control.new()
-	star.position = at
-	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	star.draw.connect(func() -> void:
-		for k in 10:
-			star.draw_line(Vector2.ZERO, Vector2.from_angle(k * TAU / 10.0) * 46.0, Color(color, 0.7), 3.0))
-	recount_stage.add_child(star)
-	recount_stage.move_child(star, 0)
-	var t := star.create_tween().set_parallel(true)
-	t.tween_property(star, "rotation", TAU, 1.6)
-	t.tween_property(star, "modulate:a", 0.0, 1.6).set_ease(Tween.EASE_IN)
-	t.chain().tween_callback(star.queue_free)
-
-
-func stamp(text: String, color: Color) -> void:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 64)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	label.add_theme_constant_override("outline_size", 10)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(shop.size.x, 80)
-	label.position = Vector2(0, shop.size.y * 0.42)
-	label.pivot_offset = label.size / 2.0
-	label.scale = Vector2.ONE * 2.5
-	label.rotation = -0.08
-	recount_stage.add_child(label)
-	var t := label.create_tween()
-	t.tween_property(label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(0.7)
-	t.tween_property(label, "modulate:a", 0.0, 0.35)
-	t.tween_callback(label.queue_free)
-
-
-# Quita los peces y efectos del recuento para que no tapen la terminal.
-func clear_recount() -> void:
-	if not recount_stage:
-		return
-	for child in recount_stage.get_children():
-		child.queue_free()
-	if shake_tween:
-		shake_tween.kill()
-	shop.position = shop_home
-
-
 # Botón del recuento: primero salta la animación; después lleva a la terminal.
 func next_pressed() -> void:
-	if recount_tween and recount_tween.is_running():
-		recount_tween.custom_step(999.0)
-	else:
+	if not recount.skip():
 		show_upgrades()
 
 
 # Terminal de la estación durante el día: compra con lo ya entregado. El reloj se para mientras está abierta.
 func open_terminal() -> void:
-	clear_recount()
+	recount.clear()
 	summary_page.hide()
 	upgrades_page.show()
 	refresh_shop()
@@ -982,7 +721,7 @@ func start_pressed() -> void:
 
 
 func show_upgrades() -> void:
-	clear_recount()
+	recount.clear()
 	summary_page.hide()
 	upgrades_page.show()
 	refresh_shop()
@@ -1119,10 +858,12 @@ func show_float(text: String, world_pos: Vector3, color: Color) -> void:
 func animate_sale_coins(earned: int, color := AMBER, most := 8) -> void:
 	if earned <= 0:
 		return
+	var from := get_viewport().get_visible_rect().size / 2.0
+	var to := info.get_global_rect().get_center()  # vuelan al contador de monedas del panel inferior
 	for i in mini(most, ceili(float(earned) / 4.0)):
 		var coin := Label.new()
 		coin.text = "●"
-		coin.position = Vector2(560 + randf_range(-90.0, 90.0), 315 + randf_range(-55.0, 55.0))
+		coin.position = from + Vector2(randf_range(-90.0, 90.0), randf_range(-55.0, 55.0))
 		coin.add_theme_font_size_override("font_size", 22)
 		coin.add_theme_color_override("font_color", color)
 		coin.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
@@ -1131,7 +872,7 @@ func animate_sale_coins(earned: int, color := AMBER, most := 8) -> void:
 		var tween := create_tween()
 		tween.tween_interval(i * 0.055)
 		tween.set_parallel(true)
-		tween.tween_property(coin, "position", Vector2(530, 575), 0.55)
+		tween.tween_property(coin, "position", to, 0.55)
 		tween.tween_property(coin, "modulate:a", 0.0, 0.55)
 		tween.chain().tween_callback(coin.queue_free)
 
@@ -1245,6 +986,7 @@ func lose_catch() -> void:
 
 # Sin oxígeno: te desmayas, pierdes la captura y despiertas junto a la estación. El día sigue.
 func faint() -> void:
+	day_faints += 1
 	lose_catch()
 	vehicle_active = false
 	vehicle_mesh.hide()
@@ -1309,6 +1051,7 @@ func _process(delta: float) -> void:
 	var over := pressure(depth) - support()
 	if playing:
 		damage_cooldown = maxf(0.0, damage_cooldown - delta)
+		day_depth = maxf(day_depth, depth)
 		if not shop.visible:  # con la terminal abierta el reloj se para
 			clock += delta
 		if not night and clock >= DAY_SECONDS:

@@ -175,6 +175,7 @@ func run() -> void:
 	main._process(0.01)
 	check(not main.playing and main.coins >= coins_before + 5, "night ends at the station: catch sold")
 	# --- Milestone 6: entrega obligatoria, terminal y recuento ---
+	DirAccess.remove_absolute(main.log_path)
 	main.start_day()
 	main.player.position = main.station.position + Vector3(0, 0.5, 5)
 	check(main.near_station(), "the delivery dock counts as the station")
@@ -186,8 +187,14 @@ func run() -> void:
 	main.die("test")
 	check(main.coins == coins_before + 7 + 5 * main.lvl("aquarium"), "death keeps what was delivered, loses the rest")
 	check(main.summary_list.text.contains("perdiste"), "recount explains the loss")
+	var day_log: PackedStringArray = FileAccess.get_file_as_string(main.log_path).strip_edges().split("\n")
+	check(day_log.size() == 2 and day_log[0].begins_with("dia,") and day_log[1].begins_with("%d," % main.day) and day_log[1].contains(",test,"), "each finished day adds a line to the day log")
 	main.next_pressed()
 	check(main.summary_list.text.contains("Común") and main.summary_list.text.contains("Total del día"), "skipping finishes the recount by rarity")
+	check(main.recount.stage.get_child_count() > 0, "the recount drops the delivered fish")
+	main.show_upgrades()
+	await process_frame
+	check(main.recount.stage.get_child_count() == 0 and main.shop.position == main.recount.home, "the terminal clears the recount effects")
 	main.start_day()
 	main.player.position = main.station.position + Vector3(0, 0.5, 5)
 	main.open_terminal()
@@ -228,6 +235,19 @@ func run() -> void:
 	main.upgrades.scout.level = 1
 	main.coins = 10000
 	check(main.purchase_blocker("hunter").contains("especialidad"), "speciality gives accurate lock reason")
+	# --- Milestone 8: el HUD se adapta a ventanas panorámicas ---
+	root.size = Vector2i(1920, 800)
+	await process_frame
+	var mid: float = root.get_visible_rect().size.x / 2.0
+	main.play_day_intro()
+	main.title_tween.custom_step(10.0)
+	check(mid > 700.0 and absf(main.clock_label.get_global_rect().get_center().x - mid) < 2.0 and absf(main.day_title.get_global_rect().get_center().x - mid) < 2.0, "day title and clock stay centered on wide screens")
+	var old_coins: Array = main.get_node("HUD").get_children()  # monedas de entregas anteriores aún en vuelo
+	main.animate_sale_coins(40)
+	var flying: Array = main.get_node("HUD").get_children().filter(func(c): return c is Label and c.text == "●" and not c in old_coins)
+	check(flying.size() > 0 and flying.all(func(c): return absf(c.position.x - mid) < 120.0), "coin rain starts at the screen center")
+	root.size = Vector2i(1152, 648)
+	await process_frame
 	main.playing = false
 	main.show_upgrades()
 	main.shop.show()
@@ -241,6 +261,7 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://terminal-preview.png")
 	DirAccess.remove_absolute(main.save_path)
+	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
 	await process_frame
 	await process_frame
