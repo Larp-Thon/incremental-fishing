@@ -9,8 +9,8 @@ const Data := preload("res://data.gd")  # tablas de especies, mejoras, notas y a
 const FISH := preload("res://fish.gd")
 const ZONE := 20.0  # metros por zona
 const ZONES := Data.ZONES
-const MAX_DEPTH := ZONE * ZONES
-const WATER := Data.WATER
+const ZONE_TABLE := Data.ZONE_TABLE
+const LIGHT_DEPTH := 120.0  # la luz cae hasta el fondo de la fosa: lo que esté más hondo queda a oscuras
 const START := Vector3(0, 0.8, 0)
 const POWER_SECONDS := 8.0
 const SPEED_BOOST := 1.8
@@ -24,7 +24,6 @@ const STATION_RADIUS := 7.5
 const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zona 1)
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
 const CRUSH_OVER := 2.0  # atm por encima del soporte a partir de las que salta el aviso grande
-const SUIT_BASE_COST := [30, 150, 450, 1300, 4000]  # coste base de cada tramo de 5 niveles
 # Teclas por defecto; se registran en el InputMap al arrancar y se cambian desde el menú.
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, up = KEY_SPACE, down = KEY_CTRL, use = KEY_E, vehicle = KEY_V, lamp = KEY_F, tool1 = KEY_1, tool2 = KEY_2, terminal = KEY_T}
 
@@ -32,8 +31,6 @@ const CYAN := Color(0.35, 0.85, 1.0)
 const GREEN := Color(0.4, 0.9, 0.5)
 const AMBER := Color(1.0, 0.75, 0.2)
 const RED := Color(1.0, 0.3, 0.3)
-# Color del casco según el nivel del traje.
-const SUIT_COLORS := [Color(0.8, 0.6, 0.25), Color(0.85, 0.45, 0.2), Color(0.6, 0.65, 0.7), Color(0.3, 0.55, 0.75), Color(0.5, 0.4, 0.8), Color(0.9, 0.9, 0.95)]
 
 const RARITY := Data.RARITY
 # Las especies nuevas van SIEMPRE al final de data.SPECIES: récords y trofeos guardan el índice.
@@ -42,7 +39,7 @@ const NOTES := Data.NOTES
 const EVENTS := Data.EVENTS
 var upgrades: Dictionary = Data.UPGRADES.duplicate(true)  # copia por partida: los niveles cambian
 const RECIPES := Data.RECIPES
-const MAX_PRESTIGE_SUIT := (ZONES - 1) * 5
+const MAX_PRESTIGE_SUIT := 25  # traje que pide el prestigio (hasta la fosa); los tramos de más allá son opcionales
 var records := {}
 var notes := []  # índices de NOTES ya leídas
 var trophies := []  # índices de SPECIES de las legendarias capturadas alguna vez
@@ -80,7 +77,7 @@ var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar
 var passive_caught := 0
 var vehicle_mesh: Node3D
 var lamp_light: SpotLight3D
-var mats := [0, 0, 0, 0, 0, 0]  # materiales sin gastar, por zona (world.MATERIALS)
+var mats: Array = ZONE_TABLE.map(func(_z): return 0)  # materiales sin gastar, por zona (world.MATERIALS)
 var oxygen := 0.0
 var air_time := 0.0  # powerup: segundos restantes sin gastar oxígeno
 var speed_time := 0.0  # powerup: segundos restantes de velocidad extra
@@ -145,13 +142,13 @@ func lvl(id: String) -> int:
 
 func cost(id: String) -> int:
 	if id == "suit":  # cada tramo de 5 niveles (una zona) es mucho más caro que el anterior
-		return int(SUIT_BASE_COST[suit_tier()] * pow(1.3, lvl("suit") % 5))
+		return int(ZONE_TABLE[suit_tier() + 1].suit_cost * pow(1.3, lvl("suit") % 5))
 	return int(upgrades[id].base * pow(upgrades[id].growth, upgrades[id].level))
 
 
 # Tramo del traje: decide qué material pide la siguiente mejora (0 = perlas de la zona 1...).
 func suit_tier() -> int:
-	return mini(floori(float(lvl("suit")) / 5.0), SUIT_BASE_COST.size() - 1)
+	return mini(floori(float(lvl("suit")) / 5.0), ZONES - 2)
 
 
 func can_buy(id: String) -> bool:
@@ -337,6 +334,7 @@ func show_hint(text: String, seconds: float) -> void:
 
 func _ready() -> void:
 	# Ahorro normal en el límite de la primera zona, incluso con el traje mejorado.
+	assert(ZONES == ZONE_TABLE.size())
 	assert(is_equal_approx(oxygen_drain(ZONE), 1.0))
 	# La referencia de 5x solo aplica al traje inicial.
 	if lvl("suit") == 0 and lvl("stabilizer") == 0:
@@ -1119,12 +1117,12 @@ func _process(delta: float) -> void:
 	if under != env.fog_enabled:
 		env.fog_enabled = under
 		env.background_mode = Environment.BG_COLOR if under else Environment.BG_SKY
-	var t := clampf(depth / MAX_DEPTH, 0.0, 1.0)
+	var t := clampf(depth / LIGHT_DEPTH, 0.0, 1.0)
 	var dark := clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0
 	var dim := lerpf(1.0, 0.4, dark) * (0.6 if event == "storm" else 1.0)  # noche y tormenta oscurecen
 	var zf := clampf(depth / ZONE - 0.5, 0.0, ZONES - 1.0)  # el centro de cada zona da su color puro
-	var wa: Array = WATER[int(zf)]
-	var wb: Array = WATER[mini(int(zf) + 1, ZONES - 1)]
+	var wa: Array = ZONE_TABLE[int(zf)].water
+	var wb: Array = ZONE_TABLE[mini(int(zf) + 1, ZONES - 1)].water
 	zf -= int(zf)
 	var c: Color = wa[0].lerp(wb[0], zf).darkened(1.0 - dim)
 	env.background_color = c
@@ -1160,8 +1158,8 @@ func _process(delta: float) -> void:
 	pressure_label.modulate = state if over > 0.0 else Color.WHITE
 	# Los efectos de visor ya están en el shader: solo se alimentan desde el estado real.
 	helmet.material.set_shader_parameter("danger", clampf(over / CRUSH_OVER, 0.0, 1.0))
-	var suit_look := mini(floori(float(lvl("suit")) / 5.0), SUIT_COLORS.size() - 1)  # el casco cambia en cuanto se compra el tramo
-	helmet.material.set_shader_parameter("rim_color", SUIT_COLORS[suit_look])
+	var suit_look := mini(floori(float(lvl("suit")) / 5.0), ZONES - 1)  # el casco cambia en cuanto se compra el tramo
+	helmet.material.set_shader_parameter("rim_color", ZONE_TABLE[suit_look].helmet)
 	helmet.material.set_shader_parameter("tier", suit_look)
 	helmet.material.set_shader_parameter("haze", clampf((LOW_OXYGEN - oxygen) / LOW_OXYGEN, 0.0, 0.45) if under else 0.0)
 	helmet.material.set_shader_parameter("wet", helmet_wet)

@@ -35,6 +35,12 @@ func _init() -> void:
 	check(not m.can_buy("sub") and m.purchase_blocker("sub") == "Se desbloquea al renacer", "el minisub no se compra sin prestigio")
 	m.prestige_count = 1
 	check(m.can_buy("sub"), "con prestigio el minisub se puede comprar")
+	var table: Array = load("res://data.gd").ZONE_TABLE
+	check(table.size() == m.ZONES and m.mats.size() == m.ZONES and m.upgrades.suit.max == (m.ZONES - 1) * 5, "las zonas salen de la tabla: materiales y niveles de traje")
+	m.ints([1, 2, 3, 4, 5, 6], m.mats)  # un guardado con menos zonas no encoge la lista
+	check(m.mats.size() == m.ZONES and m.mats[0] == 1, "materiales guardados con otra cantidad de zonas")
+	m.upgrades.suit.level = m.upgrades.suit.max - 1
+	check(m.cost("suit") == int(table[-1].suit_cost * pow(1.3, 4)), "el último tramo del traje cuesta lo de su zona")
 	var fresh = load("res://main.gd").new()  # el prestigio recarga la escena: los niveles no pueden ser compartidos
 	check(fresh.upgrades.tank.level == 0 and fresh.upgrades.suit.level == 0, "cada partida nueva empieza sin mejoras")
 	check(fresh.SPECIES == load("res://data.gd").SPECIES and fresh.SPECIES[0].name == "Anchoa", "las especies siguen accesibles desde main")

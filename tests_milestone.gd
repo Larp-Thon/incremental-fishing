@@ -108,6 +108,15 @@ func run() -> void:
 		check(world.zone_at(world.polar(angle, 30.0)) == 0 and world.zone_at(world.polar(angle, 100.0)) == 1 and world.zone_at(world.polar(angle, 380.0)) == 5, "zones are rings in every direction")
 		check(absf(world.polar(angle, 235.0).y + 78.0) < 3.0 and absf(world.polar(angle, 380.0).y + 118.0) < 3.0, "floor deepens 20 m per ring")
 	check(world.wall(0, -300) == 0.0 and world.wall(0, -460) > 0.9 and world.wall(460, 0) > 0.9, "outer cliff closes the world")
+	# --- Milestone 10: zonas por datos ---
+	var decor_zones := {}
+	for c in world.get_children():
+		if c is MeshInstance3D and c.visibility_range_end > 0.0:
+			decor_zones[world.zone_at(c.position)] = true
+	var mat_zones := {}
+	for p in world.pickups:
+		mat_zones[p.get_meta("zone")] = true
+	check(decor_zones.size() == main.ZONES and mat_zones.size() == main.ZONES, "every zone gets its decor and its material from the zone table")
 	main.player.position = world.sites.reef
 	main.player.velocity = Vector3.ZERO
 	main.player._process(0.016)
@@ -206,7 +215,7 @@ func run() -> void:
 	check(main.playing and not main.shop.visible and not main.player.locked, "closing the terminal resumes the dive")
 	main.start_day("storm")
 	main._process(0.01)
-	check(is_equal_approx(main.env.fog_density, main.WATER[0][2] * 1.75), "storm thickens the fog")
+	check(is_equal_approx(main.env.fog_density, main.ZONE_TABLE[0].water[2] * 1.75), "storm thickens the fog")
 	check(not get_nodes_in_group("fish").any(func(f): return f.species.get("night", false)), "nocturnal species only at night")
 	main.start_day("migration")
 	check(get_nodes_in_group("fish").filter(func(f): return f.species_id == main.migrant).size() == main.SPECIES[main.migrant].count * 2, "migration doubles a species")

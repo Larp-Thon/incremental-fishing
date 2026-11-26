@@ -59,7 +59,7 @@ func respawn() -> void:
 	elif quality_roll < (0.075 + rare_bonus) * luck:
 		catch_quality = "Dorado"
 	catch_price = int(round(float(species.value) * size_factor * (1.0 if catch_quality == "Estándar" or catch_quality == "Pequeño" or catch_quality == "Colosal" else 3.0)))
-	zone = species.zone if species.zone >= 0 else randi() % 6  # zone -1: aparece en cualquier zona
+	zone = species.zone if species.zone >= 0 else randi() % main.ZONES  # zone -1: aparece en cualquier zona
 	var big: float = float(species.big) * size_factor
 	hit_radius = 0.5 + 0.4 * big
 	# Viven cerca del fondo de su zona, en la parte del anillo cercana al buzo.
@@ -153,7 +153,7 @@ func _process(delta: float) -> void:
 	var d := flat.length()
 	var sited: bool = species.has("site")  # vive en un sitio (arrecife, pecio, cueva) en vez de en toda la zona
 	var inner: float = 0.0 if zone == 0 else world.RINGS[zone] + MARGIN
-	var outer: float = world.RINGS[zone + 1] - (16.0 if zone == 5 else MARGIN)
+	var outer: float = world.RINGS[zone + 1] - (16.0 if zone == main.ZONES - 1 else MARGIN)
 	if position.distance_to(home) > 9.0 if sited else (d < inner or d > outer):
 		if sited:
 			want = home - position

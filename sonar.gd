@@ -3,7 +3,7 @@ extends Node
 # zona) y salen sondas que se pegan a los ejemplares más cercanos como balizas (sin texto en pantalla). Una captura o un respawn
 # invalida la marca: cada contacto recuerda la "generation" del pez.
 const PROPS := preload("res://props.gd")
-const ZONES := ["Bajío", "Algas", "Roquedal", "Jardín", "Fumarolas", "Fosa"]
+var ZONES: Array = preload("res://data.gd").ZONE_TABLE.map(func(z): return z.name)  # nombre de cada zona
 const COOLDOWN := 3.0
 
 var main: Node

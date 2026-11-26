@@ -1,15 +1,64 @@
-# Tablas del juego: agua por zona, rarezas, especies, notas, eventos y mejoras.
+# Tablas del juego: zonas, rarezas, especies, notas, eventos y mejoras.
 # main.gd las expone con el mismo nombre (main.SPECIES...), así que el resto de scripts no cambia.
-const ZONES := 6
-# Agua de cada zona: color del agua y la niebla, color de la luz ambiental, densidad de niebla y luz ambiental mínima
-# (la que queda cuando el sol ya no llega). Se mezcla de una zona a la siguiente según la profundidad.
-const WATER := [
-	[Color(0.12, 0.6, 0.68), Color(1.0, 0.92, 0.78), 0.028, 0.0],  # bajío: turquesa claro, luz cálida
-	[Color(0.06, 0.36, 0.34), Color(0.75, 1.0, 0.7), 0.036, 0.0],  # algas: verde azulado
-	[Color(0.035, 0.16, 0.27), Color(0.6, 0.75, 1.0), 0.044, 0.02],  # roquedal: azul pizarra
-	[Color(0.015, 0.07, 0.13), Color(0.4, 0.95, 0.9), 0.04, 0.05],  # jardín luminoso: añil con luz cian
-	[Color(0.09, 0.035, 0.02), Color(1.0, 0.5, 0.25), 0.058, 0.07],  # fumarolas: agua turbia y rojiza
-	[Color(0.022, 0.004, 0.05), Color(0.65, 0.45, 1.0), 0.034, 0.05],  # fosa: negro violeta
+# Zonas: una fila por anillo, de la estación hacia fuera. De aquí sale todo lo que depende del número de zonas
+# (world.RINGS, world.MATERIALS, agua, suelo, sonar, traje, materiales guardados). Cada zona baja 20 m (main.ZONE),
+# porque las cuentas del traje dependen de eso. Una zona nueva necesita además sus modelos (material mat_N y decorado)
+# en tools/blender/make_props.py.
+#   ring: radio donde empieza. ground: color del fondo. helmet: color del casco cuando el traje llega a esta zona.
+#   water: color del agua y la niebla, color de la luz ambiental, densidad de niebla y luz ambiental mínima
+#     (la que queda cuando el sol ya no llega); se mezcla de una zona a la siguiente según la profundidad.
+#   material: el que se recoge aquí (icono mat_N). suit_cost: coste base del tramo de traje que abre esta zona.
+#   area: m² de referencia para la densidad (la del cañón antiguo).
+#   decor: piezas que world.decorate reparte por el anillo, en orden. ids: modelos (uno al azar; vacío = solo el material).
+#     n y density: cantidad (world.many). size: [mín, máx]; un número da escala uniforme y un Vector3, una escala por eje.
+#     gap: distancia mínima a los materiales y a los sitios. tilt: inclinación al azar (0 = solo gira en Y).
+#     solid: colisión (caja para rock_* y ruin_*). tint, glow: color y brillo de la pieza.
+#     carry: las primeras piezas llevan el material de la zona a carry · altura de la pieza.
+const ZONES := 6  # = ZONE_TABLE.size() (GDScript no lo pliega en constante; main._ready lo comprueba)
+const EDGE := 420.0  # radio del acantilado exterior que cierra el mundo
+const ZONE_TABLE := [
+	{name = "Bajío", ring = 0.0, ground = Color(0.86, 0.78, 0.58), helmet = Color(0.8, 0.6, 0.25), suit_cost = 0, area = 11400.0,
+		water = [Color(0.12, 0.6, 0.68), Color(1.0, 0.92, 0.78), 0.028, 0.0],  # turquesa claro, luz cálida
+		material = {name = "Perla", color = Color(1.0, 1.0, 1.0)},
+		decor = [
+			{ids = ["coral_a", "coral_b", "coral_c", "coral_d"], n = 50, size = [0.8, 1.4]},
+			{ids = ["clam"], n = 18, size = [1.0, 1.0], gap = 3.0, carry = 0.2},
+		]},
+	{name = "Algas", ring = 60.0, ground = Color(0.5, 0.58, 0.42), helmet = Color(0.85, 0.45, 0.2), suit_cost = 30, area = 4800.0,
+		water = [Color(0.06, 0.36, 0.34), Color(0.75, 1.0, 0.7), 0.036, 0.0],  # verde azulado
+		material = {name = "Espina de erizo", color = Color(0.75, 0.4, 1.0)},
+		decor = [
+			{ids = ["kelp"], n = 90, size = [0.6, 1.5]},
+			{ids = ["urchin"], n = 16, size = [0.8, 1.1], carry = 1.35},
+		]},
+	{name = "Roquedal", ring = 130.0, ground = Color(0.4, 0.42, 0.46), helmet = Color(0.6, 0.65, 0.7), suit_cost = 150, area = 4800.0,
+		water = [Color(0.035, 0.16, 0.27), Color(0.6, 0.75, 1.0), 0.044, 0.02],  # azul pizarra
+		material = {name = "Perla negra", color = Color(0.35, 0.4, 0.85)},
+		decor = [
+			{ids = ["oyster"], n = 14, size = [2.2, 2.2], gap = 3.0, carry = 0.2},
+			{ids = ["rock_a", "rock_b", "rock_c"], n = 55, size = [Vector3(2, 2, 2), Vector3(6, 10, 6)], gap = 7.0, tilt = 0.35, solid = true},
+		]},
+	{name = "Jardín", ring = 200.0, ground = Color(0.27, 0.29, 0.36), helmet = Color(0.3, 0.55, 0.75), suit_cost = 450, area = 4800.0,
+		water = [Color(0.015, 0.07, 0.13), Color(0.4, 0.95, 0.9), 0.04, 0.05],  # añil con luz cian
+		material = {name = "Cristal", color = Color(0.3, 1.0, 0.9)},
+		decor = [
+			{ids = ["worms_red", "worms_cyan"], n = 50, density = 0.25, size = [0.7, 1.2]},
+			{ids = ["anemone"], n = 14, density = 0.25, size = [1.0, 1.2], carry = 1.8},
+		]},
+	{name = "Fumarolas", ring = 270.0, ground = Color(0.19, 0.19, 0.25), helmet = Color(0.5, 0.4, 0.8), suit_cost = 1300, area = 4800.0,
+		water = [Color(0.09, 0.035, 0.02), Color(1.0, 0.5, 0.25), 0.058, 0.07],  # agua turbia y rojiza
+		material = {name = "Azufre", color = Color(1.0, 0.9, 0.2)},
+		decor = [
+			{ids = ["sulfur"], n = 5, density = 0.2, size = [1.0, 1.0], carry = 1.2},
+			{ids = ["vent"], n = 40, size = [Vector3(2, 3, 2), Vector3(4, 9, 4)], gap = 4.0, solid = true},
+		]},
+	{name = "Fosa", ring = 340.0, ground = Color(0.11, 0.11, 0.15), helmet = Color(0.9, 0.9, 0.95), suit_cost = 4000, area = 5400.0,
+		water = [Color(0.022, 0.004, 0.05), Color(0.65, 0.45, 1.0), 0.034, 0.05],  # negro violeta
+		material = {name = "Fragmento abisal", color = Color(0.6, 0.35, 1.0)},
+		decor = [
+			{ids = ["crystal"], n = 50, size = [Vector3(1, 4, 1), Vector3(2.5, 14, 2.5)], gap = 4.0, tilt = 0.3, solid = true, tint = Color(0.6, 0.45, 1.0), glow = 0.3},
+			{ids = [], n = 5, density = 0.2, gap = 3.0, carry = 1.0},
+		]},
 ]
 
 const RARITY := {

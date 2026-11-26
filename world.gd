@@ -3,28 +3,20 @@ extends Node3D
 # Cada zona es un anillo con su fondo 20 m más hondo que el anterior, su decorado y su material de mejora.
 
 # Radio (desde la estación) donde empieza cada zona; el último valor es el borde del mundo.
-const RINGS := [0.0, 60.0, 130.0, 200.0, 270.0, 340.0, 420.0]
+const Data := preload("res://data.gd")
+const ZONES := Data.ZONES
+var RINGS: Array = Data.ZONE_TABLE.map(func(z): return z.ring) + [Data.EDGE]  # sale de la tabla de zonas
 const SLOPE := 6.0  # media anchura de la rampa entre anillos
 const CELL := 5.0  # lado de la celda del terreno
-const OLD_AREA := [11400.0, 4800.0, 4800.0, 4800.0, 4800.0, 5400.0]  # m² de cada zona en el cañón antiguo: base de densidad
 const DRAW := 110.0  # el decorado deja de dibujarse a esta distancia (la niebla ya lo tapa)
-const GROUND := [Color(0.86, 0.78, 0.58), Color(0.5, 0.58, 0.42), Color(0.4, 0.42, 0.46), Color(0.27, 0.29, 0.36), Color(0.19, 0.19, 0.25), Color(0.11, 0.11, 0.15)]
 const CLIFF := Color(0.45, 0.42, 0.4)
 const CORALS := ["coral_a", "coral_b", "coral_c", "coral_d"]
-const ROCKS := ["rock_a", "rock_b", "rock_c"]
 const CRYSTAL := Color(0.6, 0.45, 1.0)
 const AMBER := Color(1.0, 0.75, 0.2)
 const PROPS := preload("res://props.gd")
 
-# Material de mejora/recetas que se recoge en cada zona.
-const MATERIALS := [
-	{name = "Perla", color = Color(1.0, 1.0, 1.0)},
-	{name = "Espina de erizo", color = Color(0.75, 0.4, 1.0)},
-	{name = "Perla negra", color = Color(0.35, 0.4, 0.85)},
-	{name = "Cristal", color = Color(0.3, 1.0, 0.9)},
-	{name = "Azufre", color = Color(1.0, 0.9, 0.2)},
-	{name = "Fragmento abisal", color = Color(0.6, 0.35, 1.0)},
-]
+# Material de mejora/recetas que se recoge en cada zona ({name, color}).
+var MATERIALS: Array = Data.ZONE_TABLE.map(func(z): return z.material)
 
 var pickups: Array[MeshInstance3D] = []  # materiales aún sin recoger; meta "zone"
 var pickup_spots := []  # [zona, posición] de cada material: reaparecen ahí cada día
@@ -53,17 +45,17 @@ func _process(_delta: float) -> void:
 	heart_mesh.scale = Vector3.ONE * (1.0 + 0.025 * beat)
 
 
-# 0 en la zona 1 ... 5 en la zona 6, con rampas suaves entre anillos. r = distancia horizontal a la estación.
+# 0 en la zona 1, 1 en la 2..., con rampas suaves entre anillos. r = distancia horizontal a la estación.
 func steps(r: float) -> float:
 	var s := 0.0
-	for i in range(1, 6):
+	for i in range(1, ZONES):
 		s += smoothstep(RINGS[i] - SLOPE, RINGS[i] + SLOPE, r)
 	return s
 
 
 func zone_at(p: Vector3) -> int:
 	var r := Vector2(p.x, p.z).length()
-	for zone in range(5, -1, -1):
+	for zone in range(ZONES - 1, -1, -1):
 		if r >= RINGS[zone]:
 			return zone
 	return 0
@@ -72,7 +64,7 @@ func zone_at(p: Vector3) -> int:
 # Radio del acantilado exterior en la dirección (x, z): ondulado para que no sea un círculo perfecto.
 func edge(x: float, z: float) -> float:
 	var a := atan2(x, -z)
-	return RINGS[6] - 6.0 * sin(3.0 * a) - 4.0 * sin(5.0 * a + 2.0)
+	return RINGS[-1] - 6.0 * sin(3.0 * a) - 4.0 * sin(5.0 * a + 2.0)
 
 
 # Cuánto sube el acantilado exterior en este punto (0 = dentro, 1 = pared).
@@ -92,7 +84,7 @@ func polar(angle: float, r: float) -> Vector3:
 
 func build_terrain() -> void:
 	# Alturas y colores una sola vez por vértice de la rejilla; luego triángulos con caras planas.
-	var n := int(ceil((RINGS[6] + 30.0) / CELL))
+	var n := int(ceil((RINGS[-1] + 30.0) / CELL))
 	var size := 2 * n + 1
 	var heights := PackedFloat32Array()
 	var colors := PackedColorArray()
@@ -103,13 +95,13 @@ func build_terrain() -> void:
 			var x := (i - n) * CELL
 			var z := (j - n) * CELL
 			var s := steps(Vector2(x, z).length())
-			var color: Color = GROUND[int(s)].lerp(GROUND[mini(int(s) + 1, 5)], s - int(s))
+			var color: Color = Data.ZONE_TABLE[int(s)].ground.lerp(Data.ZONE_TABLE[mini(int(s) + 1, ZONES - 1)].ground, s - int(s))
 			heights[j * size + i] = floor_y(x, z)
 			colors[j * size + i] = color.lerp(CLIFF, wall(x, z))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)  # caras planas: look low-poly
-	var limit := (RINGS[6] + 30.0) * (RINGS[6] + 30.0)
+	var limit: float = (RINGS[-1] + 30.0) * (RINGS[-1] + 30.0)
 	for j in size - 1:
 		for i in size - 1:
 			var x0 := (i - n) * CELL
@@ -138,15 +130,15 @@ func spot(zone: int) -> Vector3:
 # Como spot(), pero dentro de un arco de ±spread radianes alrededor de "angle".
 func spot_in(zone: int, angle: float, spread: float) -> Vector3:
 	var r0: float = RINGS[zone] + (12.0 if zone == 0 else 8.0)
-	var r1: float = RINGS[zone + 1] - (16.0 if zone == 5 else 8.0)
+	var r1: float = RINGS[zone + 1] - (16.0 if zone == ZONES - 1 else 8.0)
 	var r := sqrt(randf_range(r0 * r0, r1 * r1))
 	return polar(angle + randf_range(-spread, spread), r)
 
 
-# Cuántas piezas poner en una zona para que la densidad sea "density" veces la del cañón antiguo (nunca menos que n).
+# Cuántas piezas poner en una zona para que la densidad sea "density" veces la de referencia (area de la tabla; nunca menos que n).
 func many(zone: int, n: int, density := 0.4) -> int:
 	var area: float = PI * (RINGS[zone + 1] * RINGS[zone + 1] - RINGS[zone] * RINGS[zone])
-	return int(n * maxf(1.0, area / OLD_AREA[zone] * density))
+	return int(n * maxf(1.0, area / Data.ZONE_TABLE[zone].area * density))
 
 
 func ground(x: float, z: float) -> Vector3:
@@ -207,7 +199,7 @@ func deco(id: String, base: Vector3, size: Vector3, rot := Vector3.ZERO, solid :
 		m.set_instance_shader_parameter("lit", glow)
 	add_child(m)
 	if solid:
-		collide("box" if id.begins_with("rock") else "cone", base + Basis.from_euler(rot) * Vector3(0, size.y * 0.5, 0), size, rot)
+		collide("box" if id.begins_with("rock") or id.begins_with("ruin_") else "cone", base + Basis.from_euler(rot) * Vector3(0, size.y * 0.5, 0), size, rot)
 	return m
 
 
@@ -249,9 +241,9 @@ func respawn_pickups() -> void:
 		pickup(s[0], s[1])
 
 
-# Almeja (ostra en el roquedal) abierta en p; si has_item, lleva dentro el material de la zona.
+# Almeja abierta en p (arrecife); si has_item, lleva dentro el material de la zona.
 func shell(p: Vector3, zone: int, has_item: bool, size: float, tint := Color.WHITE) -> void:
-	deco("oyster" if zone == 2 else "clam", p, Vector3.ONE * size, yaw(), false, tint)
+	deco("clam", p, Vector3.ONE * size, yaw(), false, tint)
 	if has_item:
 		pickup(zone, p + Vector3(0, 0.2, 0) * size)
 
@@ -382,54 +374,28 @@ func build_sites() -> void:
 	note(7, h + Vector3(0, 0, 10))
 
 
-# Las cantidades escalan con el área de cada anillo (many); los materiales, con menos densidad.
+# El decorado de cada zona sale de su fila en data.ZONE_TABLE; las cantidades escalan con el área del anillo (many).
 func decorate() -> void:
-	# Zona 1 · Bajío: arena, corales y almejas (las primeras con perla).
-	var items := many(0, 5, 0.2)
-	for i in many(0, 50):
-		coral(spot(0))
-	for i in many(0, 18):
-		shell(clear_spot(0, 3.0), 0, i < items, 1.0)
+	for zone in ZONES:
+		var items := many(zone, 5, 0.2)  # piezas que llevan el material de la zona
+		for row: Dictionary in Data.ZONE_TABLE[zone].decor:
+			var carry: float = row.get("carry", -1.0)
+			var count := many(zone, row.n, row.get("density", 0.4))
+			if carry >= 0.0:
+				count = maxi(count, items)
+			for i in count:
+				var gap: float = row.get("gap", 0.0)
+				var p := clear_spot(zone, gap) if gap > 0.0 else spot(zone)
+				var size := scale_in(row.get("size", [1.0, 1.0]))
+				if not row.ids.is_empty():
+					var turn: float = row.get("tilt", 0.0)
+					deco(row.ids.pick_random(), p, size, tilt(turn) if turn > 0.0 else yaw(), row.get("solid", false), row.get("tint", Color.WHITE), row.get("glow", 0.0))
+				if carry >= 0.0 and i < items:
+					pickup(zone, p + Vector3.UP * carry * size.y)
 
-	# Zona 2 · Bosque de algas: algas altas y erizos (los primeros con espina).
-	items = many(1, 5, 0.2)
-	for i in many(1, 90):
-		deco("kelp", spot(1), Vector3.ONE * randf_range(0.6, 1.5), yaw())
-	for i in maxi(many(1, 16), items):
-		var p := spot(1)
-		deco("urchin", p, Vector3.ONE * randf_range(0.8, 1.1), yaw())
-		if i < items:
-			pickup(1, p + Vector3.UP * 1.3)
 
-	# Zona 3 · Roquedal: bloques de roca y ostras gigantes (las primeras con perla negra).
-	items = many(2, 5, 0.2)
-	for i in maxi(many(2, 14), items):
-		shell(clear_spot(2, 3.0), 2, i < items, 2.2)
-	for i in many(2, 55):
-		deco(ROCKS.pick_random(), clear_spot(2, 7.0), Vector3(randf_range(2.0, 6.0), randf_range(2.0, 10.0), randf_range(2.0, 6.0)), tilt(0.35), true)
-
-	# Zona 4 · Jardín luminoso: gusanos tubícolas y anémonas (las primeras con cristal).
-	items = many(3, 5, 0.2)
-	for i in many(3, 50, 0.25):
-		deco(["worms_red", "worms_cyan"].pick_random(), spot(3), Vector3.ONE * randf_range(0.7, 1.2), yaw())
-	for i in maxi(many(3, 14, 0.25), items):
-		var p := spot(3)
-		deco("anemone", p, Vector3.ONE * randf_range(1.0, 1.2), yaw())
-		if i < items:
-			pickup(3, p + Vector3.UP * 2.0)
-
-	# Zona 5 · Fumarolas: chimeneas volcánicas y depósitos de azufre.
-	for i in many(4, 5, 0.2):
-		var p := spot(4)
-		deco("sulfur", p, Vector3.ONE, yaw())
-		pickup(4, p + Vector3.UP * 1.2)
-	for i in many(4, 40):
-		var p := clear_spot(4, 4.0)
-		var h := randf_range(3.0, 9.0)
-		deco("vent", p, Vector3(randf_range(2.0, 4.0), h, randf_range(2.0, 4.0)), yaw(), true)
-
-	# Zona 6 · Fosa: agujas de cristal.
-	for i in many(5, 50):
-		deco("crystal", clear_spot(5, 4.0), Vector3(randf_range(1.0, 2.5), randf_range(4.0, 14.0), randf_range(1.0, 2.5)), tilt(0.3), true, CRYSTAL, 0.3)
-	for i in many(5, 5, 0.2):
-		pickup(5, clear_spot(5, 3.0) + Vector3.UP * 1.0)
+# Escala al azar entre [mín, máx]: números = uniforme, Vector3 = cada eje por separado.
+func scale_in(r: Array) -> Vector3:
+	if r[0] is Vector3:
+		return Vector3(randf_range(r[0].x, r[1].x), randf_range(r[0].y, r[1].y), randf_range(r[0].z, r[1].z))
+	return Vector3.ONE * randf_range(r[0], r[1])

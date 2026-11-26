@@ -15,7 +15,7 @@ func setup(owner_node: Node) -> void:
 	warning.add_theme_color_override("font_outline_color", Color.BLACK)
 	warning.add_theme_constant_override("outline_size", 4)
 	main.get_node("HUD").add_child(warning)
-	for zone in range(1, 6):
+	for zone in range(1, main.ZONES):
 		for i in main.world.many(zone, 4, 0.25):
 			var jelly := Node3D.new()
 			add_child(jelly)
@@ -35,7 +35,7 @@ func setup(owner_node: Node) -> void:
 	bead_mat.albedo_color = Color(0.4, 0.9, 1)
 	bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bead_mesh.material = bead_mat
-	for zone in range(1, 6):
+	for zone in range(1, main.ZONES):
 		for c in main.world.many(zone, 1, 0.25):
 			var angle := randf() * TAU
 			var current := {center = main.world.spot(zone) + Vector3.UP * 7.0, dir = Vector3(cos(angle), 0, sin(angle))}
