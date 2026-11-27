@@ -835,9 +835,13 @@ func collect_note(node: MeshInstance3D) -> void:
 	node.get_meta("beam").queue_free()
 	node.queue_free()
 	notes.append(i)
-	show_hint("%s  (%d/%d)\n%s" % [NOTES[i].title, notes.size(), NOTES.size(), NOTES[i].text], 14.0)
+	var text := "%s  (%d/%d)\n%s" % [NOTES[i].title, notes.size(), NOTES.size(), NOTES[i].text]
 	if notes.size() == NOTES.size():
+		# El final del diario debe seguir legible: un solo aviso con la nota y el mensaje de la estación.
+		show_hint(text + "\n\nEstación: hemos captado la señal. Ya no hay cuota: quédate el tiempo que quieras.", 18.0)
 		finale()
+	else:
+		show_hint(text, 14.0)
 	sfx.play("pickup")
 	save_game()
 
@@ -852,7 +856,6 @@ func finale() -> void:
 	title_tween = create_tween()
 	title_tween.tween_interval(2.6)
 	title_tween.tween_property(day_title, "modulate:a", 0.0, 0.4)
-	show_hint("Estación: hemos captado la señal. Ya no hay cuota: quédate el tiempo que quieras.", 8.0)
 
 
 func store_catch(species_id: int, value: int) -> bool:

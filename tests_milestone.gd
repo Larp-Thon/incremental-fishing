@@ -290,6 +290,7 @@ func run() -> void:
 			break
 	check(main.goals.infinite(), "the 8th note makes the quota infinite")
 	check(main.world.rush > 0.0, "the finale speeds up the Latido")
+	check("El Latido" in main.hint_label.text and "Estación" in main.hint_label.text, "finale hint keeps the last note and the station message")
 	main._process(0.016)
 	check("Modo infinito" in main.info.text, "HUD shows infinite mode")
 	main.playing = true
