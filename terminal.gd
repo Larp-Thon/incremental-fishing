@@ -139,7 +139,7 @@ func refresh() -> void:
 		var material: int = main.recipe_material(id)
 		if material >= 0 and not main.maxed(id):
 			card.detail.text += "\nCoste adicional: 1 [img=22x22]res://art/props/icons/mat_%d.png[/img] %s" % [material, main.world.MATERIALS[material].name]
-	main.prestige_button.disabled = main.lvl("suit") < 25 or main.coins < 100000
+	main.prestige_button.disabled = not main.can_prestige()
 	records_view.text = "[b]Récords personales · se conservan al renacer[/b]\n\n"
 	var found := 0
 	var species := ""

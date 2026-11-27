@@ -59,6 +59,48 @@ func _init() -> void:
 	check(buyer.prestige_count == 1 and buyer.coins == 0 and buyer.lvl("suit") == 0 and buyer.mats.max() == 0, "renacer reinicia monedas, mejoras y materiales")
 	check(is_equal_approx(buyer.sale_bonus(), 1.25), "cada prestigio da +25% de venta")
 	buyer.free()
+	var q = load("res://main.gd").new()  # cuota del ciclo: goals.gd no toca nodos
+	var g = q.goals
+	check(g.quota(1) == 250 and g.quota(2) == 650 and g.quota(3) == 1690, "la cuota crece x2,6 por ciclo")
+	check(g.cycle_of(1) == 1 and g.cycle_of(3) == 1 and g.cycle_of(4) == 2, "un ciclo son 3 días")
+	check(g.days_left(4) == 3 and g.days_left(6) == 1, "los días restantes incluyen el actual")
+	q.notes = []
+	check(not g.infinite(), "con notas por leer hay cuota")
+	q.notes = range(8)
+	check(g.infinite(), "con todas las notas no hay cuota")
+	check(g.close_day(0, "", false) == "", "en modo infinito no hay veredicto")
+	q.notes = []
+	q.day = 3
+	g.cycle_earned = 100
+	check(g.close_day(149, "", false) == "failed", "el día 3 sin cuota falla")
+	g.cycle_earned = 100
+	check(g.close_day(150, "", false) == "met" and g.cycle_earned == 0, "el día 3 con cuota cumple y reinicia")
+	q.day = 2
+	g.cycle_earned = 0
+	check(g.close_day(10, "", false) == "" and g.cycle_earned == 10, "un día intermedio solo acumula")
+	q.day = 5
+	g.load_state({day = 5})
+	check(g.cycle_earned == 650, "una partida antigua empieza el ciclo con la cuota cubierta")
+	g.load_state({cycle_earned = 40})
+	check(g.cycle_earned == 40, "load_state lee cycle_earned")
+	q.upgrades.suit.level = 24
+	q.coins = 100000
+	check(not q.can_prestige(), "traje 24 no basta para renacer")
+	q.upgrades.suit.level = 25
+	check(q.can_prestige(), "traje 25 y 100000 monedas permiten renacer")
+	q.day = 7
+	q.notes = [1]
+	q.trophies = [2]
+	q.records = {a = 1}
+	q.prestige_count = 2
+	g.stats = {x = 1}
+	g.achieved = {y = 3}
+	g.cycle_earned = 9
+	q.mats[0] = 4
+	q.reset_run()
+	check(q.day == 0 and q.coins == 0 and q.lvl("suit") == 0 and q.mats.max() == 0 and g.cycle_earned == 0, "reset_run reinicia la partida")
+	check(q.notes == [1] and q.trophies == [2] and q.records == {a = 1} and q.prestige_count == 2 and g.stats == {x = 1} and g.achieved == {y = 3}, "reset_run conserva lo permanente")
+	q.free()
 	var fresh = load("res://main.gd").new()  # el prestigio recarga la escena: los niveles no pueden ser compartidos
 	check(fresh.upgrades.tank.level == 0 and fresh.upgrades.suit.level == 0, "cada partida nueva empieza sin mejoras")
 	check(fresh.SPECIES == load("res://data.gd").SPECIES and fresh.SPECIES[0].name == "Anchoa", "las especies siguen accesibles desde main")

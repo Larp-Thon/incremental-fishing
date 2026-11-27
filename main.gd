@@ -66,6 +66,7 @@ var delivered := {}  # lo entregado hoy en la estación (ya cobrado): índice de
 var delivered_cash := {}
 var hold_use := 0.0  # segundos que se lleva mantenida E en la estación
 var recount: RefCounted  # recount.gd: recuento animado del fin del día
+var goals := preload("res://goals.gd").new()  # cuota y logros; aquí y no en _ready porque tests y simulador no tienen escena
 var prices: Array[int] = []
 var contract_id := -1
 var contract_goal := 0
@@ -258,12 +259,18 @@ func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(settings.volume))
 
 
+func _init() -> void:
+	goals.setup(self)
+
+
 func game_state() -> Dictionary:
 	var levels := {}
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	return {coins = coins, day = day - int(playing), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies}
+	var state := {coins = coins, day = day - int(playing), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies}
+	state.merge(goals.save_state())
+	return state
 
 
 func save_game(game = null) -> void:
@@ -303,6 +310,7 @@ func load_game() -> void:
 		notes = g.notes.map(func(v): return int(v))
 	if g.get("trophies") is Array:
 		trophies = g.trophies.map(func(v): return int(v))
+	goals.load_state(g)
 	var levels = g.get("levels")
 	if levels is Dictionary:
 		for id in upgrades:
@@ -833,16 +841,26 @@ func confirm_prestige() -> void:
 
 
 func do_prestige() -> void:
-	if lvl("suit") < MAX_PRESTIGE_SUIT or coins < 100000:
+	if not can_prestige():
 		return
 	rebirth()
 	save_game()
 	get_tree().reload_current_scene()
 
 
+func can_prestige() -> bool:
+	return lvl("suit") >= MAX_PRESTIGE_SUIT and coins >= 100000
+
+
 # Renacer: se pierden monedas, mejoras, materiales y días; queda el prestigio (+25% de venta cada uno).
 func rebirth() -> void:
 	prestige_count += 1
+	reset_run()
+
+
+# Partida nueva conservando lo permanente (prestigio, notas, trofeos, récords, logros).
+func reset_run() -> void:
+	goals.cycle_earned = 0
 	coins = 0
 	day = 0
 	for id in upgrades:
