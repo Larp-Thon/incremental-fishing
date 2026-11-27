@@ -88,6 +88,35 @@ func _init() -> void:
 	check(not q.can_prestige(), "traje 24 no basta para renacer")
 	q.upgrades.suit.level = 25
 	check(q.can_prestige(), "traje 25 y 100000 monedas permiten renacer")
+	g.stats = {}
+	g.achieved = {}
+	q.day = 4
+	g.add("contracts", 9)
+	check(not g.achieved.has("contracts"), "9 encargos no bastan")
+	g.add("contracts")
+	q.day = 6
+	g.add("contracts")
+	check(g.achieved.get("contracts") == 4, "el logro guarda el día en que se consiguió, una sola vez")
+	g.best("best_day", 12000)
+	g.best("best_day", 50)
+	check(g.achieved.has("big_day") and g.stats.best_day == 12000, "best guarda el máximo")
+	check(g.value("reborn") == q.prestige_count and g.value("variants") == 0, "los derivados siguen a su origen")
+	g.stats = {}
+	q.day = 3
+	q.notes = []
+	g.cycle_earned = 0
+	q.day_faints = 0
+	check(g.close_day(1000, "", true) == "met" and g.stats.quotas == 1 and g.stats.double_quotas == 1 and g.stats.contracts == 1 and g.stats.best_day == 1000, "cumplir con el doble suma cuota, margen, encargo y mejor día")
+	check(g.stats.streak == 1 and g.stats.best_streak == 1, "un día limpio suma racha")
+	q.day = 2
+	q.day_faints = 1
+	g.close_day(5, "", false)
+	check(g.stats.streak == 0 and g.stats.best_streak == 1, "un desmayo corta la racha y se conserva la mejor")
+	q.day_faints = 0
+	g.close_day(5, "Cazado", false)
+	check(g.stats.streak == 0, "perder la captura corta la racha")
+	g.stats = {}
+	g.achieved = {}
 	q.day = 7
 	q.notes = [1]
 	q.trophies = [2]

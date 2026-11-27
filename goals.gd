@@ -10,6 +10,7 @@ var last_earned := 0  # llevado y cuota del último día cerrado, para el recuen
 var last_quota := 0
 var stats := {}  # contadores de logros (permanentes)
 var achieved := {}  # id de logro -> día en que se logró
+var next_toast := 0.0  # segundos (Time) a partir de los que cabe otro aviso
 
 
 func setup(owner_node: Node) -> void:
@@ -35,16 +36,84 @@ func infinite() -> bool:
 
 
 # Cierra el día: suma lo cobrado y, si era el último del ciclo, da el veredicto ("met" o "failed").
-func close_day(total: int, _lost: String, _contract_paid: bool) -> String:
+func close_day(total: int, lost: String, contract_paid: bool) -> String:
 	cycle_earned += total
+	best("best_day", total)
+	if contract_paid:
+		add("contracts")
+	if lost == "" and main.day_faints == 0:
+		best("best_streak", add("streak"))
+	else:
+		stats.streak = 0
 	today = 0
 	last_earned = cycle_earned  # el recuento los muestra aunque el ciclo se reinicie
 	last_quota = quota(cycle_of(main.day))
 	if infinite() or main.day % CYCLE_DAYS != 0:
 		return ""
-	var met := cycle_earned >= quota(cycle_of(main.day))
+	var need := quota(cycle_of(main.day))
+	var met := cycle_earned >= need
+	if met:
+		add("quotas")
+		if cycle_earned >= 2 * need:
+			add("double_quotas")
 	cycle_earned = 0
 	return "met" if met else "failed"
+
+
+func add(stat: String, n := 1) -> int:
+	stats[stat] = int(stats.get(stat, 0)) + n
+	check()
+	return stats[stat]
+
+
+func best(stat: String, v: int) -> void:
+	if v > int(stats.get(stat, 0)):
+		stats[stat] = v
+		check()
+
+
+func value(stat: String) -> int:
+	match stat:
+		"night_species":
+			return range(main.SPECIES.size()).filter(func(i): return main.SPECIES[i].get("night", false) and main.records.has(str(i))).size()
+		"variants":
+			return int(int(stats.get("golden", 0)) > 0) + int(int(stats.get("albino", 0)) > 0)
+		"reborn":
+			return main.prestige_count
+	return int(stats.get(stat, 0))
+
+
+# Marca cada logro una sola vez, con el día en que se consiguió.
+func check() -> void:
+	for id in main.Data.ACHIEVEMENTS:
+		var a: Dictionary = main.Data.ACHIEVEMENTS[id]
+		if not achieved.has(id) and value(a.stat) >= a.goal:
+			achieved[id] = main.day
+			notify("Logro: %s
+%s" % [a.name, a.desc])
+
+
+# Sin escena (tests, simulador) no hay avisos. Los avisos van espaciados para no pisarse entre sí ni con el de la captura.
+func notify(text: String) -> void:
+	if not main.is_inside_tree():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var wait := maxf(next_toast - now, 0.0)
+	next_toast = now + wait + 2.5
+	await main.get_tree().create_timer(wait).timeout
+	main.show_toast(text, main.AMBER)
+	main.sfx.play("pickup")
+
+
+func caught(fish: Node, _new_species: bool, _new_trophy: bool) -> void:
+	next_toast = maxf(next_toast, Time.get_ticks_msec() / 1000.0 + 2.5)  # deja leer el aviso de la captura
+	if fish.catch_quality == "Dorado":
+		add("golden")
+	elif fish.catch_quality == "Albino":
+		add("albino")
+	if fish.species.get("legend", false) and not fish.healed:
+		add("clean_legends")
+	check()
 
 
 func hud_text() -> String:

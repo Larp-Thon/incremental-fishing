@@ -56,6 +56,7 @@ func harpooned(from: Vector3, to: Vector3) -> bool:
 	if not visible or Geometry3D.get_closest_point_to_segment(position, from, to).distance_to(position) > HIT_RADIUS:
 		return false
 	stun = STUN_SECONDS
+	main.goals.best("best_stuns", main.goals.add("night_stuns"))
 	main.sfx.play("hurt", 0.5)
 	main.show_toast("¡Lo aturdiste! Tienes %d s" % STUN_SECONDS, main.AMBER)
 	return true

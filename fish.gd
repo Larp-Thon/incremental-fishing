@@ -15,6 +15,7 @@ var leader: Node3D  # cardumen: sigue a este pez
 var offset := Vector3.ZERO  # su sitio dentro del cardumen
 var hp := 1
 var max_hp := 1
+var healed := false  # legendarias: ya recuperó resistencia desde que salió (para "A la primera")
 var heal := INF  # legendarias: segundos sin recibir impacto hasta recuperar toda la resistencia
 var home := Vector3.ZERO  # centro del sitio (arrecife, pecio, cueva) de las especies con "site"
 var generation := 0
@@ -40,6 +41,7 @@ func _ready() -> void:
 
 func respawn() -> void:
 	generation += 1
+	healed = false
 	visible = true
 	conceal_time = 0.0
 	attack_time = 0.0
@@ -129,6 +131,7 @@ func _process(delta: float) -> void:
 		heal -= delta
 		if heal <= 0.0:
 			hp = max_hp
+			healed = true
 	action_timer = maxf(action_timer - delta, 0.0)
 	fear = maxf(fear - delta, 0.0)
 	conceal_time = maxf(conceal_time - delta, 0.0)

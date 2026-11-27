@@ -138,6 +138,22 @@ const NOTES := [
 ]
 
 # Eventos del día: a partir del día 3, algunos días traen uno.
+# Logros: se consiguen cuando goals.value(stat) >= goal. Las claves son texto para no romper guardados al reordenar.
+const ACHIEVEMENTS := {
+	first_quota = {name = "Primera cuota", desc = "Supera tu primera cuota", stat = "quotas", goal = 1},
+	double_quota = {name = "Con margen", desc = "Supera un ciclo con el doble de la cuota", stat = "double_quotas", goal = 1},
+	big_day = {name = "Día redondo", desc = "Gana 10 000 monedas en un día", stat = "best_day", goal = 10000},
+	full_bag = {name = "Bolsa llena", desc = "Entrega la bolsa llena", stat = "full_bags", goal = 1},
+	streak = {name = "Sin perder el aliento", desc = "Pasa 5 días seguidos sin desmayarte ni morir", stat = "best_streak", goal = 5},
+	hunter_stuns = {name = "Cazador cazado", desc = "Aturde al cazador 3 veces en una noche", stat = "best_stuns", goal = 3},
+	night_species = {name = "Turno de noche", desc = "Pesca las 3 especies nocturnas", stat = "night_species", goal = 3},
+	clean_legend = {name = "A la primera", desc = "Captura una legendaria sin que recupere resistencia", stat = "clean_legends", goal = 1},
+	variants = {name = "Brillo raro", desc = "Pesca una variante dorada y una albina", stat = "variants", goal = 2},
+	contracts = {name = "Encargado", desc = "Cumple 10 encargos", stat = "contracts", goal = 10},
+	ruins = {name = "Ciudad hundida", desc = "Llega a las ruinas", stat = "deepest_zone", goal = 7},
+	reborn = {name = "Renacido", desc = "Renace por primera vez", stat = "reborn", goal = 1},
+}
+
 const EVENTS := {
 	storm = {name = "Tormenta", text = "poca visibilidad, más variantes raras"},
 	migration = {name = "Migración", text = ""},

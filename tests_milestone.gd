@@ -304,6 +304,17 @@ func run() -> void:
 	main.goals.cycle_earned = earned_prev
 	main.expedition_over = false
 	main.world.rush = 0.0
+	# --- Milestone 11: logros (restaura el cazador y la noche) ---
+	main.goals.stats.erase("best_stuns")
+	main.goals.achieved.erase("hunter_stuns")
+	main.nightfall()
+	for i in 3:
+		main.hunter.harpooned(main.hunter.position, main.hunter.position)
+	check(main.goals.achieved.has("hunter_stuns"), "3 stuns in a night earn Cazador cazado")
+	main.nightfall()
+	check(main.goals.stats.night_stuns == 0, "a new night resets the stun count")
+	main.night = false
+	main.hunter.hide()
 	# --- Milestone 11: cuota y fin de la expedición (cambia el estado de la partida) ---
 	main.start_day()
 	main.day = 2

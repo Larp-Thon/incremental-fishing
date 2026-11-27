@@ -435,6 +435,7 @@ func _ready() -> void:
 	if not automated:
 		menu.boot()
 	refresh_shop()
+	goals.check()
 
 
 # Título grande del día y reloj: el reloj nace bajo el título y luego sube a su sitio fijo.
@@ -692,6 +693,8 @@ func log_day(fish_count: int, earned: int, lost: String) -> void:
 # Cobra lo que hay en la bolsa y lo pasa a lo entregado hoy. Devuelve lo ganado.
 func bank_bag() -> int:
 	var earned := bag_value() + bag_count() * 5 * lvl("aquarium")
+	if bag_count() >= bag_capacity():
+		goals.add("full_bags")
 	for id in bag:
 		delivered[id] = delivered.get(id, 0) + bag[id]
 		delivered_cash[id] = delivered_cash.get(id, 0) + bag_cash[id]
@@ -816,12 +819,15 @@ func catch_fish(fish: Node) -> void:
 				show_toast("Bolsa llena: mejora la capacidad para llevar más peces", AMBER)
 				fish.respawn()
 				return
+			var new_species := not records.has(str(fish.species_id))
 			record_capture(fish.species_id, fish.catch_weight, sold_for)
 			show_toast("%s · %s\n%.1f kg  ·  %d monedas · mercado %d%%" % [s.name, fish.catch_quality, fish.catch_weight, sold_for, int(100.0 * prices[fish.species_id] / maxf(float(s.value), 1.0))], RARITY[s.rarity])
-			if s.get("legend", false) and not fish.species_id in trophies:
+			var new_trophy: bool = s.get("legend", false) and not fish.species_id in trophies
+			if new_trophy:
 				trophies.append(fish.species_id)
 				station.add_trophy(s.zone, fish_meshes[fish.species_id])
 				show_toast("¡Captura legendaria! %s · %d monedas\nSu trofeo queda en la estación" % [s.name, sold_for], AMBER)
+			goals.caught(fish, new_species, new_trophy)
 			save_game()
 			refresh_bag()
 	show_float("+%s · %s" % [s.name, fish.catch_quality], fish.global_position, RARITY[s.rarity])
@@ -1076,6 +1082,7 @@ func die(cause: String) -> void:
 
 func nightfall() -> void:
 	night = true
+	goals.stats.night_stuns = 0
 	spawn_fish(true)
 	hunter.appear()
 	sfx.play("alarm", 0.5)
@@ -1124,6 +1131,7 @@ func _process(delta: float) -> void:
 	if playing:
 		damage_cooldown = maxf(0.0, damage_cooldown - delta)
 		day_depth = maxf(day_depth, depth)
+		goals.best("deepest_zone", current_zone() + 1)
 		if not shop.visible:  # con la terminal abierta el reloj se para
 			clock += delta
 		if not night and clock >= DAY_SECONDS:
