@@ -6,7 +6,7 @@ Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con
 
 - **Motor**: Godot 4.7.2 (Forward+), GDScript. Sin dependencias; el único asset externo es la fuente `Jersey10.ttf` (licencia OFL), aplicada como fuente global en `project.godot`.
 - **Cómo abrirlo**: importar `project.godot` en Godot y pulsar F5. La escena principal es `main.tscn`.
-- **Git**: rama principal `main`. La milestone 8 se hizo en la rama `milestone-8`; las 9 y 10, en `milestone-9`.
+- **Git**: rama principal `main`. La milestone 8 se hizo en la rama `milestone-8`; las 9 y 10, en `milestone-9`; la 11, en `milestone-11`.
 - **Estilo visual**: low-poly facetado en la línea de *How to Fish*. Los **peces** son modelos de Blender con textura pintada (lomo oscuro, vientre claro, rayas, manchas, fotóforos) y ojos saltones. Medusas, fusil con la mano del buzo, lanza, estación, módulos, peanas de trofeo, scooter, minisubmarino, sonar de mano, el decorado del fondo, los sitios (pecio, cueva, Latido), las notas y los materiales también salen de Blender, con caras de color plano tomadas de una paleta compartida. Las colisiones siguen siendo cajas y cilindros. La atmósfera (niebla, luz que baja con la profundidad, brillo de peces) hace el trabajo pesado.
 - **Arte generado**: `tools/blender/make_fish.py` crea los peces y la fauna (malla, textura, icono) y `tools/blender/make_props.py` los props. Se regeneran con `blender --background --factory-startup --python tools/blender/make_fish.py -- .` (o `make_props.py`; a este se le puede añadir una carpeta tras el `.` para guardar renders grandes de cada prop) y después hay que reimportar en Godot (`--headless --path . --import`).
 - **Principio de diseño**: las mejoras amplifican lo que el jugador hace con las manos, no lo reemplazan.
@@ -35,6 +35,14 @@ Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con
 4. **Noche** (1 min, `NIGHT_SECONDS`): oscurece en 10 s, salen las tres especies nocturnas y aparece el **cazador nocturno** (`hunter.gd`) a 45 m a tu espalda. Te persigue cada vez más rápido (5 → 11 m/s); si te alcanza **mueres**: pierdes la captura y termina el día. Un arponazo lo aturde 4 s. Junto a la estación estás a salvo (ronda a 22 m). Sus ojos rojos se ven a través de la niebla y gruñe más seguido al acercarse.
 5. **Entrega obligatoria**: lo pescado solo se cobra al **entregarlo en la estación** (E, tantas veces como quieras). Lo entregado queda a salvo; lo que llevas encima se pierde al desmayarte, al morir o si la noche acaba lejos de la estación. Con **T** se abre la terminal en la estación para comprar a mitad de día con lo ya cobrado.
 6. **Fin del día**: **mantener E** en la estación (de día o de noche) entrega lo que quede y termina el día. Recuento paso a paso por rareza, de Común a Legendario (filas con contador animado de 0,25 a 1,1 s; cada especie cae como un pez dibujado de grande a pequeño con golpe, temblor del panel y chispas, y gira una vuelta por ejemplar mientras suben las monedas. Por rareza: Poco común suelta más chispas, Raro destella y late, Épico tiñe el panel y llueven monedas, Legendario cae a cámara lenta con rayos que giran, destello dorado y sello "¡LEGENDARIO!"), luego acuario y encargo. "Saltar" lo completa; "Ir a la terminal" → mejoras → "Iniciar día N".
+7. **Cuota** (`goals.gd`, hasta completar el diario): las monedas ganadas en cada **ciclo de 3 días** (`CYCLE_DAYS`) tienen que llegar a la cuota del ciclo `n`, `250 · 2,6^(n − 1)` (250, 650, 1690, 4394, 11 424, 29 703...; `QUOTA_BASE`, `QUOTA_GROWTH`). Cuenta el "Total del día" del recuento (peces entregados, acuario y encargo) y solo cambia al terminar el día, así que cargar a mitad de día no suma dos veces. El panel inferior muestra `Cuota 312/650 · quedan 2 días` (lo del ciclo más lo cobrado hoy), y el recuento añade antes del total la línea `Cuota del ciclo: ...` (con ✓ y la cuota siguiente en el último día del ciclo). Si en el último día no se llega: **fin de la expedición**. Se pierden monedas, mejoras, materiales y días (`main.reset_run()`, como al renacer pero sin el +25 %) y se conservan notas, trofeos, récords, logros, contadores y prestigio. Si ya se cumplen los requisitos del prestigio (traje 25 y 100 000 monedas, `can_prestige()`), en su lugar **se renace** con el +25 %. El recuento sale con el pie en rojo, la partida se **guarda en ese momento** (cerrar el juego no la salva) y el botón de la terminal pasa a ser "Nueva expedición" (recarga la escena); no se puede comprar nada tras fallar.
+8. **Final en el Latido y modo infinito**: al completar el diario (`collect_note` con las 8 notas, normalmente la del Latido) el Latido late más rápido y fuerte unos 6 s (`world.rush`), suena un latido sintetizado (`sfx.play("heartbeat")`), la estación avisa y sale el título "Modo infinito". Desde entonces (`goals.infinite()`, también tras renacer porque las notas se conservan) no hay cuota: ni comprobación, ni línea en el panel o el recuento. Las partidas que ya tenían el diario completo están en modo infinito.
+
+### Logros y colecciones
+
+- **12 logros** en `data.ACHIEVEMENTS` (`id → {name, desc, stat, goal}`; las claves son texto, así que añadir o reordenar no rompe guardados). Un logro se marca una sola vez, con aviso ámbar y el día en que se consiguió, cuando su contador llega a la meta. Los contadores viven en `goals.stats`; `main` los sube con `goals.add("contracts")` y `goals.best(...)` donde ocurre cada cosa, y algunos se derivan (`goals.value`: especies nocturnas, variantes, renacimientos). Contadores y logros **se conservan al renacer** y al acabar la expedición.
+- **Colecciones**: *trofeos* (los 7 legendarios) dan **+10 % de venta** (`sale_bonus`) y el **casco dorado** (aro dorado sobre el de su tramo); *especies* (las 28 registradas, los peces de powerup incluidos) dan la **linterna rosa** (`paint_lamp`); *diario* da el modo infinito. Cada una avisa al completarse.
+- Pestaña **Logros** de la terminal (detrás de Diario, `goals.text()`): los logros con su día o su descripción y el estado de las tres colecciones.
 
 ### Mundo
 
@@ -108,6 +116,7 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 | Archivo | Qué contiene |
 |---|---|
 | `main.tscn` | Escena única: entorno, sol, superficie, mundo, estación, jugador, arpón y todo el HUD |
+| `goals.gd` | Cuota por ciclos, contadores y logros, colecciones y textos de HUD, recuento y pestaña Logros (`RefCounted` con `setup(main)`; funciona sin escena, lo usan también `tests.gd` y el simulador). Guarda `cycle_earned`, `stats` y `achieved` |
 | `main.gd` | Estado y reglas: días, presión, tienda, guardado, HUD. Es el archivo central (~1200 líneas). Expone las tablas de `data.gd` con el mismo nombre (`main.SPECIES`, `main.upgrades`...) |
 | `data.gd` | Tablas del juego: zonas (`ZONE_TABLE`, ver "Zonas por datos"), rarezas, especies (`SPECIES`), notas, eventos, mejoras (`UPGRADES`, que `main` copia por partida en `upgrades`) y recetas. Aquí se añade contenido |
 | `recount.gd` | Recuento animado del fin del día (filas por rareza, peces que caen, efectos por rareza). `main` lo usa con `recount.play`, `skip` y `clear` |
@@ -142,7 +151,7 @@ Marco de casco de buzo siempre visible (el color del aro cambia con el tramo del
 | `water.gdshader` | Superficie del agua vista por arriba y por abajo |
 | `helmet.gdshader` | Marco del casco; gotas al salir del agua que refractan la pantalla como una lupa y dejan rastro (`seed` cambia en cada salida) |
 
-Para equilibrar, casi todo está en `data.gd` (`ZONE_TABLE`, `SPECIES`, `NOTES`, `EVENTS`, `UPGRADES`) y en constantes al principio de `main.gd` (`DAY_SECONDS`, `NIGHT_SECONDS`, `OXYGEN_REFILL`, `BASE_SUPPORT`, `SUIT_STEP`). Después de tocar precios, `tools/sim.gd` enseña la curva nueva en segundos.
+Para equilibrar, casi todo está en `data.gd` (`ZONE_TABLE`, `SPECIES`, `NOTES`, `EVENTS`, `UPGRADES`) y en constantes al principio de `main.gd` (`DAY_SECONDS`, `NIGHT_SECONDS`, `OXYGEN_REFILL`, `BASE_SUPPORT`, `SUIT_STEP`) y `goals.gd` (`CYCLE_DAYS`, `QUOTA_BASE`, `QUOTA_GROWTH`; los logros, en `data.ACHIEVEMENTS`). Después de tocar precios, `tools/sim.gd` enseña la curva nueva en segundos.
 
 ### Zonas por datos
 
@@ -164,6 +173,8 @@ Un día simulado elige la zona que más gana de entre las que el traje aguanta (
 
 Curva actual (jugador perfecto, sin eventos, noche ni desmayos): zona 2 el día 1, zona 4 el día 8, scooter el 14, traje 25 el 17, ruinas el 18 y primer prestigio el 24; cada prestigio acorta la vuelta siguiente. Cerca de la curva objetivo (zona 2 el día 2, scooter hacia el 6, zona 4 hacia el 10, prestigio entre el 25 y el 35), así que no se tocó ningún precio. El scooter llega tarde porque la estrategia compra antes el traje. Las ruinas ganan el doble que la fosa y su primer nivel de traje (12000) se paga con menos de un día de fosa, así que adelantan el prestigio. `.superpowers/sdd/test.sh` lo corre 40 días y falla si no llega al prestigio.
 
+**Cuota en el simulador**: cuenta los días desde el último renacer y, en el último de cada ciclo, compara lo ganado con `m.goals.quota(n)` e imprime `ciclo,n,ganado,cuota,margen`. El diario se completa el primer día que pesca en la fosa (hito "Latido", el día 15); desde ahí no hay cuota. Sale con error si un ciclo no llega y no se cumplen los requisitos del prestigio. Con el argumento `sin-diario` (`-- 40 sin-diario`) el diario nunca se completa: el ciclo 8 (día 24, 117 678 de 200 795) falla justo cuando junta las 100 000 monedas, así que marca "renacer automático" y renace. Márgenes de los ciclos 1-5 con el diario: 2,13, 2,37, 2,17, 2,09 (el simulador gana el doble de la cuota); un jugador real con eventos y desmayos tiene bastante menos.
+
 **Las especies nuevas se añaden siempre al final de `SPECIES` (en `data.gd`)**: récords y trofeos guardan el índice.
 
 **Registro de días**: cada día terminado añade una línea a `user://days.csv` (en Windows, `%APPDATA%\Godot\app_userdata\Incremental Buceo\days.csv`) con día, segundos jugados, peces entregados, monedas ganadas y totales, profundidad máxima, desmayos, motivo de pérdida, nivel del traje y prestigio. Se abre con cualquier hoja de cálculo y es la base de la pasada de equilibrio. Las pruebas y capturas escriben en `days_auto.csv`. Claves opcionales de una especie: `site` (vive en `world.sites`), `night`, `dark` (evita la linterna), `legend`, `regen`, `flee` (velocidad de huida), `bite` (daño de la embestida) y `desc` (enciclopedia).
@@ -171,7 +182,8 @@ Curva actual (jugador perfecto, sin eventos, noche ni desmayos): zona 2 el día 
 ## Limitaciones y atajos conocidos
 
 - El jugador usa colisiones físicas. Los impactos con peces usan segmentos y distancia; las paredes interceptan el arpón con un rayo físico.
-- El guardado conserva progreso y récords; una inmersión a medias se reinicia al cargar.
+- **Atajo de la cuota**: cerrar el juego a mitad del último día de un ciclo repite ese día al cargar (el guardado de mitad de día ya funciona así), así que se puede reintentar un día malo; el fin de la expedición, en cambio, se guarda al momento. Arreglarlo si las partidas reales lo muestran como abuso. La cuota y la duración del ciclo solo están probadas con el simulador.
+- El guardado conserva progreso y récords (y `cycle_earned`, `stats` y `achieved`; sin `cycle_earned`, el ciclo en curso cuenta como cumplido); una inmersión a medias se reinicia al cargar.
 - **Sin grabaciones de audio**: efectos, música y ambientes se sintetizan por código.
 - Controles reasignables desde las opciones, incluidos sonar, linterna y vehículo.
 - **Equilibrio**: los precios solo están probados con 3 días reales y con el simulador (ver "Simulador"), que es un jugador medio perfecto.
@@ -216,7 +228,7 @@ Curva actual (jugador perfecto, sin eventos, noche ni desmayos): zona 2 el día 
 
 Sonar de mano: es la herramienta 2 del inventario. Con él en la mano, el clic abre su pantalla (el buzo queda quieto, el oxígeno sigue corriendo): especies agrupadas por zona con el precio del día, su variación y el encargo marcado con ★. Al elegir una especie salen 1-3 sondas (una por nivel) hacia los ejemplares más cercanos; al llegar se quedan como baliza brillante visible a través del decorado durante 20/25/30 s. No hay texto sobre los peces: los datos (precio, variación) se consultan en la pantalla del sonar y el tiempo restante de las balizas aparece en su ranura de la barra de herramientas. Espera de 3 s entre lanzamientos. Las marcas se invalidan al capturar/reaparecer el pez. Ya no hay barridos automáticos.
 
-Terminal: pestañas Buceo, Pesca, Vehículos, Estación, Especialidad, Récords, Especies, Diario y Prestigio. **Especies** es la enciclopedia: cada especie capturada muestra rareza, dónde vive y su descripción; las demás salen como "???" con su zona. **Diario** reúne las notas leídas y los trofeos. Cada mejora muestra nivel, efecto, precio, receta y motivo de bloqueo. El botón de empezar el día permanece visible.
+Terminal: pestañas Buceo, Pesca, Vehículos, Estación, Especialidad, Récords, Especies, Diario, Logros y Prestigio. **Especies** es la enciclopedia: cada especie capturada muestra rareza, dónde vive y su descripción; las demás salen como "???" con su zona. **Diario** reúne las notas leídas y los trofeos. Cada mejora muestra nivel, efecto, precio, receta y motivo de bloqueo. El botón de empezar el día permanece visible.
 
 Validación: ejecutar Godot con `--headless --path . --script tests.gd` y `--headless --path . --script tests_milestone.gd -- smoke`. El segundo usa un guardado temporal independiente; comprueba inventario, sonar, scooter, reaparición de materiales, resistencia, peligros, bolsa, récords y terminal, y del milestone 5: entrantes y límite de pared, notas, eventos, peces de sitio, fauna, regeneración y trofeo de las legendarias, guardado y enciclopedia; del milestone 6, que un pez no atraviesa una pared sólida; del milestone 8, que el recuento suelta los peces y la terminal limpia sus efectos, que el título del día, el reloj y la lluvia de monedas siguen centrados en una ventana 1920×800, y que cada día terminado escribe su línea en el registro. `tests.gd` comprueba además que cada partida nueva empieza sin mejoras (la tabla de `data.gd` es de solo lectura y `main` la copia). Para captura visual, ejecutar sin headless con `--rendering-method gl_compatibility --script tests_milestone.gd -- smoke --capture`.
 
@@ -242,7 +254,7 @@ Validación: ejecutar Godot con `--headless --path . --script tests.gd` y `--hea
 - Enciclopedia de especies (descripción y dónde encontrarlas) y diario con las notas coleccionables.
 - Historia mínima: las 8 notas del Nereida llevan hasta el Latido, al final de la fosa.
 
-Queda fuera: una séptima zona de profundidad (el traje, los materiales y el indicador asumen 6), recompensa por completar el diario o los trofeos, y lluvia u oleaje visibles en la tormenta.
+Queda fuera: lluvia u oleaje visibles en la tormenta.
 
 ### 6. Retroalimentación de juego: ciclo del día, mapa y estación (hecho)
 
@@ -318,17 +330,15 @@ Objetivo: dejar el proyecto listo para crecer mucho sin cambiar nada del juego. 
 - **Registro de días** (`days.csv`, ver "Archivos") para la pasada de equilibrio.
 - **Descartado a propósito**: especies y mejoras en `.tres` (un diccionario en `data.gd` se edita igual y `make_fish.py` seguiría con su copia) y un `save.gd` aparte (guardado y carga tocan casi todo el estado de `main`; separarlos solo añadiría `main.` a cada línea).
 
+### 11. Cuota, final en el Latido, colecciones y logros (hecho)
+
+Ver "Bucle de juego actual" (puntos 7 y 8) y "Logros y colecciones". `goals.gd` nuevo; `main.reset_run()` separado de `rebirth()`; pestaña Logros; `sim.gd` juega la cuota. Sin probar con partidas reales: curva de la cuota, ciclo de 3 días y metas de los logros.
+
 ## Propuestas para la siguiente iteración
 
 Ordenadas por lo que desbloquean. Las dos primeras conviene hacerlas antes de añadir mucho contenido.
 
-Las 9 (equilibrio y simulador) y 10 (zonas por datos y zona 7) están hechas; ver "Lista de mejoras". Lo que queda de la 9: jugar 10-15 días reales con el registro y comparar con el simulador, sobre todo el ritmo de pesca de las zonas hondas.
-
-### 11. Cierre de la historia y metas a largo plazo
-
-- **El Latido como final**: llegar a él con el diario completo dispara una escena (luz, sonido, la estación lo detecta) y desbloquea algo: el modo sin límite de días o un prestigio especial. Las ruinas ya existen y se pueden atar a la historia con notas nuevas.
-- **Recompensas por colección**: diario completo, todos los trofeos o la enciclopedia entera dan un premio permanente (un casco nuevo, un bonus pequeño de venta, un color de linterna).
-- **Logros** en una pestaña de la terminal: récords de peso, días sin desmayarse, legendaria en el primer intento, noche completa sin volver a la estación.
+Las 9 (equilibrio y simulador), 10 (zonas por datos y zona 7) y 11 (cuota, final y logros) están hechas; ver "Lista de mejoras". Lo que queda de la 9: jugar 10-15 días reales con el registro y comparar con el simulador, sobre todo el ritmo de pesca de las zonas hondas.
 
 ### 12. Un mar más vivo
 
@@ -364,4 +374,4 @@ Solo cuando el crecimiento lo pida:
 
 ### Orden sugerido
 
-Partidas reales contra el simulador → contenido y metas (11-13) → accesibilidad e idiomas (14). La 15 se va haciendo cuando algo de lo anterior la pida; la versión del guardado, antes de publicar nada.
+Partidas reales contra el simulador → contenido (12-13) → accesibilidad e idiomas (14). La 15 se va haciendo cuando algo de lo anterior la pida; la versión del guardado, antes de publicar nada.

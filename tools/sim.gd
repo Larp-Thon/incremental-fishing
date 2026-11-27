@@ -2,6 +2,8 @@ extends SceneTree
 # Simulador de economía: juega días seguidos con las fórmulas reales de main.gd (sin escena) y escribe la curva.
 # Ejecutar: godot --headless --path . --script tools/sim.gd -- [días]   (60 por defecto)
 # Una línea por día: dia,ganado,monedas,zona,traje,compras. Al final, el día de cada hito. Sale con 1 si un día no gana nada.
+# Cuota: mientras el diario no esté completo, cada ciclo cerrado imprime ciclo,n,ganado,cuota,margen; si no llega, renace (si puede) o sale con 1.
+# El diario se completa el primer día que pesca en la fosa (hito "Latido"); con el argumento sin-diario nunca (-- 40 sin-diario).
 # shortcut: modelo medio (ritmo fijo de pesca, sin eventos, noche ni contratos); sirve para ver la forma de la curva, no para predecir un día concreto.
 const Data := preload("res://data.gd")
 const CATCH_SECONDS := 2.3  # segundos de pesca por captura, calibrado con el día 1 de days.csv (~160 monedas)
@@ -16,8 +18,11 @@ var rings: Array = Data.ZONE_TABLE.map(func(z): return z.ring)
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var days := int(args[0]) if not args.is_empty() else 60
+	var journal := not args.has("sin-diario")
 	m = load("res://main.gd").new()
 	var milestones := {}
+	var cycle_days := 0  # días desde el último renacer
+	var cycle_sum := 0
 	print("dia,ganado,monedas,zona,traje,compras")
 	for day in range(1, days + 1):
 		var zone := best_zone()
@@ -37,9 +42,32 @@ func _init() -> void:
 		mark(milestones, "zona 4", day, zone >= 3)
 		mark(milestones, "traje 25", day, m.lvl("suit") >= m.MAX_PRESTIGE_SUIT)
 		mark(milestones, "ruinas", day, zone >= m.ZONES - 1)
-		if m.lvl("suit") >= m.MAX_PRESTIGE_SUIT and m.coins >= 100000:
+		if journal and zone >= 5:
+			mark(milestones, "Latido", day, true)
+		cycle_days += 1
+		cycle_sum += earned
+		var reborn := false
+		if not milestones.has("Latido") and cycle_days % m.goals.CYCLE_DAYS == 0:
+			var n: int = cycle_days / m.goals.CYCLE_DAYS
+			var need: int = m.goals.quota(n)
+			print("ciclo,%d,%d,%d,%.2f" % [n, cycle_sum, need, float(cycle_sum) / need])
+			if cycle_sum < need:
+				if not m.can_prestige():
+					printerr("El ciclo %d no llega a la cuota: %d de %d" % [n, cycle_sum, need])
+					m.free()
+					quit(1)
+					return
+				mark(milestones, "renacer automático", day, true)
+				m.rebirth()
+				reborn = true
+			cycle_sum = 0
+		if not reborn and m.can_prestige():
 			mark(milestones, "prestigio %d" % (m.prestige_count + 1), day, true)
 			m.rebirth()
+			reborn = true
+		if reborn:
+			cycle_days = 0
+			cycle_sum = 0
 	for what in milestones:
 		print("hito,%s,día %d" % [what, milestones[what]])
 	m.free()
