@@ -61,6 +61,15 @@ func _init() -> void:
 	buyer.free()
 	var q = load("res://main.gd").new()  # cuota del ciclo: goals.gd no toca nodos
 	var g = q.goals
+	var legends: Array = []
+	for i in q.SPECIES.size():
+		if q.SPECIES[i].get("legend", false):
+			legends.append(i)
+	q.trophies = legends.slice(1)
+	check(is_equal_approx(q.sale_bonus(), 1.0), "con un trofeo menos no hay bono de colección")
+	q.trophies = legends
+	check(is_equal_approx(q.sale_bonus(), 1.1), "todos los trofeos dan +10% de venta")
+	q.trophies = []
 	check(g.quota(1) == 250 and g.quota(2) == 650 and g.quota(3) == 1690, "la cuota crece x2,6 por ciclo")
 	check(g.cycle_of(1) == 1 and g.cycle_of(3) == 1 and g.cycle_of(4) == 2, "un ciclo son 3 días")
 	check(g.days_left(4) == 3 and g.days_left(6) == 1, "los días restantes incluyen el actual")

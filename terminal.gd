@@ -12,6 +12,7 @@ var tabs: TabContainer
 var records_view: RichTextLabel
 var species_view: RichTextLabel
 var journal_view: RichTextLabel
+var achievements_view: RichTextLabel
 const SITES := {reef = "arrecife secreto", wreck = "pecio del Nereida", cave = "cueva de cristal"}
 var materials: RichTextLabel
 
@@ -86,6 +87,7 @@ func setup(owner_node: Node) -> void:
 	records_view = text_tab("Récords")
 	species_view = text_tab("Especies")
 	journal_view = text_tab("Diario")
+	achievements_view = text_tab("Logros")
 	var legacy := VBoxContainer.new()
 	legacy.name = "Prestigio"
 	tabs.add_child(legacy)
@@ -159,6 +161,7 @@ func refresh() -> void:
 			species += "[img=64x32 color=#0b1520]%s[/img] " % icon  # silueta: se ve la forma, no el pez
 			species += "[color=#778899]??? · %s\n%s[/color]\n\n" % [habitat(s, false), "Captura legendaria: aún sin pescar" if s.get("legend", false) else "Aún sin pescar"]
 	species_view.text = "[b]Enciclopedia · %d/%d especies descubiertas[/b]\n\n%s" % [found, main.SPECIES.size(), species]
+	achievements_view.text = main.goals.text()
 	journal_view.text = "[b]Diario del Nereida · %d/%d notas[/b]\n\n" % [main.notes.size(), main.NOTES.size()]
 	for i in main.NOTES.size():
 		journal_view.text += "[color=#ffbf33]%s[/color]\n%s\n\n" % [main.NOTES[i].title, main.NOTES[i].text] if i in main.notes else "[color=#778899]Nota %d · sin encontrar[/color]\n\n" % (i + 1)

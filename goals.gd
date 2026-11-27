@@ -31,6 +31,33 @@ func days_left(day: int) -> int:
 
 
 # Con todas las notas leídas se acaba la presión: la partida sigue sin cuota.
+func all_trophies() -> bool:
+	for i in main.SPECIES.size():
+		if main.SPECIES[i].get("legend", false) and not i in main.trophies:
+			return false
+	return true
+
+
+func all_species() -> bool:
+	return main.records.size() == main.SPECIES.size()
+
+
+# BBCode de la pestaña Logros.
+func text() -> String:
+	var t := "[b]Logros · %d/%d[/b]\n" % [achieved.size(), main.Data.ACHIEVEMENTS.size()]
+	for id in main.Data.ACHIEVEMENTS:
+		var a: Dictionary = main.Data.ACHIEVEMENTS[id]
+		t += "[color=#ffbf33]✓ %s[/color]   día %d\n" % [a.name, int(achieved[id])] if achieved.has(id) else "[color=#778899]✗ %s   %s[/color]\n" % [a.name, a.desc]
+	var legends := 0
+	for sp in main.SPECIES:
+		legends += 1 if sp.get("legend", false) else 0
+	t += "\n[b]Colecciones[/b]\n"
+	t += "Diario %d/%d · Modo infinito %s\n" % [main.notes.size(), main.NOTES.size(), "✓" if infinite() else "✗"]
+	t += "Trofeos %d/%d · Casco dorado y +10 %% de venta\n" % [main.trophies.size(), legends]
+	t += "Especies %d/%d · Linterna del Latido" % [main.records.size(), main.SPECIES.size()]
+	return t
+
+
 func infinite() -> bool:
 	return main.notes.size() == main.NOTES.size()
 
@@ -105,7 +132,7 @@ func notify(text: String) -> void:
 	main.sfx.play("pickup")
 
 
-func caught(fish: Node, _new_species: bool, _new_trophy: bool) -> void:
+func caught(fish: Node, new_species: bool, new_trophy: bool) -> void:
 	next_toast = maxf(next_toast, Time.get_ticks_msec() / 1000.0 + 2.5)  # deja leer el aviso de la captura
 	if fish.catch_quality == "Dorado":
 		add("golden")
@@ -114,6 +141,11 @@ func caught(fish: Node, _new_species: bool, _new_trophy: bool) -> void:
 	if fish.species.get("legend", false) and not fish.healed:
 		add("clean_legends")
 	check()
+	if new_trophy and all_trophies():
+		notify("Todos los trofeos: casco dorado y +10 % de venta")
+	if new_species and all_species():
+		notify("Enciclopedia completa: linterna del Latido")
+		main.paint_lamp()
 
 
 func hud_text() -> String:

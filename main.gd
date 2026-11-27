@@ -30,6 +30,7 @@ const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, up = 
 const CYAN := Color(0.35, 0.85, 1.0)
 const GREEN := Color(0.4, 0.9, 0.5)
 const AMBER := Color(1.0, 0.75, 0.2)
+const GOLD := Color(1.0, 0.8, 0.3)  # aro del casco con todos los trofeos
 const RED := Color(1.0, 0.3, 0.3)
 
 const RARITY := Data.RARITY
@@ -504,6 +505,7 @@ func create_gear_visuals() -> void:
 	lamp_light.add_child(spill)
 	lamp_light.visible = false
 	cam.add_child(lamp_light)
+	paint_lamp()
 	vehicle_mesh = preload("res://vehicle.gd").new()
 	vehicle_mesh.main = self
 	vehicle_mesh.visible = false
@@ -909,8 +911,15 @@ func reset_run() -> void:
 
 
 # Multiplicador de venta: especialidad de cazador y prestigio.
+# Premio de la enciclopedia completa: la linterna toma el color del Latido.
+func paint_lamp() -> void:
+	if lamp_light and goals.all_species():
+		lamp_light.light_color = Color(1.0, 0.5, 0.75)
+		lamp_light.get_child(0).light_color = lamp_light.light_color
+
+
 func sale_bonus() -> float:
-	return 1.0 + 0.2 * lvl("hunter") + 0.25 * prestige_count
+	return 1.0 + 0.2 * lvl("hunter") + 0.25 * prestige_count + (0.1 if goals.all_trophies() else 0.0)
 
 
 # Feedback de captura anclado al mundo: se eleva y se desvanece sobre el punto de recogida.
@@ -1239,7 +1248,7 @@ func _process(delta: float) -> void:
 	# Los efectos de visor ya están en el shader: solo se alimentan desde el estado real.
 	helmet.material.set_shader_parameter("danger", clampf(over / CRUSH_OVER, 0.0, 1.0))
 	var suit_look := mini(floori(float(lvl("suit")) / 5.0), ZONES - 1)  # el casco cambia en cuanto se compra el tramo
-	helmet.material.set_shader_parameter("rim_color", ZONE_TABLE[suit_look].helmet)
+	helmet.material.set_shader_parameter("rim_color", GOLD if goals.all_trophies() else ZONE_TABLE[suit_look].helmet)
 	helmet.material.set_shader_parameter("tier", suit_look)
 	helmet.material.set_shader_parameter("haze", clampf((LOW_OXYGEN - oxygen) / LOW_OXYGEN, 0.0, 0.45) if under else 0.0)
 	helmet.material.set_shader_parameter("wet", helmet_wet)

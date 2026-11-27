@@ -244,7 +244,7 @@ func run() -> void:
 	check(main.terminal.journal_view.text.contains(main.NOTES[0].title) and main.terminal.journal_view.text.contains("sin encontrar"), "journal lists found notes")
 	main.coins = 0
 	main.show_upgrades()
-	check(main.terminal.tabs.get_tab_count() == 9, "nine terminal sections")
+	check(main.terminal.tabs.get_tab_count() == 10, "ten terminal sections")
 	check(main.terminal.cards.size() == main.upgrades.size(), "every upgrade belongs to a category")
 	check(main.terminal.cards.tank.buy.disabled, "unaffordable purchase is disabled")
 	main.upgrades.scout.level = 1
@@ -315,6 +315,18 @@ func run() -> void:
 	check(main.goals.stats.night_stuns == 0, "a new night resets the stun count")
 	main.night = false
 	main.hunter.hide()
+	# --- Milestone 11: colecciones y pestaña Logros (restaura récords y linterna) ---
+	var old_records: Dictionary = main.records.duplicate()
+	for i in main.SPECIES.size():
+		main.records[str(i)] = {}
+	check(main.goals.all_species(), "all species recorded completes the collection")
+	main.paint_lamp()
+	check(main.lamp_light.light_color.is_equal_approx(Color(1.0, 0.5, 0.75)), "the full encyclopedia paints the lamp pink")
+	main.records = old_records
+	main.lamp_light.light_color = Color(0.85, 0.95, 1.0)
+	main.terminal.refresh()
+	check(main.terminal.tabs.get_tab_title(main.terminal.tabs.get_tab_idx_from_control(main.terminal.journal_view) + 1) == "Logros", "Logros tab follows Diario")
+	check(main.goals.text().contains("Logros · ") and main.goals.text().contains("Trofeos "), "goals.text lists achievements and collections")
 	# --- Milestone 11: cuota y fin de la expedición (cambia el estado de la partida) ---
 	main.start_day()
 	main.day = 2
