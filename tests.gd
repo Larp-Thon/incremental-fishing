@@ -92,6 +92,18 @@ func _init() -> void:
 	check(g.cycle_earned == 650, "una partida antigua empieza el ciclo con la cuota cubierta")
 	g.load_state({cycle_earned = 40})
 	check(g.cycle_earned == 40, "load_state lee cycle_earned")
+	g.load_state({})
+	check(g.cycle_earned == 0, "una partida nueva no empieza con el ciclo cubierto")
+	q.playing = false
+	q.day = 3
+	g.cycle_earned = 0
+	g.today = 0
+	check("/650" in g.hud_text() and "quedan 3 días" in g.hud_text(), "entre días el HUD muestra el ciclo siguiente")
+	q.playing = true
+	q.day = 5
+	q.rebirth()
+	check(q.game_state().day == 0, "renacer a mitad de día no guarda el día -1")
+	q.day = 5
 	q.upgrades.suit.level = 24
 	q.coins = 100000
 	check(not q.can_prestige(), "traje 24 no basta para renacer")

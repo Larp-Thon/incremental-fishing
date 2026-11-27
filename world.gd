@@ -26,6 +26,7 @@ var reserved := []  # [centro, radio]: el decorado al azar no cae encima
 var heart: OmniLight3D  # luz del Latido, en el borde de la fosa
 var heart_mesh: MeshInstance3D
 var rush := 0.0  # segundos de latido acelerado (final del diario)
+var phase := 0.0  # fase del latido
 var meshes := {}
 var mats := {}
 var body := StaticBody3D.new()  # colisión de todo el decorado sólido
@@ -43,7 +44,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	rush = maxf(rush - delta, 0.0)
 	var fast := rush > 0.0
-	var beat := sin(Time.get_ticks_msec() * (0.009 if fast else 0.003))
+	phase += delta * (9.0 if fast else 3.0)
+	var beat := sin(phase)
 	heart.light_energy = (2.5 + 1.5 * beat) * (2.0 if fast else 1.0)
 	heart_mesh.scale = Vector3.ONE * (1.0 + 0.025 * beat)
 

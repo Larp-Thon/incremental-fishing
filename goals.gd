@@ -30,7 +30,6 @@ func days_left(day: int) -> int:
 	return CYCLE_DAYS - (day - 1) % CYCLE_DAYS
 
 
-# Con todas las notas leídas se acaba la presión: la partida sigue sin cuota.
 func all_trophies() -> bool:
 	for i in main.SPECIES.size():
 		if main.SPECIES[i].get("legend", false) and not i in main.trophies:
@@ -58,6 +57,7 @@ func text() -> String:
 	return t
 
 
+# Con todas las notas leídas se acaba la presión: la partida sigue sin cuota.
 func infinite() -> bool:
 	return main.notes.size() == main.NOTES.size()
 
@@ -124,23 +124,27 @@ func check() -> void:
 func notify(text: String) -> void:
 	if not main.is_inside_tree():
 		return
+	await main.get_tree().process_frame  # deja que los avisos del mismo fotograma reserven su hueco
+	if not is_instance_valid(main) or not main.is_inside_tree():
+		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var wait := maxf(next_toast - now, 0.0)
 	next_toast = now + wait + 2.5
 	await main.get_tree().create_timer(wait).timeout
+	if not is_instance_valid(main) or not main.is_inside_tree():
+		return
 	main.show_toast(text, main.AMBER)
 	main.sfx.play("pickup")
 
 
 func caught(fish: Node, new_species: bool, new_trophy: bool) -> void:
-	next_toast = maxf(next_toast, Time.get_ticks_msec() / 1000.0 + 2.5)  # deja leer el aviso de la captura
 	if fish.catch_quality == "Dorado":
 		add("golden")
 	elif fish.catch_quality == "Albino":
 		add("albino")
 	if fish.species.get("legend", false) and not fish.healed:
 		add("clean_legends")
-	check()
+	check()  # night_species sale de records, que add no toca
 	if new_trophy and all_trophies():
 		notify("Todos los trofeos: casco dorado y +10 % de venta")
 	if new_species and all_species():
@@ -151,7 +155,7 @@ func caught(fish: Node, new_species: bool, new_trophy: bool) -> void:
 func hud_text() -> String:
 	if infinite():
 		return "Modo infinito  ·  "
-	var day := maxi(main.day, 1)
+	var day: int = main.day if main.playing else main.day + 1
 	return "Cuota %d/%d · quedan %d %s  ·  " % [cycle_earned + today, quota(cycle_of(day)), days_left(day), "día" if days_left(day) == 1 else "días"]
 
 
@@ -174,7 +178,7 @@ func save_state() -> Dictionary:
 
 func load_state(g: Dictionary) -> void:
 	# Partida anterior sin cuota guardada: el ciclo en curso empieza cubierto.
-	cycle_earned = int(g.get("cycle_earned", quota(cycle_of(main.day + 1))))
+	cycle_earned = int(g.get("cycle_earned", quota(cycle_of(main.day + 1)) if g.has("day") else 0))
 	if g.get("stats") is Dictionary:
 		stats = g.stats
 	if g.get("achieved") is Dictionary:

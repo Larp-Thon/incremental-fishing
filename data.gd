@@ -137,7 +137,6 @@ const NOTES := [
 	{title = "El Latido", text = "Un corazón de cristal del tamaño de una casa, latiendo con luz. Lleva aquí más tiempo que el mar. Ahora tú también lo has visto."},
 ]
 
-# Eventos del día: a partir del día 3, algunos días traen uno.
 # Logros: se consiguen cuando goals.value(stat) >= goal. Las claves son texto para no romper guardados al reordenar.
 const ACHIEVEMENTS := {
 	first_quota = {name = "Primera cuota", desc = "Supera tu primera cuota", stat = "quotas", goal = 1},
@@ -154,6 +153,7 @@ const ACHIEVEMENTS := {
 	reborn = {name = "Renacido", desc = "Renace por primera vez", stat = "reborn", goal = 1},
 }
 
+# Eventos del día: a partir del día 3, algunos días traen uno.
 const EVENTS := {
 	storm = {name = "Tormenta", text = "poca visibilidad, más variantes raras"},
 	migration = {name = "Migración", text = ""},

@@ -270,7 +270,7 @@ func game_state() -> Dictionary:
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	var state := {coins = coins, day = day - int(playing), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies}
+	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies}
 	state.merge(goals.save_state())
 	return state
 
@@ -304,7 +304,7 @@ func load_game() -> void:
 	if not g is Dictionary:
 		return
 	coins = int(g.get("coins", 0))
-	day = int(g.get("day", 0))
+	day = maxi(0, int(g.get("day", 0)))
 	prestige_count = maxi(0, int(g.get("prestige", 0)))
 	if g.get("records") is Dictionary:
 		records = g.records
@@ -597,6 +597,9 @@ func start_day(forced := "") -> void:
 	play_day_intro()
 	if news != "":
 		show_toast(news.strip_edges(), Color.WHITE)
+	if day > 1 and not goals.infinite():
+		hint("quota", "Cada 3 días la estación pide una cuota de monedas ganadas. Si no llegas, se acaba la expedición: pierdes monedas, mejoras y materiales.
+Completa el diario del Nereida para pescar sin cuota.")
 	hint("start", "Aléjate de la estación en cualquier dirección: el fondo baja en anillos y cuanto más hondo, más valen los peces. Clic para disparar.\nEntrega la captura en la estación con E para cobrarla. El oxígeno se recarga en la superficie.")
 
 
@@ -792,6 +795,7 @@ func refresh_shop() -> void:
 
 
 func show_toast(text: String, color: Color, icon: Texture2D = null) -> void:
+	goals.next_toast = maxf(goals.next_toast, Time.get_ticks_msec() / 1000.0 + 2.5)  # los avisos de logro esperan a este
 	toast.text = text
 	toast.add_theme_color_override("font_color", color)  # color en la fuente para no teñir el icono
 	toast.modulate = Color.WHITE
@@ -912,7 +916,6 @@ func reset_run() -> void:
 	mats.fill(0)
 
 
-# Multiplicador de venta: especialidad de cazador y prestigio.
 # Premio de la enciclopedia completa: la linterna toma el color del Latido.
 func paint_lamp() -> void:
 	if lamp_light and goals.all_species():
@@ -920,6 +923,7 @@ func paint_lamp() -> void:
 		lamp_light.get_child(0).light_color = lamp_light.light_color
 
 
+# Multiplicador de venta: especialidad de cazador, prestigio y trofeos.
 func sale_bonus() -> float:
 	return 1.0 + 0.2 * lvl("hunter") + 0.25 * prestige_count + (0.1 if goals.all_trophies() else 0.0)
 
