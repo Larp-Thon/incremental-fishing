@@ -806,7 +806,9 @@ func show_toast(text: String, color: Color, icon: Texture2D = null) -> void:
 func catch_fish(fish: Node) -> void:
 	var s: Dictionary = fish.species
 	if s.has("power"):
+		var first := not records.has(str(fish.species_id))
 		record_capture(fish.species_id, fish.catch_weight, 0)  # cuenta como descubierto en la enciclopedia
+		goals.caught(fish, first, false)
 	match s.get("power", ""):
 		"air":
 			air_time = POWER_SECONDS

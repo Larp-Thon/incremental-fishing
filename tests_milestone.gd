@@ -322,6 +322,17 @@ func run() -> void:
 	check(main.goals.all_species(), "all species recorded completes the collection")
 	main.paint_lamp()
 	check(main.lamp_light.light_color.is_equal_approx(Color(1.0, 0.5, 0.75)), "the full encyclopedia paints the lamp pink")
+	var power_id := 0
+	for i in main.SPECIES.size():
+		if main.SPECIES[i].has("power"):
+			power_id = i
+	main.records.erase(str(power_id))
+	main.lamp_light.light_color = Color(0.85, 0.95, 1.0)
+	var power_fish: Node = get_nodes_in_group("fish")[0]
+	power_fish.species_id = power_id
+	power_fish.species = main.SPECIES[power_id]
+	main.catch_fish(power_fish)
+	check(main.lamp_light.light_color.is_equal_approx(Color(1.0, 0.5, 0.75)), "catching the last powerup species paints the lamp pink")
 	main.records = old_records
 	main.lamp_light.light_color = Color(0.85, 0.95, 1.0)
 	main.terminal.refresh()
