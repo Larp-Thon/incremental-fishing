@@ -24,6 +24,7 @@ func _ready() -> void:
 	add("thud", 0.25, func(t: float) -> float: return sin(TAU * (95.0 - 120.0 * t) * t) * exp(-t * 16.0) * 0.6 + noise() * exp(-t * 40.0) * 0.25)
 	add("growl", 0.8, func(t: float) -> float: return (signf(sin(TAU * 55.0 * t)) * 0.5 + noise()) * pow(sin(PI * t / 0.8), 2.0) * 0.35)
 	add("breath", 1.9, regulator)
+	add("heartbeat", 1.2, func(t: float) -> float: return sin(TAU * 50.0 * t) * exp(-t * 14.0) * 0.6 + sin(TAU * 50.0 * (t - 0.3)) * exp(-(t - 0.3) * 14.0) * 0.35 * float(t >= 0.3))
 	add("pad", 3.0, func(t: float) -> float: return (sin(TAU * 220.0 * t) + sin(TAU * 440.0 * t) * 0.3) * pow(sin(PI * t / 3.0), 2.0) * 0.1)
 	# Ambiente en bucle de 4 s: las frecuencias dan ciclos enteros para que no haga clic al repetirse.
 	add("waves", 4.0, func(t: float) -> float: return (noise() * 0.12 + sin(TAU * 48.0 * t) * 0.05 + sin(TAU * 72.0 * t) * 0.035) * (0.25 + 0.75 * pow(sin(PI * (t + 0.35) / 4.0), 2.0)), true)

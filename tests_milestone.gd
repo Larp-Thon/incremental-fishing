@@ -278,6 +278,31 @@ func run() -> void:
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://terminal-preview.png")
+	# --- Milestone 11: final en el Latido (restaura el estado para las pruebas siguientes) ---
+	var notes_prev: Array = main.notes.duplicate()
+	var playing_prev: bool = main.playing
+	var day_prev: int = main.day
+	var earned_prev: int = main.goals.cycle_earned
+	main.notes = [0, 1, 2, 3, 4, 5, 6]
+	for n in main.world.notes:
+		if n.get_meta("note") == 7:
+			main.collect_note(n)
+			break
+	check(main.goals.infinite(), "the 8th note makes the quota infinite")
+	check(main.world.rush > 0.0, "the finale speeds up the Latido")
+	main._process(0.016)
+	check("Modo infinito" in main.info.text, "HUD shows infinite mode")
+	main.playing = true
+	main.day = 3
+	main.goals.cycle_earned = 0
+	main.end_day()
+	check(not main.expedition_over, "no quota failure in infinite mode")
+	main.notes = notes_prev
+	main.playing = playing_prev
+	main.day = day_prev
+	main.goals.cycle_earned = earned_prev
+	main.expedition_over = false
+	main.world.rush = 0.0
 	# --- Milestone 11: cuota y fin de la expedición (cambia el estado de la partida) ---
 	main.start_day()
 	main.day = 2

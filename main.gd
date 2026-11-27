@@ -837,9 +837,22 @@ func collect_note(node: MeshInstance3D) -> void:
 	notes.append(i)
 	show_hint("%s  (%d/%d)\n%s" % [NOTES[i].title, notes.size(), NOTES.size(), NOTES[i].text], 14.0)
 	if notes.size() == NOTES.size():
-		show_toast("Diario completo", AMBER)
+		finale()
 	sfx.play("pickup")
 	save_game()
+
+
+func finale() -> void:
+	world.rush = 6.0
+	sfx.play("heartbeat")
+	day_title.text = "Modo infinito"
+	day_title.modulate.a = 1.0
+	if title_tween:
+		title_tween.kill()
+	title_tween = create_tween()
+	title_tween.tween_interval(2.6)
+	title_tween.tween_property(day_title, "modulate:a", 0.0, 0.4)
+	show_hint("Estación: hemos captado la señal. Ya no hay cuota: quédate el tiempo que quieras.", 8.0)
 
 
 func store_catch(species_id: int, value: int) -> bool:
