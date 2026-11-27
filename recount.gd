@@ -52,7 +52,7 @@ func play(header: String, rows: Array, footer: String) -> void:
 		tween.tween_interval(0.06)
 	tween.tween_callback(func() -> void:
 		main.summary_list.text = shown_text + footer
-		main.next_button.text = "Ir a la terminal")
+		main.next_button.text = "Nueva expedición" if main.expedition_over else "Ir a la terminal")
 
 
 # Peces de una fila del recuento: caen de grande a pequeño uno tras otro, golpean (temblor, sonido

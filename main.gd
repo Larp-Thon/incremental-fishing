@@ -59,6 +59,7 @@ var hazards: Node3D
 var terminal: RefCounted
 var day := 0
 var playing := false
+var expedition_over := false  # la cuota falló: el recuento termina en "Nueva expedición"
 var coins := 0
 var bag := {}  # índice de SPECIES -> cantidad pescada hoy
 var bag_cash := {}  # valor real por especie tras tamaño y calidad
@@ -545,6 +546,8 @@ func start_day(forced := "") -> void:
 	tool = 0
 	world.respawn_pickups()
 	day += 1
+	goals.today = 0
+	expedition_over = false
 	clock = 0.0
 	night = false
 	hunter.hide()
@@ -658,9 +661,19 @@ func end_day(lost := "") -> void:
 	upgrades_page.hide()
 	summary_page.show()
 	shop.show()
-	recount.play(header + "\n", rows, "\n%s[color=#ffbf33][font_size=30]Total del día: %d monedas[/font_size][/color]\nTienes: %d monedas" % [contract_line, total, coins])
+	var verdict := goals.close_day(total, lost, contract_reward > 0)
+	var closing := "Tienes: %d monedas" % coins
+	if verdict == "failed":
+		closing = goals.recount_line(verdict) + ("Cumples los requisitos: renaces con +25 % de venta." if can_prestige() else "Conservas notas, trofeos, récords, logros y prestigio.")
+	recount.play(header + "\n", rows, "\n%s%s[color=#ffbf33][font_size=30]Total del día: %d monedas[/font_size][/color]\n%s" % [contract_line, "" if verdict == "failed" else goals.recount_line(verdict), total, closing])
 	hint_label.modulate.a = 0.0
 	log_day(fish_total, total, lost)
+	if verdict == "failed":
+		if can_prestige():
+			rebirth()
+		else:
+			reset_run()
+		expedition_over = true
 	save_game()
 
 
@@ -683,6 +696,7 @@ func bank_bag() -> int:
 		delivered[id] = delivered.get(id, 0) + bag[id]
 		delivered_cash[id] = delivered_cash.get(id, 0) + bag_cash[id]
 	coins += earned
+	goals.today += earned
 	bag.clear()
 	bag_cash.clear()
 	refresh_bag()
@@ -703,7 +717,11 @@ func deliver() -> void:
 
 # Botón del recuento: primero salta la animación; después lleva a la terminal.
 func next_pressed() -> void:
-	if not recount.skip():
+	if recount.skip():
+		return
+	if expedition_over:
+		get_tree().reload_current_scene()
+	else:
 		show_upgrades()
 
 
@@ -1178,7 +1196,7 @@ func _process(delta: float) -> void:
 	var blink := fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25
 	var low := playing and oxygen < LOW_OXYGEN and blink
 	var state := GREEN if over <= 0.0 else (AMBER if over < CRUSH_OVER else RED)
-	info.text = "Día %d%s  ·  %d monedas" % [day, " · " + str(EVENTS[event].name) if event != "" else "", coins]
+	info.text = "Día %d%s  ·  %s%d monedas" % [day, " · " + str(EVENTS[event].name) if event != "" else "", goals.hud_text(), coins]
 	oxygen_label.text = "O2 %ds" % ceili(maxf(oxygen, 0.0))
 	var left := ceili(maxf((DAY_SECONDS + NIGHT_SECONDS if night else DAY_SECONDS) - clock, 0.0))
 	clock_label.visible = playing and not menu.visible  # no se ve tras el menú de inicio ni en la pausa

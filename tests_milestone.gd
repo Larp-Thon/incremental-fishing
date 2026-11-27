@@ -278,6 +278,45 @@ func run() -> void:
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://terminal-preview.png")
+	# --- Milestone 11: cuota y fin de la expedición (cambia el estado de la partida) ---
+	main.start_day()
+	main.day = 2
+	var before: int = main.game_state().cycle_earned
+	main.store_catch(0, 40)
+	main.deliver()
+	check(main.game_state().cycle_earned == before and main.goals.today > 0, "mid-day deliveries leave cycle_earned alone")
+	main.notes = []
+	var prestige_before: int = main.prestige_count
+	main.playing = true
+	main.day = 3
+	main.goals.cycle_earned = 0
+	main.coins = 500
+	main.end_day()
+	var after_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))
+	check(main.day == 0 and main.coins == 0 and main.prestige_count == prestige_before and main.notes == [] and main.expedition_over and after_save.game.day == 0, "missing the quota ends the expedition and saves at once")
+	main.recount.skip()
+	check(main.summary_list.text.contains("No llegaste a la cuota") and main.next_button.text == "Nueva expedición", "recount ends with the red verdict and a new-expedition button")
+	main.playing = true
+	main.day = 3
+	main.goals.cycle_earned = 0
+	main.upgrades.suit.level = 25
+	main.coins = 100000
+	main.end_day()
+	check(main.prestige_count == prestige_before + 1 and main.day == 0, "failing with the prestige requirements reborn automatically")
+	main.playing = true
+	main.day = 3
+	main.goals.cycle_earned = 10000
+	main.expedition_over = false  # la escena se recarga entre expediciones
+	main.coins = 500
+	main.end_day()
+	check(main.day == 3 and main.coins >= 500 and not main.expedition_over, "meeting the quota keeps the run going")
+	main.playing = true
+	main.day = 3
+	main.goals.cycle_earned = 0
+	main.die("Te cazó el cazador")
+	check(main.expedition_over and main.day == 0, "dying on the last day without quota also ends the expedition")
+	main._process(0.01)
+	check(main.info.text.contains("Cuota "), "the HUD shows the quota")
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
