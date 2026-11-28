@@ -36,7 +36,13 @@ func _process(delta: float) -> void:
 	if not locked and main.hazards:
 		velocity += main.hazards.current_force * delta * 3.0
 	var before := position
+	var moving := velocity
 	move_and_slide()
+	for i in get_slide_collision_count():  # chocar fuerte sacude el casco
+		var into := -moving.dot(get_slide_collision(i).get_normal())
+		if into > 3.0:
+			main.helmet.bump(minf(into / 8.0, 1.0))
+			break
 	# Red de seguridad además de la colisión: no se sube por las paredes (por ejes, para poder
 	# deslizarse a lo largo de ellas) y altura mínima sobre el fondo.
 	if main.world.wall(position.x, before.z) > 0.08:

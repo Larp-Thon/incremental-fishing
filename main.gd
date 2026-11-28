@@ -514,6 +514,7 @@ func _ready() -> void:
 			var v := a.trim_prefix("cam=").split_floats(",")
 			player.position = Vector3(v[0], v[1], v[2])
 			player.rotation_degrees = Vector3(v[3], v[4], 0.0)
+			settle_view()
 		elif a.begins_with("event="):
 			start_day(a.trim_prefix("event="))
 		elif a == "night":
@@ -682,6 +683,7 @@ func start_day(forced := "") -> void:
 	player.position = start_point()
 	player.rotation = Vector3.ZERO
 	player.velocity = Vector3.ZERO
+	settle_view()
 	player.locked = false
 	shop.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -1190,6 +1192,14 @@ func lose_catch() -> void:
 
 
 # Sin oxígeno: te desmayas, pierdes la captura y despiertas donde empezó el día. El día sigue.
+# Tras mover al buzo de golpe: casco y brazos quietos, sin el giro del salto.
+func settle_view() -> void:
+	if helmet:
+		helmet.reset()
+	if arms:
+		arms.reset()
+
+
 func faint() -> void:
 	day_faints += 1
 	lose_catch()
@@ -1198,6 +1208,7 @@ func faint() -> void:
 	oxygen = max_oxygen()
 	player.position = start_point()
 	player.velocity = Vector3.ZERO
+	settle_view()
 	sfx.play("hurt")
 	show_toast("Te desmayaste sin aire\nPerdiste la captura", RED)
 
@@ -1302,6 +1313,8 @@ func _process(delta: float) -> void:
 			var panting := oxygen < LOW_OXYGEN  # con poco aire: respiraciones más rápidas y cortas
 			breath = 1.7 if panting else 3.8
 			sfx.play("breath", randf_range(1.35, 1.45) if panting else randf_range(0.95, 1.05))
+			if helmet:
+				helmet.breathe(panting)
 		if over > 0.0:
 			hint("pressure", "Tu traje no aguanta esta presión: aquí el oxígeno se gasta más rápido.\nMejora el traje de presión para bajar más.")
 		if oxygen < LOW_OXYGEN:

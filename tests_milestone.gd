@@ -647,6 +647,7 @@ func run() -> void:
 		await process_frame
 		for fov in [75.0, 82.0]:
 			main.cam.fov = fov
+			helmet.reset()  # el visor se mide con el casco en reposo
 			helmet._process(0.0)
 			var screen: Vector2 = root.get_visible_rect().size
 			for a in [0.0, PI / 2, PI, PI * 1.5]:
@@ -773,6 +774,36 @@ func run() -> void:
 	for i in 190:  # 3 s quieto
 		arms._process(0.016)
 	check(arms.grip.position.length() < 0.0001 and arms.grip.basis.get_euler().length() < 0.001, "still and not turning, the gun settles back")
+	# Casco con balanceo: girando, nadando y respirando sigue dentro de 1,5° y 4 mm.
+	var helmet_angle := 0.0
+	var helmet_shift := 0.0
+	for i in 125:
+		main.player.rotation.y += (20.0 if (i / 10) % 2 == 0 else -20.0) * 0.016
+		main.player.rotation.x = clampf(main.player.rotation.x + (20.0 if (i / 7) % 2 == 0 else -20.0) * 0.016, -1.2, 1.2)
+		main.player.velocity = -main.player.global_basis.z * main.swim_speed()
+		arms.stroke = 1.0
+		if i % 31 == 0:  # una respiración cada 0,5 s
+			helmet.breathe(i % 62 == 0)
+		arms._process(0.016)
+		helmet._process(0.016)
+		helmet_angle = maxf(helmet_angle, maxf(absf(helmet.rotation.x), maxf(absf(helmet.rotation.y), absf(helmet.rotation.z))))
+		helmet_shift = maxf(helmet_shift, helmet.position.length())
+	check(helmet_angle > 0.0 and helmet_angle <= deg_to_rad(1.5) + 0.0001 and helmet_shift <= 0.0041, "the helmet sway stays within 1.5° and 4 mm (%.2f°, %.4f m)" % [rad_to_deg(helmet_angle), helmet_shift])
+	main.player.velocity = Vector3.ZERO
+	# Saltos de posición (desmayo, nuevo día): casco y fusil en reposo ese mismo fotograma y sin pico de giro.
+	for jump in ["faint", "start_day"]:
+		main.player.rotation = Vector3(0.4, 2.0, 0.0)
+		arms._process(0.016)
+		helmet.bump(1.0)
+		helmet._process(0.016)
+		if jump == "faint":
+			main.faint()
+		else:
+			main.start_day()
+		check(helmet.position == Vector3.ZERO and helmet.rotation == Vector3.ZERO and arms.grip.transform == Transform3D.IDENTITY, "after %s the helmet and the gun are at rest" % jump)
+		arms._process(0.016)
+		check(arms.turn.length() < 1.0, "after %s the turn speed has no spike (%.1f rad/s)" % [jump, arms.turn.length()])
+	main.playing = true
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
