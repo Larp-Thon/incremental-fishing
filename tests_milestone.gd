@@ -262,6 +262,20 @@ func run() -> void:
 			break
 	Input.action_release("down")
 	check(p.y < ocean.level(p.x, p.z) - 1.5 and main.under, "diving below the wave puts you under")
+	main.player.position = Vector3(40, ocean.level(40, 30) + 0.8, 30)
+	main.player.velocity = Vector3.ZERO
+	main.player.rotation = Vector3(-1.2, 0, 0)
+	Input.action_press("forward")
+	for i in 600:  # mirando abajo y nadando hacia delante también se bucea, sin pulsar bajar
+		ocean._process(1.0 / 60.0)
+		main.player._process(1.0 / 60.0)
+		main._process(1.0 / 60.0)
+		p = main.player.position
+		if p.y < ocean.level(p.x, p.z) - 2.0:
+			break
+	Input.action_release("forward")
+	main.player.rotation = Vector3.ZERO
+	check(p.y < ocean.level(p.x, p.z) - 1.5 and main.under, "looking down and swimming forward dives from the surface")
 	main.event = ""
 	check(not get_nodes_in_group("fish").any(func(f): return f.species.get("night", false)), "no nocturnal species by day")
 	main._process(0.01)

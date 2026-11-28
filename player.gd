@@ -44,8 +44,9 @@ func _process(delta: float) -> void:
 	if main.world.wall(position.x, position.z) > 0.08:
 		position.z = before.z
 	# Cerca de la superficie y sin bucear, la ola te lleva: así una tormenta no te mete bajo el agua.
+	# Bucear es querer bajar: con Ctrl o nadando hacia donde miras si miras hacia abajo (mirar un poco no hunde).
 	var top: float = main.ocean.level(position.x, position.z)
-	if position.y > top - 1.0 and not (not locked and Input.is_action_pressed("down")):
+	if position.y > top - 1.0 and wish.y > -0.3:
 		position.y = lerpf(position.y, top + FLOAT, minf(8.0 * delta, 1.0))
 	position.y = clampf(position.y, main.world.floor_y(position.x, position.z) + 0.7, top + MAX_Y)
 	# Retroceso y sacudida: solo se mueve la cámara, no el cuerpo.
