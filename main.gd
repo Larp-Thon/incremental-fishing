@@ -55,6 +55,7 @@ var migrant := -1  # especie con el doble de ejemplares en una migración
 var fauna: Node3D
 var hunter: Node3D
 var buoys: Node3D
+var start_choice: OptionButton  # "Salir desde": lo crea terminal.gd junto a "Iniciar día N"
 var clock := 0.0  # segundos transcurridos del día; la noche empieza en DAY_SECONDS
 var night := false
 var clock_label: Label
@@ -260,6 +261,13 @@ func near_buoy() -> int:
 func near_post() -> bool:
 	var zone := near_buoy()
 	return near_station() or (zone > 0 and repaired[zone])
+
+
+# Dónde empieza el día y adonde vuelve el buzo al desmayarse: la estación o al lado de la boya elegida.
+func start_point() -> Vector3:
+	if start_post == 0 or not repaired[start_post]:
+		return START
+	return post_position(start_post) + Vector3(2.5, START.y, 0.0)  # la boya no tiene colisión: basta con no caer encima
 
 
 # Un puesto es un número: 0 = estación, 1-6 = boya de esa zona.
@@ -670,7 +678,7 @@ func start_day(forced := "") -> void:
 	refresh_bag()
 	spawn_fish()
 	harpoon.reset()
-	player.position = START
+	player.position = start_point()
 	player.rotation = Vector3.ZERO
 	player.velocity = Vector3.ZERO
 	player.locked = false
@@ -1180,14 +1188,14 @@ func lose_catch() -> void:
 	refresh_bag()
 
 
-# Sin oxígeno: te desmayas, pierdes la captura y despiertas junto a la estación. El día sigue.
+# Sin oxígeno: te desmayas, pierdes la captura y despiertas donde empezó el día. El día sigue.
 func faint() -> void:
 	day_faints += 1
 	lose_catch()
 	vehicle_active = false
 	vehicle_mesh.hide()
 	oxygen = max_oxygen()
-	player.position = START
+	player.position = start_point()
 	player.velocity = Vector3.ZERO
 	sfx.play("hurt")
 	show_toast("Te desmayaste sin aire\nPerdiste la captura", RED)

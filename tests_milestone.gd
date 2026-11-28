@@ -586,6 +586,34 @@ func run() -> void:
 	main.coins = 100000
 	main.end_day()
 	check(main.repaired[2], "the automatic rebirth keeps the buoys")
+	# --- Milestone 12: salir desde una boya ---
+	main.repaired[3] = true
+	main.start_post = 3
+	main.start_day()
+	check(main.player.position.distance_to(main.buoys.position_of(3)) < 6.0, "the day starts at the chosen buoy")
+	main.player.position = Vector3(0, -10, -20)
+	main.faint()
+	check(main.player.position.distance_to(main.buoys.position_of(3)) < 6.0, "fainting returns to the day's start")
+	main.repaired[3] = false
+	main.start_day()
+	check(main.player.position == main.START, "a start at a broken buoy falls back to the station")
+	main.repaired.fill(false)
+	main.repaired[2] = true
+	main.repaired[5] = true
+	main.playing = false
+	main.refresh_shop()
+	var choice: OptionButton = main.start_choice
+	var starts := []
+	for i in choice.item_count:
+		starts.append(choice.get_item_text(i))
+	check(choice.visible and starts == ["Salir desde: Estación", "Salir desde: Boya Roquedal", "Salir desde: Boya Fosa"], "the start choice lists the station and the repaired buoys: %s" % [starts])
+	choice.select(2)
+	choice.item_selected.emit(2)
+	var saved_start = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))
+	check(main.start_post == 5 and int(saved_start.game.start_post) == 5, "choosing a start saves it")
+	main.playing = true
+	main.refresh_shop()
+	check(not choice.visible, "the start choice hides mid-day")
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
