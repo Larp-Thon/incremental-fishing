@@ -17,3 +17,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 [gui]
 
 theme/custom_font="res://Jersey10.ttf"
+
+[rendering]
+
+limits/global_shader_variables/buffer_size=131072

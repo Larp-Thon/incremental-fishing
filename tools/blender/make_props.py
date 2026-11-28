@@ -1300,6 +1300,36 @@ def colossus():  # coloso de piedra de 30 m con un brazo roto en el suelo y los 
 LANDMARKS = [lighthouse, kelp_tower, rock_arch, worm_tower, smoker, colossus]
 
 
+def buoy():  # boya de avanzada (una por zona): flotador, plataforma, poste de entrega con franjas ámbar y mástil con baliza; y = 0 en la línea de flotación
+	p = Prop("buoy", 96)
+	rng = p.rng
+	p.lathe([(0, -1.0), (1.1, -1.0), (1.55, -0.7), (1.7, -0.2), (1.7, 0.15), (1.5, 0.3), (0, 0.3)], ["orange_dark", "orange_dark", "orange", "white", "orange", "orange_dark"], 12)
+	for i in range(18):  # percebes y algas bajo la línea de flotación
+		a = rng.uniform(0, 2 * math.pi)
+		pos = Vector((1.62 * math.cos(a), rng.uniform(-0.75, -0.3), 1.62 * math.sin(a)))
+		if i % 3:
+			p.ball(pos, rng.uniform(0.04, 0.08), "barnacle", (1, 0.6, 1))
+		else:
+			p.tube([pos, pos + Vector((0, -0.3, 0.05)), pos + Vector((0.05, -0.6, 0.1))], [0.04, 0.03, 0.0], "algae", 3)
+	p.cyl((0, 0.3, 0), (0, 0.42, 0), 1.45, color="wood_dark", sides=12)  # plataforma
+	p.ring((0, 0.5, 0), 1.6, 0.07, lambda i: "buoy_red" if (i // 2) % 2 == 0 else "white", (0, 1, 0), 16, 6)  # defensa
+	for k in range(6):  # barandilla
+		a = k * math.pi / 3 + math.pi / 6
+		p.cyl((1.3 * math.cos(a), 0.42, 1.3 * math.sin(a)), (1.3 * math.cos(a), 1.1, 1.3 * math.sin(a)), 0.03, color="steel", sides=6)
+	p.ring((0, 1.1, 0), 1.3, 0.025, "steel", (0, 1, 0), 18, 4)
+	p.box((0, 1.4, 0.85), (0.18, 2.0, 0.18), "black")  # poste de entrega
+	for i in range(3):
+		p.box((0, 0.8 + 0.55 * i, 0.85), (0.2, 0.25, 0.2), "amber")
+	p.box((0, 2.45, 0.6), (0.2, 0.12, 0.7), "black")
+	p.cyl((0, 0.42, -0.3), (0, 3.6, -0.3), 0.07, color="steel", sides=6)  # mástil
+	for y in (1.6, 2.6):
+		p.cyl((0, y, -0.3), (0, y + 0.08, -0.3), 0.14, color="steel_dark", sides=6)
+	p.cyl((0, 3.6, -0.3), (0, 3.65, -0.3), 0.2, color="steel_dark", sides=8)
+	p.cyl((0, 3.65, -0.3), (0, 4.05, -0.3), 0.16, color="glass", sides=8)  # baliza (buoys.gd enciende la luz dentro)
+	p.cyl((0, 4.05, -0.3), (0, 4.2, -0.3), 0.2, 0.06, "black", 8)
+	return p.build()
+
+
 DECOR = [coral_a, coral_b, coral_c, coral_d, lambda: shell_model("clam", "clam", "clam_in"), lambda: shell_model("oyster", "oyster", "oyster_in"),
 	urchin, kelp, lambda: rock("rock_a", 40, True), lambda: rock("rock_b", 41, False), lambda: rock("rock_c", 43, True),
 	lambda: worms("worms_red", "worm_red"), lambda: worms("worms_cyan", "worm_cyan"), anemone, vent, sulfur, crystal,
@@ -1347,7 +1377,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS)] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy)] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True

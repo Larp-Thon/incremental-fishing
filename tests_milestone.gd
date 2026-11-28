@@ -487,6 +487,105 @@ func run() -> void:
 	check(main.expedition_over and main.day == 0, "dying on the last day without quota also ends the expedition")
 	main._process(0.01)
 	check(main.info.text.contains("Cuota "), "the HUD shows the quota")
+	# --- Milestone 12: boyas ---
+	var geoms: int = main.find_children("*", "GeometryInstance3D", true, false).size()
+	check(int(ProjectSettings.get_setting("rendering/limits/global_shader_variables/buffer_size")) >= geoms * 16, "every piece fits in the shader instance buffer (16 slots each): %d" % geoms)
+	var buoys = main.buoys
+	var dists := []
+	for z in range(2, main.ZONES):
+		dists.append(buoys.position_of(z).distance_to(buoys.position_of(z - 1)))
+	check(dists.all(func(d): return d >= 150.0 and d <= 280.0), "consecutive buoys are 150-280 m apart: %s" % [dists])
+	main.expedition_over = false
+	main.shop.hide()
+	main.playing = true
+	main.player.locked = false
+	main.day = 1
+	main.coins = 0
+	var bp: Vector3 = buoys.position_of(2)
+	main.repaired[2] = true
+	main.player.position = bp + Vector3(1.5, 0.5, 0)
+	check(main.near_post() and not main.near_station() and main.near_buoy() == 2, "a repaired buoy is a delivery post but not the station")
+	main.bag.clear()
+	main.store_catch(0, 5)
+	var press := InputEventAction.new()
+	press.action = "use"
+	press.pressed = true
+	main._unhandled_input(press)
+	check(main.bag.is_empty() and main.coins >= 5, "E delivers at a repaired buoy")
+	main.upgrades.scooter.level = 1
+	main.vehicle_active = false
+	main.vehicle_battery = 0.0
+	main._process(0.5)
+	check(main.vehicle_battery > 0.0, "the vehicle charges at a repaired buoy")
+	main.player.position = bp + Vector3(1.5, -2.0, 0)
+	main.night = true
+	main.hunter.show()
+	main.hunter.stun = 0.0
+	main.hunter.position = main.player.position + Vector3(0.5, 0, 0)
+	main.hunter._process(0.01)
+	check(main.playing, "the hunter cannot kill at a repaired buoy")
+	main.night = false
+	main.hunter.hide()
+	main.player.position = bp + Vector3(1.5, 0.5, 0)
+	Input.action_press("use")
+	for i in 4:
+		main._process(0.5)
+	Input.action_release("use")
+	check(not main.playing, "holding E at a repaired buoy ends the day")
+	main.shop.hide()
+	main.playing = true
+	main.player.locked = false
+	main.day = 1
+	main.store_catch(0, 5)
+	var buoy_coins: int = main.coins
+	main.night_over()
+	check(main.coins > buoy_coins, "the night ending at a repaired buoy sells the catch")
+	main.shop.hide()
+	main.playing = true
+	main.player.locked = false
+	main.day = 1
+	main.player.position = buoys.position_of(3) + Vector3(1.5, 0.5, 0)
+	check(main.near_buoy() == 3 and not main.near_post(), "a broken buoy is not a post")
+	main.store_catch(0, 5)
+	buoy_coins = main.coins
+	main.night_over()
+	check(main.coins == buoy_coins, "the night ending at a broken buoy loses the catch")
+	main.shop.hide()
+	main.playing = true
+	main.player.locked = false
+	main.day = 1
+	main.coins = 0
+	main.mats[3] = 2
+	main._unhandled_input(press)
+	check(not main.repaired[3] and main.mats[3] == 2, "E at a broken buoy does nothing without the coins")
+	main.coins = main.ZONE_TABLE[3].buoy_cost
+	main._unhandled_input(press)
+	check(main.repaired[3] and main.coins == 0 and main.mats[3] == 0, "E repairs a broken buoy with coins and material")
+	main._process(0.01)
+	check(main.prompt.text.contains("terminar el día") and not main.prompt.text.contains("Terminal"), "a repaired buoy offers delivery but no terminal: " + main.prompt.text)
+	main.player.position = bp + Vector3(30, -3, 0)
+	main.player.rotation = Vector3.ZERO
+	main.player.look_at(bp + Vector3.UP, Vector3.UP)
+	main.repaired[3] = false
+	main._process(0.01)
+	check(main.marker.text.begins_with("◆ Boya %s" % main.ZONE_TABLE[2].name), "the HUD marker points to the nearest buoy: " + main.marker.text)
+	main.repaired[3] = true
+	main.start_post = 2
+	main.playing = true
+	main.day = 3
+	main.goals.cycle_earned = 0
+	main.coins = 0
+	main.end_day()
+	check(not main.repaired.has(true) and main.start_post == 0, "failing the quota without prestige clears the buoys")
+	main.expedition_over = false
+	main.repaired[2] = true
+	main.playing = true
+	main.day = 3
+	main.goals.cycle_earned = 0
+	main.upgrades.suit.level = 25
+	main.coins = 100000
+	main.end_day()
+	check(main.repaired[2], "the automatic rebirth keeps the buoys")
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()

@@ -35,12 +35,7 @@ func _ready() -> void:
 
 # La estación flota: sube, baja y se inclina un poco con la ola que tiene debajo.
 func _process(_delta: float) -> void:
-	var ocean = get_parent().ocean
-	var x := position.x
-	var z := position.z
-	position.y = ocean.level(x, z)
-	rotation.x = (ocean.level(x, z - 4.0) - ocean.level(x, z + 4.0)) / 16.0
-	rotation.z = (ocean.level(x + 4.0, z) - ocean.level(x - 4.0, z)) / 16.0
+	get_parent().ocean.ride(self, 4.0)
 
 
 func add_sign(text: String, pos: Vector3, color: Color) -> void:

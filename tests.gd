@@ -157,6 +157,38 @@ func _init() -> void:
 	m.places_seen = [3]
 	m.rebirth()
 	check(m.places_seen == [3], "los parajes vistos se conservan al renacer")
+	var b = load("res://main.gd").new()
+	var buoy_cost: int = b.ZONE_TABLE[2].buoy_cost
+	b.coins = buoy_cost
+	b.mats[2] = 1
+	check(b.repair_blocker(2) != "", "reparar una boya pide 2 materiales de su zona")
+	b.mats[2] = 2
+	b.coins = buoy_cost - 1
+	check(b.repair_blocker(2) != "", "reparar una boya pide sus monedas")
+	b.coins = buoy_cost + 5
+	check(b.repair_blocker(2) == "", "con monedas y material se puede reparar")
+	b.repair_buoy(2)
+	check(b.repaired[2] and b.coins == 5 and b.mats[2] == 0, "reparar cobra las monedas y 2 materiales")
+	check(b.repair_blocker(2) != "", "una boya reparada no se vuelve a reparar")
+	b.reset_run()
+	check(b.repaired[2], "reset_run no borra las boyas (solo el fin de la expedición)")
+	b.rebirth()
+	check(b.repaired[2], "renacer conserva las boyas")
+	b.start_post = 2
+	b.save_path = "user://test-buoys.json"
+	b.save_game()
+	var c = load("res://main.gd").new()
+	c.save_path = b.save_path
+	c.load_game()
+	check(c.repaired[2] and not c.repaired[3] and c.start_post == 2, "las boyas y el punto de salida se guardan")
+	var f := FileAccess.open(b.save_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({game = {coins = 3, start_post = 4}}))
+	f.close()
+	c.load_game()
+	check(not c.repaired.has(true) and c.start_post == 0, "sin la clave de boyas: ninguna reparada y salida desde la estación")
+	DirAccess.remove_absolute(b.save_path)
+	b.free()
+	c.free()
 	var ocean = load("res://ocean.gd")
 	var crest := 0.0
 	for w in ocean.WAVES:

@@ -68,9 +68,10 @@ func _process(delta: float) -> void:
 	var target: Vector3 = main.player.position
 	stun = maxf(stun - delta, 0.0)
 	speed = minf(speed + 0.1 * delta, 11.0)  # más rápido cuanto más dura la noche (el buzo nada a 6 m/s de base)
-	if main.near_station():  # a salvo: ronda a distancia de la estación
-		var away: Vector3 = (position - main.station.position).slide(Vector3.UP).normalized()
-		target = main.station.position + away * SAFE_DISTANCE + Vector3.DOWN * 8.0
+	if main.near_post():  # a salvo: ronda a distancia del puesto (estación o boya reparada)
+		var post: Vector3 = main.post_position(main.nearest_post())
+		var away: Vector3 = (position - post).slide(Vector3.UP).normalized()
+		target = post + away * SAFE_DISTANCE + Vector3.DOWN * 8.0
 	var step := speed * delta * (0.15 if stun > 0.0 else 1.0)
 	position = position.move_toward(target, step)
 	position.y = maxf(position.y, main.world.floor_y(position.x, position.z) + 1.5)
@@ -83,5 +84,5 @@ func _process(delta: float) -> void:
 	if dist < 30.0 and growl <= 0.0:
 		growl = lerpf(0.5, 2.5, dist / 30.0)
 		main.sfx.play("growl", randf_range(0.9, 1.1))
-	if stun <= 0.0 and dist < KILL_RADIUS and not main.near_station():
+	if stun <= 0.0 and dist < KILL_RADIUS and not main.near_post():
 		main.die("El cazador nocturno te alcanzó")

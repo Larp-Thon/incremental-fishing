@@ -22,6 +22,7 @@ const DUSK := 10.0  # segundos que tarda en oscurecer del todo al caer la noche
 const OXYGEN_REFILL := 10.0  # segundos de oxígeno recuperados por segundo en la superficie
 const HOLD_END := 1.2  # segundos manteniendo E en la estación para terminar el día
 const STATION_RADIUS := 7.5
+const BUOY_RADIUS := 4.0
 const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zona 1)
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
 const CRUSH_OVER := 2.0  # atm por encima del soporte a partir de las que salta el aviso grande
@@ -46,11 +47,14 @@ const MAX_PRESTIGE_SUIT := 25  # traje que pide el prestigio (hasta la fosa); lo
 var records := {}
 var notes := []  # índices de NOTES ya leídas
 var trophies := []  # índices de SPECIES de las legendarias capturadas alguna vez
+var repaired: Array = ZONE_TABLE.map(func(_z): return false)  # boyas reparadas por zona (la 0 no tiene); se conservan al renacer
+var start_post := 0  # puesto de salida del día: 0 = estación, 1-6 = boya de esa zona
 var places_seen := []  # índices de PLACES ya visitados (su nombre sale una vez); se conservan al renacer
 var event := ""  # clave de EVENTS o "" en un día normal
 var migrant := -1  # especie con el doble de ejemplares en una migración
 var fauna: Node3D
 var hunter: Node3D
+var buoys: Node3D
 var clock := 0.0  # segundos transcurridos del día; la noche empieza en DAY_SECONDS
 var night := false
 var clock_label: Label
@@ -235,9 +239,75 @@ func bag_capacity() -> int:
 	return 5 + 5 * lvl("bag")
 
 
+# Junto a la estación: solo para la terminal (entregar y el resto valen en cualquier puesto).
 func near_station() -> bool:
 	var d := player.position - station.position
 	return Vector2(d.x, d.z).length() < STATION_RADIUS and d.y > -3.0
+
+
+# Zona de la boya junto a la que está el buzo, reparada o no; -1 si no hay ninguna.
+func near_buoy() -> int:
+	if not buoys:
+		return -1
+	for zone in range(1, ZONES):
+		var d: Vector3 = player.position - buoys.position_of(zone)
+		if Vector2(d.x, d.z).length() < BUOY_RADIUS and d.y > -3.0:
+			return zone
+	return -1
+
+
+# En un puesto de entrega: la estación o una boya reparada.
+func near_post() -> bool:
+	var zone := near_buoy()
+	return near_station() or (zone > 0 and repaired[zone])
+
+
+# Un puesto es un número: 0 = estación, 1-6 = boya de esa zona.
+func post_position(post: int) -> Vector3:
+	return station.position if post == 0 else buoys.position_of(post)
+
+
+func post_name(post: int) -> String:
+	return "Estación" if post == 0 else "Boya " + str(ZONE_TABLE[post].name)
+
+
+func nearest_post() -> int:
+	var best := 0
+	for zone in range(1, ZONES):
+		if repaired[zone] and player.position.distance_to(post_position(zone)) < player.position.distance_to(post_position(best)):
+			best = zone
+	return best
+
+
+func repair_blocker(zone: int) -> String:
+	if repaired[zone]:
+		return "Ya está reparada"
+	if mats[zone] < 2:
+		return "Faltan %d %s" % [2 - mats[zone], ZONE_TABLE[zone].material.name]
+	var cost: int = ZONE_TABLE[zone].buoy_cost
+	if coins < cost:
+		return "Faltan %d monedas" % (cost - coins)
+	return ""
+
+
+# Se repara en el sitio con monedas y 2 del material de la zona.
+func repair_buoy(zone: int) -> void:
+	var blocker := repair_blocker(zone)
+	if blocker == "":
+		coins -= ZONE_TABLE[zone].buoy_cost
+		mats[zone] -= 2
+		repaired[zone] = true
+	if not is_inside_tree():  # sin escena (pruebas de fórmulas): solo el estado
+		return
+	if blocker != "":
+		sfx.play("deny")
+		show_toast(blocker, RED)
+		return
+	buoys.refresh()
+	sfx.play("pickup")
+	show_toast("%s reparada
+Entrega, termina el día y carga la batería aquí" % post_name(zone), AMBER)
+	save_game()
 
 
 # Antes del _ready de los hijos: el mundo necesita saber qué materiales ya se recogieron.
@@ -275,7 +345,7 @@ func game_state() -> Dictionary:
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen}
+	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post}
 	state.merge(goals.save_state())
 	return state
 
@@ -317,6 +387,13 @@ func load_game() -> void:
 		notes = g.notes.map(func(v): return int(v))
 	if g.get("trophies") is Array:
 		trophies = g.trophies.map(func(v): return int(v))
+	repaired.fill(false)
+	if g.get("buoys") is Array:
+		for i in mini(g.buoys.size(), ZONES):
+			repaired[i] = bool(g.buoys[i])
+	start_post = clampi(int(g.get("start_post", 0)), 0, ZONES - 1)
+	if not repaired[start_post]:
+		start_post = 0
 	if g.get("places_seen") is Array:
 		places_seen = g.places_seen.map(func(v): return int(v))
 	goals.load_state(g)
@@ -403,6 +480,9 @@ func _ready() -> void:
 	hunter = preload("res://hunter.gd").new()
 	add_child(hunter)
 	hunter.setup(self)
+	buoys = preload("res://buoys.gd").new()
+	add_child(buoys)
+	buoys.setup(self)
 	create_clock()
 	var hotbar: HBoxContainer = preload("res://hotbar.gd").new()
 	$HUD.add_child(hotbar)
@@ -686,6 +766,9 @@ func end_day(lost := "") -> void:
 			rebirth()
 		else:
 			reset_run()
+			repaired.fill(false)  # fin de la expedición: las boyas se pierden (al renacer se conservan)
+			start_post = 0
+			buoys.refresh()
 		expedition_over = true
 	save_game()
 
@@ -1020,8 +1103,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			sonar_system.open()
 	if event.is_action_pressed("vehicle"):
 		toggle_vehicle()
-	if near_station() and event.is_action_pressed("use"):
-		deliver()
+	if event.is_action_pressed("use"):
+		if near_post():
+			deliver()
+		elif near_buoy() > 0:
+			repair_buoy(near_buoy())
 	if near_station() and event.is_action_pressed("terminal"):
 		open_terminal()
 
@@ -1126,7 +1212,7 @@ func nightfall() -> void:
 
 # Fin de la noche: solo se vende lo que llevas si estás en la estación.
 func night_over() -> void:
-	if near_station():
+	if near_post():
 		end_day()
 	else:
 		lose_catch()
@@ -1187,7 +1273,7 @@ func _process(delta: float) -> void:
 				vehicle_active = false
 				vehicle_mesh.visible = false
 				show_toast("Batería agotada · el vehículo se apagó", AMBER)
-		elif near_station() and lvl("scooter") > 0:  # la batería solo se carga atracado en la estación
+		elif near_post() and lvl("scooter") > 0:  # la batería solo se carga atracado en un puesto
 			vehicle_battery = minf(vehicle_battery + delta * 2.0, max_vehicle_battery())
 		if lamp_light:
 			lamp_light.visible = lvl("lamp") > 0 and under and lamp_on
@@ -1309,8 +1395,8 @@ func _process(delta: float) -> void:
 	if mats_label.text != mats_text:  # no reanalizar el BBCode en cada fotograma
 		mats_label.text = mats_text
 
-	# Mantener E en la estación termina el día; soltar antes solo entrega.
-	if playing and near_station() and not player.locked and Input.is_action_pressed("use"):
+	# Mantener E en un puesto termina el día; soltar antes solo entrega.
+	if playing and near_post() and not player.locked and Input.is_action_pressed("use"):
 		hold_use += delta
 		if hold_use >= HOLD_END:
 			hold_use = 0.0
@@ -1318,13 +1404,21 @@ func _process(delta: float) -> void:
 			return
 	else:
 		hold_use = 0.0
-	prompt.visible = playing and near_station() and not shop.visible
+	var buoy := near_buoy()
+	var post := near_post()
+	prompt.visible = playing and (post or buoy > 0) and not shop.visible
 	if hold_use > 0.15:
 		prompt.text = "Terminando el día… %d%%" % int(hold_use / HOLD_END * 100.0)
-	else:
-		prompt.text = "[%s] %s  ·  mantén [%s] terminar el día  ·  [%s] Terminal" % [key_name("use"), "Entregar %d peces" % bag_count() if bag_count() > 0 else "Nada que entregar", key_name("use"), key_name("terminal")]
-	var target := station.position + Vector3.UP
-	marker.visible = playing and not near_station() and not cam.is_position_behind(target)
+	elif post:
+		prompt.text = "[%s] %s  ·  mantén [%s] terminar el día" % [key_name("use"), "Entregar %d peces" % bag_count() if bag_count() > 0 else "Nada que entregar", key_name("use")]
+		if near_station():
+			prompt.text += "  ·  [%s] Terminal" % key_name("terminal")
+	elif buoy > 0:
+		var blocker := repair_blocker(buoy)
+		prompt.text = "[%s] Reparar boya · %d monedas + 2 %s" % [key_name("use"), ZONE_TABLE[buoy].buoy_cost, ZONE_TABLE[buoy].material.name] if blocker == "" else "Boya rota · " + blocker
+	var nearest := nearest_post()
+	var target := post_position(nearest) + Vector3.UP
+	marker.visible = playing and not post and not cam.is_position_behind(target)
 	if marker.visible:
 		marker.position = cam.unproject_position(target)
-		marker.text = "◆ Estación %dm" % player.position.distance_to(target)
+		marker.text = "◆ %s %dm" % [post_name(nearest), player.position.distance_to(target)]

@@ -55,6 +55,15 @@ func level(x: float, z: float) -> float:
 	return height(x, z, t, wave_scale) * (1.0 - smoothstep(FADE.x, FADE.y, off))
 
 
+# Pone un objeto flotante sobre la ola: sube, baja y se inclina con la pendiente bajo su casco (reach: media eslora).
+func ride(node: Node3D, reach: float) -> void:
+	var x := node.position.x
+	var z := node.position.z
+	node.position.y = level(x, z)
+	node.rotation.x = (level(x, z - reach) - level(x, z + reach)) / (4.0 * reach)
+	node.rotation.z = (level(x + reach, z) - level(x - reach, z)) / (4.0 * reach)
+
+
 func _ready() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(SIZE, SIZE)
