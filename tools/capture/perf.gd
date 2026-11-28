@@ -1,6 +1,7 @@
 extends SceneTree
 # Rendimiento por zona, sin vsync: godot --path . --script tools/capture/perf.gd
 # Imprime ms por fotograma (media y peor), FPS, llamadas de dibujo y objetos dibujados mirando hacia fuera del anillo.
+# Además: la estación, la superficie con olas, un paraje y un hito.
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -14,6 +15,10 @@ func run() -> void:
 	main.upgrades.suit.level = main.upgrades.suit.max  # sin gasto extra de oxígeno: el buzo no se desmaya a mitad de medida
 	var world = main.world
 	var spots := {z1 = [0, 29.0, 0.4], z2 = [1, 34.0, 0.5], z3 = [2, -23.0, 0.5], z4 = [3, -46.0, 0.5], z5 = [4, 69.0, 0.5], z6 = [5, -57.0, 0.5], z7 = [6, 23.0, 0.5], station = [0, 0.0, 0.11], surface = [0, 60.0, 0.5]}  # [zona, ángulo, fracción]
+	var garden: Dictionary = main.PLACES.filter(func(p): return p.zone == 0 and not p.has("site"))[0]  # un paraje y un hito, por dentro
+	spots.place = [0, garden.angle, garden.frac]
+	var tower: Dictionary = main.ZONE_TABLE[3].landmark
+	spots.landmark = [3, tower.angle, tower.frac]
 	print("zona      ms_media  ms_peor  fps  draw_calls  objetos")
 	for name in spots:
 		var p: Vector3 = world.at(spots[name][0], spots[name][1], spots[name][2])
