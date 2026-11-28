@@ -123,6 +123,54 @@ func run() -> void:
 	var latido: Vector3 = world.heart.position
 	var latido_frac: float = (Vector2(latido.x, latido.z).length() - world.border(5, 0.0)) / (world.border(6, 0.0) - world.border(5, 0.0))
 	check(world.zone_at(latido) == 5 and latido_frac > 0.7 and latido_frac < 0.8, "the Latido sits at the outer edge of the trench")
+	# --- Milestone 12: parajes y llegada a zona ---
+	var per_zone := {}
+	for row in main.PLACES:
+		per_zone[row.zone] = per_zone.get(row.zone, 0) + 1
+	check(per_zone.size() == main.ZONES and per_zone.values().all(func(n): return n == 2), "two places per zone")
+	for i in main.PLACES.size():
+		var row: Dictionary = main.PLACES[i]
+		var c: Vector3 = world.places[i]
+		check(world.zone_at(c) == row.zone, "place %s sits in its zone" % row.name)
+		for k in range(i + 1, main.PLACES.size()):
+			var gap: float = Vector2(c.x - world.places[k].x, c.z - world.places[k].z).length()
+			check(gap > row.radius + main.PLACES[k].radius, "places %s and %s do not overlap" % [row.name, main.PLACES[k].name])
+		if row.has("decor"):
+			var near := func(n: Node3D) -> bool: return Vector2(n.position.x - c.x, n.position.z - c.z).length() <= row.radius
+			var pieces: Array = world.get_children().filter(func(n): return n is MeshInstance3D and n.visibility_range_end > 0.0 and not n.has_meta("zone") and near.call(n))
+			var relics: Array = world.pickups.filter(func(m): return m.get_meta("zone") == row.zone and near.call(m))
+			check(pieces.size() >= 10 and relics.size() >= row.mats, "place %s has its pieces and %d materials inside" % [row.name, row.mats])
+	var place_id: int = main.PLACES.find_custom(func(r): return r.has("decor"))
+	main.places_seen = []
+	main.player.position = world.places[place_id] + Vector3.UP * 3.0
+	main._process(0.016)
+	check(main.places_seen == [place_id] and main.toast.text == main.PLACES[place_id].name, "entering a place for the first time names it")
+	main.toast.text = ""
+	main._process(0.016)
+	check(main.places_seen == [place_id] and main.toast.text == "", "a place is named only once")
+	main.goals.stats.deepest_zone = 2
+	main.player.position = world.at(2, 30.0, 0.5) + Vector3.UP * 3.0
+	main._process(0.016)
+	check(main.day_title.text.begins_with("Zona 3") and main.goals.stats.deepest_zone == 3, "first arrival in a zone shows its title")
+	main.day_title.text = ""
+	main.goals.stats.deepest_zone = 7
+	main.player.position = world.at(4, 30.0, 0.5) + Vector3.UP * 3.0
+	main._process(0.016)
+	check(main.day_title.text == "", "zones already reached show no title (older saves)")
+	main.goals.stats.deepest_zone = 0
+	main.player.position = world.at(0, 30.0, 0.5) + Vector3.UP * 3.0
+	main._process(0.016)
+	check(main.day_title.text == "" and main.goals.stats.deepest_zone == 1, "the first zone has no arrival title")
+	main.save_game()
+	saved = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))
+	var day_before: int = main.day
+	main.places_seen = []
+	main.automated = false
+	main.load_game()
+	main.automated = true
+	main.day = day_before
+	check(saved.game.places_seen.size() == 1 and main.places_seen == [place_id], "seen places are saved and loaded")
+	main.player.position = Vector3(0, -10, 0)
 	# --- Milestone 10: zonas por datos ---
 	var decor_zones := {}
 	for c in world.get_children():

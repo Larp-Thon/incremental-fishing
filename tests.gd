@@ -154,6 +154,9 @@ func _init() -> void:
 	var fresh = load("res://main.gd").new()  # el prestigio recarga la escena: los niveles no pueden ser compartidos
 	check(fresh.upgrades.tank.level == 0 and fresh.upgrades.suit.level == 0, "cada partida nueva empieza sin mejoras")
 	check(fresh.SPECIES == load("res://data.gd").SPECIES and fresh.SPECIES[0].name == "Anchoa", "las especies siguen accesibles desde main")
+	m.places_seen = [3]
+	m.rebirth()
+	check(m.places_seen == [3], "los parajes vistos se conservan al renacer")
 	fresh.free()
 	m.free()
 	print("Pruebas: %s" % ("todas pasan" if failed == 0 else "%d fallan" % failed))

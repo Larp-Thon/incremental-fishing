@@ -37,6 +37,7 @@ const RARITY := Data.RARITY
 # Las especies nuevas van SIEMPRE al final de data.SPECIES: récords y trofeos guardan el índice.
 const SPECIES := Data.SPECIES
 const NOTES := Data.NOTES
+const PLACES := Data.PLACES
 const EVENTS := Data.EVENTS
 var upgrades: Dictionary = Data.UPGRADES.duplicate(true)  # copia por partida: los niveles cambian
 const RECIPES := Data.RECIPES
@@ -44,6 +45,7 @@ const MAX_PRESTIGE_SUIT := 25  # traje que pide el prestigio (hasta la fosa); lo
 var records := {}
 var notes := []  # índices de NOTES ya leídas
 var trophies := []  # índices de SPECIES de las legendarias capturadas alguna vez
+var places_seen := []  # índices de PLACES ya visitados (su nombre sale una vez); se conservan al renacer
 var event := ""  # clave de EVENTS o "" en un día normal
 var migrant := -1  # especie con el doble de ejemplares en una migración
 var fauna: Node3D
@@ -270,7 +272,7 @@ func game_state() -> Dictionary:
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies}
+	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen}
 	state.merge(goals.save_state())
 	return state
 
@@ -312,6 +314,8 @@ func load_game() -> void:
 		notes = g.notes.map(func(v): return int(v))
 	if g.get("trophies") is Array:
 		trophies = g.trophies.map(func(v): return int(v))
+	if g.get("places_seen") is Array:
+		places_seen = g.places_seen.map(func(v): return int(v))
 	goals.load_state(g)
 	var levels = g.get("levels")
 	if levels is Dictionary:
@@ -863,7 +867,19 @@ func collect_note(node: MeshInstance3D) -> void:
 func finale() -> void:
 	world.rush = 6.0
 	sfx.play("heartbeat")
-	day_title.text = "Modo infinito"
+	big_title("Modo infinito")
+
+
+# Primera vez en una zona (de por vida: deepest_zone se conserva al renacer).
+func arrive(zone: int) -> void:
+	sfx.play("arrival")
+	big_title("Zona %d
+%s" % [zone + 1, ZONE_TABLE[zone].name])
+
+
+# Título grande con el estilo del título del día, que se desvanece a los ~3 s.
+func big_title(text: String) -> void:
+	day_title.text = text
 	day_title.modulate.a = 1.0
 	if title_tween:
 		title_tween.kill()
@@ -1146,7 +1162,14 @@ func _process(delta: float) -> void:
 	if playing:
 		damage_cooldown = maxf(0.0, damage_cooldown - delta)
 		day_depth = maxf(day_depth, depth)
-		goals.best("deepest_zone", current_zone() + 1)
+		var here := current_zone()
+		if here > 0 and here + 1 > int(goals.stats.get("deepest_zone", 0)):
+			arrive(here)
+		goals.best("deepest_zone", here + 1)
+		var place: int = world.place_at(player.position)
+		if under and place >= 0 and not place in places_seen:
+			places_seen.append(place)
+			show_toast(PLACES[place].name, Color.WHITE)
 		if not shop.visible:  # con la terminal abierta el reloj se para
 			clock += delta
 		if not night and clock >= DAY_SECONDS:

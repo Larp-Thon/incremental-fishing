@@ -23,6 +23,7 @@ var pickups: Array[MeshInstance3D] = []  # materiales aún sin recoger; meta "zo
 var pickup_spots := []  # [zona, posición] de cada material: reaparecen ahí cada día
 var notes: Array[MeshInstance3D] = []  # notas del diario aún sin recoger; meta "note" y "beam"
 var sites := {}  # reef / wreck / cave -> centro: ahí viven las especies con "site"
+var places: Array[Vector3] = []  # centro de cada fila de Data.PLACES, en el mismo orden
 var reserved := []  # [centro, radio]: el decorado al azar no cae encima
 var heart: OmniLight3D  # luz del Latido, en el borde de la fosa
 var heart_mesh: MeshInstance3D
@@ -38,6 +39,7 @@ func _ready() -> void:
 	# La caja mide 1 m: la escala del nodo es el tamaño en metros (solo la usan las pruebas, vía prop()).
 	meshes = {box = BoxMesh.new()}
 	build_terrain()
+	build_places()
 	build_sites()
 	decorate()
 
@@ -358,9 +360,8 @@ func build_sites() -> void:
 	note(6, at(5, -5.0, 0.44))
 
 	# Arrecife secreto (zona 2): un claro de corales rodeado por una cortina de algas.
-	var reef := at(1, -70.0, 0.53)
+	var reef := place("reef")
 	sites.reef = reef + Vector3.UP * 4.0
-	reserved.append([reef, 16.0])
 	for i in 40:
 		var a := i * TAU / 40.0 + randf_range(-0.05, 0.05)
 		deco("kelp", ground(reef.x + cos(a) * 13.0, reef.z + sin(a) * 13.0), Vector3.ONE * randf_range(1.0, 1.6), yaw())
@@ -374,9 +375,8 @@ func build_sites() -> void:
 	note(2, reef)
 
 	# Pecio del Nereida, sobre el roquedal (zona 3). El costado de estribor está partido: por ahí se entra.
-	var w := at(2, 10.0, 0.5) + Vector3.DOWN * 0.5
+	var w := place("wreck") + Vector3.DOWN * 0.5
 	sites.wreck = w + Vector3.UP * 7.0
-	reserved.append([w, 15.0])
 	# Modelo "wreck" de make_props.py; las colisiones siguen siendo cajas con sus mismas medidas.
 	deco("wreck", w, Vector3.ONE)
 	collide("box", w + Vector3(0, 0.6, 0), Vector3(22, 1.2, 6), Vector3.ZERO)  # quilla
@@ -394,9 +394,8 @@ func build_sites() -> void:
 	note(3, w + Vector3(-3, 1.2, 0))
 
 	# Cueva de cristal (zona 4): paredes de roca en tres lados y techo de losas; la boca mira a +Z.
-	var cave := at(3, 60.0, 0.5)
+	var cave := place("cave")
 	sites.cave = cave + Vector3.UP * 4.0
-	reserved.append([cave, 22.0])
 	# Modelo "cave"; colisiones de caja con las mismas medidas y giros (SLABS en make_props.py).
 	deco("cave", cave, Vector3.ONE)
 	for slab in [[-7.5, -6.0, 0.06, -0.04], [7.5, -6.0, -0.05, 0.07], [-7.5, 6.0, 0.08, 0.03], [7.5, 6.0, -0.03, -0.08]]:
@@ -411,14 +410,64 @@ func build_sites() -> void:
 	light(cave + Vector3.UP * 2.0, Color(0.3, 1.0, 0.9), 22.0, 1.2)
 
 	# El Latido: el origen de la señal, en el borde de la fosa.
-	var h := at(5, 0.0, 0.75)
-	reserved.append([h, 12.0])
+	var h := place("heart")
 	heart_mesh = deco("heart", h, Vector3.ONE)
 	for i in 9:
 		var a := i * TAU / 9.0
 		deco("crystal", h + Vector3(cos(a), 0, sin(a)) * 6.5, Vector3(1.6, randf_range(6.0, 13.0), 1.6), Vector3(sin(a), 0, -cos(a)) * 0.3, false, CRYSTAL, 0.3)
 	heart = light(h + Vector3.UP * 6.0, Color(1.0, 0.5, 0.75), 40.0, 3.0)
 	note(7, h + Vector3(0, 0, 10))
+
+
+# Parajes de Data.PLACES: el centro de todos (los sitios se construyen en build_sites) y las piezas de los que van por datos.
+func build_places() -> void:
+	for row: Dictionary in Data.PLACES:
+		var c := at(row.zone, row.angle, row.frac)
+		places.append(c)
+		reserved.append([c, row.radius])
+		if not row.has("decor"):
+			continue
+		var out := Vector2(sin(deg_to_rad(row.angle)), -cos(deg_to_rad(row.angle)))  # de la estación hacia fuera
+		for d: Dictionary in row.decor:
+			for i in d.n:
+				var p := place_spot(c, row.radius, out, d.get("layout", "scatter"), i, d.n)
+				var size := scale_in(d.size)
+				var turn: float = d.get("tilt", 0.0)
+				deco(d.ids.pick_random(), p, size, tilt(turn) if turn > 0.0 else yaw(), d.get("solid", false), d.get("tint", Color.WHITE), d.get("glow", 0.0))
+				if d.has("carry"):
+					pickup(row.zone, p + Vector3.UP * d.carry * size.y)
+		for i in row.mats:
+			pickup(row.zone, place_spot(c, row.radius * 0.8, out, "scatter", i, row.mats))
+		light(c + Vector3.UP * 5.0, row.light, row.radius * 1.3, 1.4)
+
+
+# Punto del suelo para la pieza i de n en el disco (c, radius) según el reparto.
+func place_spot(c: Vector3, radius: float, out: Vector2, layout: String, i: int, n: int) -> Vector3:
+	var v := Vector2.ZERO
+	match layout:
+		"ring":
+			v = Vector2.from_angle(i * TAU / n) * radius * 0.75
+		"rows":
+			var side := out.orthogonal() * radius * (0.25 if i % 2 == 0 else -0.25)
+			v = side + out * radius * lerpf(-0.85, 0.85, float(i / 2) / maxf(1.0, n / 2 - 1))
+		"center":
+			pass
+		_:
+			v = Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
+	return ground(c.x + v.x, c.z + v.y)
+
+
+# Centro del paraje que hace de sitio ("reef", "wreck", "cave", "heart").
+func place(site: String) -> Vector3:
+	return places[Data.PLACES.find_custom(func(r: Dictionary) -> bool: return r.get("site", "") == site)]
+
+
+# Índice del paraje que contiene p en horizontal, o -1.
+func place_at(p: Vector3) -> int:
+	for i in places.size():
+		if Vector2(p.x - places[i].x, p.z - places[i].z).length() <= Data.PLACES[i].radius:
+			return i
+	return -1
 
 
 # El decorado de cada zona sale de su fila en data.ZONE_TABLE; las cantidades escalan con el área del anillo (many).

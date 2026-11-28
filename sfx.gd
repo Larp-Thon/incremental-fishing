@@ -25,6 +25,7 @@ func _ready() -> void:
 	add("growl", 0.8, func(t: float) -> float: return (signf(sin(TAU * 55.0 * t)) * 0.5 + noise()) * pow(sin(PI * t / 0.8), 2.0) * 0.35)
 	add("breath", 1.9, regulator)
 	add("heartbeat", 1.2, func(t: float) -> float: return sin(TAU * 50.0 * t) * exp(-t * 14.0) * 0.6 + sin(TAU * 50.0 * (t - 0.3)) * exp(-(t - 0.3) * 14.0) * 0.35 * float(t >= 0.3))
+	add("arrival", 1.6, arrival)
 	add("pad", 3.0, func(t: float) -> float: return (sin(TAU * 220.0 * t) + sin(TAU * 440.0 * t) * 0.3) * pow(sin(PI * t / 3.0), 2.0) * 0.1)
 	# Ambiente en bucle de 4 s: las frecuencias dan ciclos enteros para que no haga clic al repetirse.
 	add("waves", 4.0, func(t: float) -> float: return (noise() * 0.12 + sin(TAU * 48.0 * t) * 0.05 + sin(TAU * 72.0 * t) * 0.035) * (0.25 + 0.75 * pow(sin(PI * (t + 0.35) / 4.0), 2.0)), true)
@@ -32,6 +33,16 @@ func _ready() -> void:
 	add("underwater", 4.0, func(t: float) -> float: return sin(TAU * 62.0 * t) * 0.1 + sin(TAU * 93.0 * t) * 0.06 + noise(0.01) * 0.12, true)
 	players.waves.play()
 	players.underwater.play()
+
+
+# Llegada a una zona nueva: tres notas que suben (mi, sol#, si) y se apagan despacio.
+func arrival(t: float) -> float:
+	var v := 0.0
+	for k in 3:
+		var u := t - 0.15 * k
+		if u >= 0.0:
+			v += sin(TAU * [329.6, 415.3, 493.9][k] * u) * exp(-u * 2.5)
+	return v * 0.12
 
 
 # Respiración con regulador. Inhalar: ruido por tres resonancias, como el aire dentro de la máscara.

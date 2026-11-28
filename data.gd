@@ -76,6 +76,47 @@ const ZONE_TABLE := [
 		]},
 ]
 
+# Parajes: dos por zona, en ángulos distintos del anillo. Los que tienen "site" son los sitios hechos a mano
+# (world.build_sites los construye en su centro); el resto se hacen con modelos de props.glb por datos.
+#   angle: grados (0 = -Z, delante de la estación). frac: dónde cae dentro del ancho del anillo. radius: metros.
+#   light: luz suave de su color. mats: materiales de la zona repartidos por el paraje (reaparecen cada día).
+#   decor: filas como las de ZONE_TABLE, pero n es la cantidad exacta y layout elige el reparto dentro del disco:
+#     "scatter" (al azar, por defecto), "ring" (en círculo al 75 % del radio), "rows" (dos filas hacia fuera) y "center".
+const PLACES := [
+	{name = "Jardín de corales gigantes", zone = 0, angle = 120.0, frac = 0.6, radius = 25.0, light = Color(1.0, 0.7, 0.6), mats = 2,
+		decor = [{ids = ["coral_a", "coral_b", "coral_c", "coral_d"], n = 40, size = [2.0, 3.2], glow = 0.25}]},
+	{name = "Campo de almejas", zone = 0, angle = -130.0, frac = 0.55, radius = 22.0, light = Color(1.0, 0.95, 0.85), mats = 3,
+		decor = [{ids = ["clam"], n = 25, size = [1.4, 2.2]}]},
+	{name = "Arrecife secreto", site = "reef", zone = 1, angle = -70.0, frac = 0.53, radius = 16.0},
+	{name = "Bosque alto", zone = 1, angle = 150.0, frac = 0.5, radius = 35.0, light = Color(0.7, 1.0, 0.6), mats = 2,
+		decor = [{ids = ["kelp"], n = 70, size = [1.8, 2.6]}, {ids = ["urchin"], n = 8, size = [1.0, 1.3]}]},
+	{name = "Pecio del Nereida", site = "wreck", zone = 2, angle = 10.0, frac = 0.5, radius = 15.0},
+	{name = "Laberinto de rocas", zone = 2, angle = -120.0, frac = 0.5, radius = 38.0, light = Color(0.6, 0.75, 1.0), mats = 2,
+		decor = [{ids = ["rock_a", "rock_b", "rock_c"], n = 45, size = [Vector3(4, 6, 4), Vector3(9, 14, 9)], tilt = 0.2, solid = true}]},
+	{name = "Cueva de cristal", site = "cave", zone = 3, angle = 60.0, frac = 0.5, radius = 22.0},
+	{name = "Pradera luminosa", zone = 3, angle = -150.0, frac = 0.5, radius = 35.0, light = Color(0.4, 1.0, 0.9), mats = 2,
+		decor = [{ids = ["worms_red", "worms_cyan"], n = 60, size = [1.2, 2.0], glow = 0.6}, {ids = ["anemone"], n = 14, size = [1.5, 2.2], glow = 0.5}]},
+	{name = "Campo de chimeneas", zone = 4, angle = 100.0, frac = 0.5, radius = 38.0, light = Color(1.0, 0.5, 0.25), mats = 2,
+		decor = [{ids = ["vent"], n = 22, size = [Vector3(3, 6, 3), Vector3(5, 16, 5)], solid = true}]},
+	{name = "Lago de azufre", zone = 4, angle = -100.0, frac = 0.45, radius = 25.0, light = Color(1.0, 0.9, 0.3), mats = 3,
+		decor = [{ids = ["sulfur"], n = 16, size = [1.4, 2.4]}]},
+	{name = "El Latido", site = "heart", zone = 5, angle = 0.0, frac = 0.75, radius = 12.0},
+	{name = "Bosque de cristal", zone = 5, angle = 160.0, frac = 0.5, radius = 38.0, light = Color(0.6, 0.45, 1.0), mats = 2,
+		decor = [{ids = ["crystal"], n = 40, size = [Vector3(1.5, 8, 1.5), Vector3(3, 22, 3)], tilt = 0.25, solid = true, tint = Color(0.6, 0.45, 1.0), glow = 0.5}]},
+	{name = "La plaza", zone = 6, angle = 60.0, frac = 0.5, radius = 30.0, light = Color(1.0, 0.48, 0.78), mats = 1,
+		decor = [
+			{ids = ["ruin_column"], n = 12, layout = "ring", size = [Vector3(1.6, 8, 1.6), Vector3(1.9, 10, 1.9)], solid = true},
+			{ids = ["ruin_tile"], n = 30, size = [1.4, 2.0]},
+			{ids = ["ruin_altar"], n = 1, layout = "center", size = [1.3, 1.3], carry = 1.4},
+		]},
+	{name = "La avenida", zone = 6, angle = -60.0, frac = 0.5, radius = 38.0, light = Color(1.0, 0.48, 0.78), mats = 2,
+		decor = [
+			{ids = ["ruin_column"], n = 16, layout = "rows", size = [Vector3(1.6, 8, 1.6), Vector3(1.9, 11, 1.9)], solid = true},
+			{ids = ["ruin_head"], n = 4, size = [1.2, 1.6]},
+			{ids = ["ruin_tile"], n = 20, size = [1.4, 2.0]},
+		]},
+]
+
 const RARITY := {
 	"Común": Color(0.85, 0.85, 0.85),
 	"Poco común": Color(0.4, 0.9, 0.4),
