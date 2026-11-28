@@ -54,6 +54,17 @@ func run() -> void:
 	fish.hidden = false
 	check(not fish.take_harpoon_hit(1) and fish.hp == 2, "one hit removes one resistance")
 	check(fish.take_harpoon_hit(2) and fish.hooked, "net finishes resistant fish")
+	var spear = main.harpoon
+	var diver_at: Vector3 = main.player.position
+	main.player.velocity = Vector3(0, 0, 30)  # más rápido que la recogida de la lanza (14 m/s)
+	spear.state = spear.BACK
+	spear.global_position = main.player.global_position - Vector3(0, 0, 20)
+	for i in 120:
+		main.player.position += main.player.velocity * 0.016
+		spear._process(0.016)
+	check(spear.state == spear.HELD, "the spear catches up with a diver swimming away fast")
+	main.player.velocity = Vector3.ZERO
+	main.player.position = diver_at
 	var swimmer = fishes[0]
 	var wall: Node3D = main.world.prop("box", Vector3(0, -8, -42), Vector3(6, 6, 0.5), Color.WHITE, 0.0, Vector3.ZERO, true)
 	await physics_frame
@@ -174,6 +185,7 @@ func run() -> void:
 		check(tall >= 15.0 and tall <= 40.0, "landmark %d is 15-40 m tall (%.1f)" % [z, tall])
 		check(world.places.all(func(c): return Vector2(c.x - mark.position.x, c.z - mark.position.z).length() > 40.0), "landmark %d stands apart from the places" % z)
 		check(mark.get_children().any(func(c): return c is StaticBody3D), "landmark %d has collision" % z)
+		check(mark.get_child(0).get_child(0).shape.backface_collision, "landmark %d collides on both sides (the diver got stuck inside the lighthouse)" % z)
 		check(mark.visibility_range_end > world.DRAW * 2.0 and mark.has_meta("beam"), "landmark %d is seen from afar" % z)
 	main.save_game()
 	saved = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))

@@ -90,7 +90,8 @@ func _process(delta: float) -> void:
 			if hooked:  # los peces grandes pesan: se recogen más despacio y sacuden la cámara
 				drag += 0.3 * hooked.scale.z
 				player.shake = maxf(player.shake, 0.3 * hooked.scale.z)
-			global_position = global_position.move_toward(rest, 14.0 * reel / drag * delta)
+			# Más la velocidad del buzo: si no, con aletas o vehículo se aleja más rápido de lo que vuelve la lanza.
+			global_position = global_position.move_toward(rest, (14.0 * reel / drag + player.velocity.length()) * delta)
 			if hooked:
 				hooked.global_position = global_transform * Vector3(0, 0, -0.9)
 			tick -= delta

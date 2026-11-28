@@ -475,6 +475,8 @@ func build_landmarks() -> void:
 		var m := deco(lm.id, base, Vector3.ONE * lm.size, Vector3(0, -deg_to_rad(lm.angle), 0), false, Color.WHITE, lm.glow)
 		m.visibility_range_end = 400.0
 		m.create_trimesh_collision()
+		# Caras de dos lados: el hito son piezas solapadas y con caras de un lado el buzo se colaba entre ellas y quedaba clavado.
+		m.get_child(0).get_child(0).shape.backface_collision = true
 		m.set_meta("beam", beam(base + Vector3.UP * m.get_aabb().end.y * lm.size, row.material.color, 3.0, 220.0))
 		landmarks[zone] = m
 
