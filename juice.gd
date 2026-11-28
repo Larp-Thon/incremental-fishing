@@ -86,7 +86,7 @@ func place_shaft(shaft: MeshInstance3D, dist: float) -> void:
 	shaft.position = top + down * SHAFT_LENGTH * 0.5
 
 func _process(delta: float) -> void:
-	var under: bool = main.playing and player.position.y < 0.0
+	var under: bool = main.playing and main.under
 	for p in dust:
 		p.visible = under
 		p.position.y += sin(Time.get_ticks_msec() * 0.001 + p.position.x) * delta * 0.08
@@ -114,5 +114,5 @@ func _process(delta: float) -> void:
 			continue
 		bubble_age[i] += delta
 		bubbles[i].position += Vector3(sin(bubble_age[i] * 4.0 + i) * delta * 0.12, delta * 1.5, 0)
-		if bubble_age[i] > 2.4 or bubbles[i].position.y > 0.15:
+		if bubble_age[i] > 2.4 or bubbles[i].position.y > main.ocean.level(bubbles[i].position.x, bubbles[i].position.z):
 			bubbles[i].visible = false

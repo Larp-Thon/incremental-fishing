@@ -1,11 +1,37 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Un solo plano para las dos caras: por arriba agua con ondas, por abajo el brillo de la superficie.
+// La misma malla para las dos caras: por arriba agua con olas, por abajo el brillo de la superficie.
 
 uniform float dim = 1.0;  // 1 = pleno día; baja de noche y con tormenta
+// Olas de Gerstner: los mismos datos y la misma fórmula que ocean.gd, que los pone cada fotograma.
+uniform vec4 waves[4];  // grados, longitud de onda, amplitud, inclinación
+uniform float wave_scale = 1.0;
+uniform float ocean_time = 0.0;
+uniform vec2 fade = vec2(66.0, 114.0);  // distancia al centro de la malla donde las olas se apagan
 varying vec3 wpos;
 
 void vertex() {
+	vec2 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	float f = 1.0 - smoothstep(fade.x, fade.y, max(abs(VERTEX.x), abs(VERTEX.z)));
+	vec3 d = vec3(0.0);
+	vec3 tx = vec3(1.0, 0.0, 0.0);  // derivadas de la superficie para la normal
+	vec3 tz = vec3(0.0, 0.0, 1.0);
+	for (int i = 0; i < 4; i++) {
+		vec4 w = waves[i];
+		if (w.y <= 0.0) continue;
+		vec2 dir = vec2(cos(radians(w.x)), sin(radians(w.x)));
+		float k = 6.2831853 / w.y;
+		float ph = k * dot(dir, p) - sqrt(9.8 * k) * ocean_time;
+		float a = w.z * wave_scale * f;
+		float c = cos(ph);
+		float s = sin(ph);
+		d += vec3(dir.x * w.w * a * c, a * s, dir.y * w.w * a * c);
+		float ka = k * a;
+		tx += vec3(-dir.x * dir.x * w.w * ka * s, dir.x * ka * c, -dir.x * dir.y * w.w * ka * s);
+		tz += vec3(-dir.x * dir.y * w.w * ka * s, dir.y * ka * c, -dir.y * dir.y * w.w * ka * s);
+	}
+	VERTEX += d;
+	NORMAL = normalize(cross(tz, tx));
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

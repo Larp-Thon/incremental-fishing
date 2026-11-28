@@ -231,6 +231,38 @@ func run() -> void:
 	main.oxygen = 1.0
 	main._process(0.1)
 	check(main.oxygen == 2.0, "oxygen refills at the surface")
+	# --- Milestone 12: olas ---
+	var ocean = main.ocean
+	main.player.position = main.station.position + Vector3(2, 0.8, 3)
+	for i in 10:
+		await process_frame
+	var sp: Vector3 = main.station.position
+	check(absf(sp.y - ocean.height(sp.x, sp.z, ocean.t, ocean.wave_scale)) < 0.05, "the station rides the wave")
+	main.event = "storm"
+	main.player.position = Vector3(40, ocean.level(40, 30) + 0.8, 30)
+	main.player.velocity = Vector3.ZERO
+	main.oxygen = main.max_oxygen() - 5.0
+	var dry := true
+	var air: float = main.oxygen
+	for i in 300:
+		ocean._process(1.0 / 60.0)
+		main.player._process(1.0 / 60.0)
+		main._process(1.0 / 60.0)
+		dry = dry and not main.under and main.oxygen >= air
+		air = main.oxygen
+	check(ocean.wave_scale == 3.0 and dry, "a still diver floats on storm waves without going under")
+	Input.action_press("down")
+	var p: Vector3 = main.player.position
+	for i in 600:  # move_and_slide avanza con el paso de física: se baja hasta 2 m bajo la ola
+		ocean._process(1.0 / 60.0)
+		main.player._process(1.0 / 60.0)
+		main._process(1.0 / 60.0)
+		p = main.player.position
+		if p.y < ocean.level(p.x, p.z) - 2.0:
+			break
+	Input.action_release("down")
+	check(p.y < ocean.level(p.x, p.z) - 1.5 and main.under, "diving below the wave puts you under")
+	main.event = ""
 	check(not get_nodes_in_group("fish").any(func(f): return f.species.get("night", false)), "no nocturnal species by day")
 	main._process(0.01)
 	var day_fog: float = main.env.fog_density

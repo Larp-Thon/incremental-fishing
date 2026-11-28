@@ -7,6 +7,7 @@ extends Node3D
 
 const Data := preload("res://data.gd")  # tablas de especies, mejoras, notas y agua
 const FISH := preload("res://fish.gd")
+const Ocean := preload("res://ocean.gd")
 const ZONE := 20.0  # metros por zona
 const ZONES := Data.ZONES
 const ZONE_TABLE := Data.ZONE_TABLE
@@ -94,6 +95,7 @@ var settings := {sens = 0.003, volume = 0.8, binds = {}}
 var hints := []  # consejos del tutorial que ya salieron
 var breath := 0.0  # segundos hasta la siguiente respiración
 var was_under := false
+var under := false  # bajo la ola: única fuente para oxígeno, niebla, sonido, linterna, casco y burbujas
 var helmet_wet := 0.0
 # Con argumentos de arranque (capturas automáticas) se usa otro archivo y no se carga salvo con "load".
 var automated := not OS.get_cmdline_user_args().is_empty()
@@ -110,6 +112,7 @@ var day_faints := 0
 @onready var harpoon: Node3D = $Harpoon
 @onready var station: Node3D = $Station
 @onready var world: Node3D = $World
+@onready var ocean: Ocean = $Surface
 @onready var mats_label: RichTextLabel = $HUD/Mats
 @onready var sun: DirectionalLight3D = $Sun
 @onready var env: Environment = $WorldEnvironment.environment
@@ -1155,7 +1158,8 @@ func purchase_blocker(id: String) -> String:
 
 func _process(delta: float) -> void:
 	var y := player.position.y
-	var under := y < 0.0
+	ocean.wave_scale = Ocean.scale_for(event == "storm")
+	under = y < ocean.level(player.position.x, player.position.z)
 	var depth := maxf(-y, 0.0)
 	var drain := oxygen_drain(depth)
 	var over := pressure(depth) - support()
@@ -1191,7 +1195,7 @@ func _process(delta: float) -> void:
 			lamp_light.spot_angle = 22.0 + 4.0 * lvl("lamp")
 		air_time = maxf(air_time - delta, 0.0)
 		speed_time = maxf(speed_time - delta, 0.0)
-		if y >= 0.0:
+		if not under:
 			oxygen = minf(oxygen + delta * OXYGEN_REFILL, max_oxygen())
 		elif air_time <= 0.0:
 			oxygen -= delta * drain
@@ -1199,7 +1203,7 @@ func _process(delta: float) -> void:
 				faint()
 		# Respiración: se acelera con poco oxígeno.
 		breath -= delta
-		if y < 0.0 and breath <= 0.0:
+		if under and breath <= 0.0:
 			var panting := oxygen < LOW_OXYGEN  # con poco aire: respiraciones más rápidas y cortas
 			breath = 1.7 if panting else 3.8
 			sfx.play("breath", randf_range(1.35, 1.45) if panting else randf_range(0.95, 1.05))

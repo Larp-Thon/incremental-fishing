@@ -157,6 +157,19 @@ func _init() -> void:
 	m.places_seen = [3]
 	m.rebirth()
 	check(m.places_seen == [3], "los parajes vistos se conservan al renacer")
+	var ocean = load("res://ocean.gd")
+	var crest := 0.0
+	for w in ocean.WAVES:
+		crest += w[2]
+	var bounded := true
+	var moves := false
+	for i in 40:
+		var h: float = ocean.height(i * 7.3 - 140.0, i * 11.1 - 200.0, i * 0.37, 1.0)
+		bounded = bounded and absf(h) <= crest + 0.001
+		moves = moves or absf(h - ocean.height(i * 7.3 - 140.0, i * 11.1 - 200.0, i * 0.37 + 0.9, 1.0)) > 0.01
+	check(bounded, "la ola nunca pasa de la suma de amplitudes")
+	check(moves, "la ola se mueve con el tiempo")
+	check(ocean.scale_for(true) == 3.0 and ocean.scale_for(false) == 1.0, "la tormenta triplica las olas")
 	fresh.free()
 	m.free()
 	print("Pruebas: %s" % ("todas pasan" if failed == 0 else "%d fallan" % failed))

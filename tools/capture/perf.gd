@@ -13,11 +13,13 @@ func run() -> void:
 	main.upgrades.lamp.level = 3
 	main.upgrades.suit.level = main.upgrades.suit.max  # sin gasto extra de oxígeno: el buzo no se desmaya a mitad de medida
 	var world = main.world
-	var spots := {z1 = [0, 29.0, 0.4], z2 = [1, 34.0, 0.5], z3 = [2, -23.0, 0.5], z4 = [3, -46.0, 0.5], z5 = [4, 69.0, 0.5], z6 = [5, -57.0, 0.5], z7 = [6, 23.0, 0.5], station = [0, 0.0, 0.11]}  # [zona, ángulo, fracción]
+	var spots := {z1 = [0, 29.0, 0.4], z2 = [1, 34.0, 0.5], z3 = [2, -23.0, 0.5], z4 = [3, -46.0, 0.5], z5 = [4, 69.0, 0.5], z6 = [5, -57.0, 0.5], z7 = [6, 23.0, 0.5], station = [0, 0.0, 0.11], surface = [0, 60.0, 0.5]}  # [zona, ángulo, fracción]
 	print("zona      ms_media  ms_peor  fps  draw_calls  objetos")
 	for name in spots:
 		var p: Vector3 = world.at(spots[name][0], spots[name][1], spots[name][2])
 		main.player.position = p + Vector3.UP * 3.5 if name != "station" else Vector3(p.x, -2.0, p.z)
+		if name == "surface":  # flotando, mirando las olas hacia el horizonte
+			main.player.position = Vector3(p.x, 0.8, p.z)
 		main.player.rotation_degrees = Vector3(-12, -spots[name][1] + 180.0, 0)
 		for i in 60:  # que se asiente: peces reaparecen junto al buzo, sombras, shaders
 			await process_frame

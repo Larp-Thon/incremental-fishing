@@ -1,7 +1,8 @@
 extends CharacterBody3D
 # Primera persona: el cuerpo es el buzo (esfera con colisión) y la cámara va dentro.
 
-const MAX_Y := 1.2  # cuánto puedes asomarte fuera del agua
+const MAX_Y := 1.2  # cuánto puedes asomarte por encima de la ola
+const FLOAT := 0.8  # altura a la que flotas sobre la ola si no buceas
 
 var locked := false  # la terminal abierta bloquea el control
 var sens := 0.003
@@ -42,7 +43,11 @@ func _process(delta: float) -> void:
 		position.x = before.x
 	if main.world.wall(position.x, position.z) > 0.08:
 		position.z = before.z
-	position.y = clampf(position.y, main.world.floor_y(position.x, position.z) + 0.7, MAX_Y)
+	# Cerca de la superficie y sin bucear, la ola te lleva: así una tormenta no te mete bajo el agua.
+	var top: float = main.ocean.level(position.x, position.z)
+	if position.y > top - 1.0 and not (not locked and Input.is_action_pressed("down")):
+		position.y = lerpf(position.y, top + FLOAT, minf(8.0 * delta, 1.0))
+	position.y = clampf(position.y, main.world.floor_y(position.x, position.z) + 0.7, top + MAX_Y)
 	# Retroceso y sacudida: solo se mueve la cámara, no el cuerpo.
 	kick = lerpf(kick, 0.0, 9.0 * delta)
 	shake = lerpf(shake, 0.0, 8.0 * delta)
