@@ -1,7 +1,10 @@
 extends SceneTree
 # Simulador de economía: juega días seguidos con las fórmulas reales de main.gd (sin escena) y escribe la curva.
 # Ejecutar: godot --headless --path . --script tools/sim.gd -- [días]   (60 por defecto)
-# Una línea por día: dia,ganado,monedas,zona,traje,compras. Al final, el día de cada hito. Sale con 1 si un día no gana nada.
+# Una línea por día: dia,ganado,monedas,zona,traje,viaje,compras (viaje: fracción del día nadando o en vehículo).
+# Al final, el día de cada hito. Sale con 1 si un día no gana nada.
+# Boyas: repara la de la zona en cuanto puede (después del traje y antes que lo demás); con ella reparada el día sale y
+# entrega allí (BUOY_TRIP), si no, desde la estación. Al renacer se conservan, como en el juego.
 # Cuota: mientras el diario no esté completo, cada ciclo cerrado imprime ciclo,n,ganado,cuota,margen; si no llega, renace (si puede) o sale con 1.
 # El diario se completa el primer día que pesca en la fosa (hito "Latido"); con el argumento sin-diario nunca (-- 40 sin-diario).
 # shortcut: modelo medio (ritmo fijo de pesca, sin eventos, noche ni contratos); sirve para ver la forma de la curva, no para predecir un día concreto.
@@ -9,10 +12,12 @@ const Data := preload("res://data.gd")
 const CATCH_SECONDS := 2.3  # segundos de pesca por captura, calibrado con el día 1 de days.csv (~160 monedas)
 const DOCK_SECONDS := 3.0  # segundos atracado al entregar: la batería del vehículo carga x2 en la estación
 const QUALITY := 1.18  # precio medio de una captura frente a su valor: tamaño x0,75-1,3 y un 7,5% de variantes x3 (fish.gd)
+const BUOY_TRIP := 15.0  # metros de la boya al punto de pesca: unos 30 m ida y vuelta (se baja casi en vertical)
 const SHOPPING := ["tank", "fins", "bag", "reel", "reach", "scooter", "sub", "hunter", "aquarium"]
 
 var m: Node3D
 var rings: Array = Data.ZONE_TABLE.map(func(z): return z.ring)
+var travelled := 0.0  # segundos de viaje del último income()
 
 
 func _init() -> void:
@@ -23,7 +28,7 @@ func _init() -> void:
 	var milestones := {}
 	var cycle_days := 0  # días desde el último renacer
 	var cycle_sum := 0
-	print("dia,ganado,monedas,zona,traje,compras")
+	print("dia,ganado,monedas,zona,traje,viaje,compras")
 	for day in range(1, days + 1):
 		var zone := best_zone()
 		var earned := income(zone)
@@ -35,8 +40,11 @@ func _init() -> void:
 		m.coins += earned
 		for z in zone + 1:
 			m.mats[z] += 2
-		var bought := shop()
-		print("%d,%d,%d,%d,%d,%s" % [day, earned, m.coins, zone + 1, m.lvl("suit"), " ".join(bought)])
+		var trip: float = travelled / m.DAY_SECONDS
+		var bought := shop(zone)
+		print("%d,%d,%d,%d,%d,%.2f,%s" % [day, earned, m.coins, zone + 1, m.lvl("suit"), trip, " ".join(bought)])
+		for z in range(1, m.ZONES):
+			mark(milestones, "boya %d" % (z + 1), day, m.repaired[z])
 		mark(milestones, "zona 2", day, zone >= 1)
 		mark(milestones, "scooter", day, m.lvl("scooter") > 0)
 		mark(milestones, "zona 4", day, zone >= 3)
@@ -79,12 +87,23 @@ func mark(milestones: Dictionary, what: String, day: int, reached: bool) -> void
 		milestones[what] = day
 
 
-# La zona que más gana hoy de entre las que el traje aguanta (gasto de oxígeno hasta x1,5 en su borde de arriba).
+# La zona que más gana de entre las que el traje aguanta (gasto de oxígeno hasta x1,5 en su borde de arriba).
+# Una zona cuya boya se puede pagar con lo de hoy cuenta como si estuviera reparada: se va, se recoge su material y
+# se repara al acabar el día (llegar, explorar, reparar, trabajar desde ella).
 func best_zone() -> int:
 	var best := 0
+	var best_income := 0
 	for zone in m.ZONES:
-		if m.oxygen_drain(dive_depth(zone)) <= 1.5 and income(zone) > income(best):
+		if m.oxygen_drain(dive_depth(zone)) > 1.5:
+			continue
+		var planned: bool = zone > 0 and not m.repaired[zone] and m.coins + income(zone) >= m.ZONE_TABLE[zone].buoy_cost
+		m.repaired[zone] = m.repaired[zone] or planned
+		var value := income(zone)
+		if planned:
+			m.repaired[zone] = false
+		if value > best_income:
 			best = zone
+			best_income = value
 	return best
 
 
@@ -102,7 +121,7 @@ func average(zone: int, key: String, default: float) -> float:
 # Monedas de un día en la zona: viajes de ida y vuelta a la estación, inmersiones hasta llenar la bolsa y entrega.
 func income(zone: int) -> int:
 	var depth := dive_depth(zone)
-	var distance: float = rings[zone] + 6.0
+	var distance: float = BUOY_TRIP if m.repaired[zone] else rings[zone] + 6.0
 	var swim: float = 6.0 + m.lvl("fins")
 	var dive: float = m.max_oxygen() / m.oxygen_drain(depth)
 	var fishing: float = dive - 2.0 * depth / swim  # bajar y subir nadando
@@ -115,6 +134,7 @@ func income(zone: int) -> int:
 	var battery: float = m.max_vehicle_battery() if m.lvl("scooter") > 0 else 0.0
 	var clock := 0.0
 	var caught := 0.0
+	travelled = 0.0
 	while clock < m.DAY_SECONDS:
 		var out := travel(distance, battery)
 		battery -= out.y
@@ -126,6 +146,7 @@ func income(zone: int) -> int:
 		var fill: float = capacity / per_cycle * cycle
 		caught += minf(capacity, left / cycle * per_cycle)
 		clock += out.x + back.x + minf(fill, left) + DOCK_SECONDS
+		travelled += out.x + back.x
 		if m.lvl("scooter") > 0:
 			battery = minf(battery + 2.0 * DOCK_SECONDS, m.max_vehicle_battery())
 	return int(caught * value)
@@ -143,10 +164,15 @@ func travel(distance: float, battery: float) -> Vector2:
 	return Vector2(battery + (distance - battery * fast) / swim, battery)
 
 
-# Compras voraces: el traje si se puede; si no, la mejora más barata de la lista. Con el traje al máximo, ahorra para renacer.
-func shop() -> Array:
+# Compras voraces: el traje si se puede; si no, la boya de la zona; si no, la mejora más barata de la lista.
+# Con el traje al máximo, ahorra para renacer.
+func shop(zone: int) -> Array:
 	var bought := []
 	while not m.maxed("suit"):
+		if zone > 0 and m.repair_blocker(zone) == "":
+			m.repair_buoy(zone)
+			bought.append("boya")
+			continue
 		var pick := "suit" if m.can_buy("suit") else ""
 		if pick == "":
 			var options: Array = SHOPPING.filter(func(id): return m.can_buy(id))

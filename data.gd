@@ -31,7 +31,7 @@ const ZONE_TABLE := [
 			{ids = ["coral_a", "coral_b", "coral_c", "coral_d"], n = 50, size = [0.8, 1.4]},
 			{ids = ["clam"], n = 18, size = [1.0, 1.0], gap = 3.0, carry = 0.2},
 		]},
-	{name = "Algas", ring = 110.0, ground = Color(0.5, 0.58, 0.42), helmet = Color(0.85, 0.45, 0.2), suit_cost = 30, buoy = 80.0, buoy_cost = 60, area = 15552.0,
+	{name = "Algas", ring = 110.0, ground = Color(0.5, 0.58, 0.42), helmet = Color(0.85, 0.45, 0.2), suit_cost = 30, buoy = 80.0, buoy_cost = 30, area = 15552.0,
 		landmark = {id = "kelp_tower", angle = -150.0, frac = 0.5, size = 1.0, glow = 0.0},
 		water = [Color(0.06, 0.36, 0.34), Color(0.75, 1.0, 0.7), 0.036, 0.0],  # verde azulado
 		material = {name = "Espina de erizo", color = Color(0.75, 0.4, 1.0)},
@@ -39,7 +39,7 @@ const ZONE_TABLE := [
 			{ids = ["kelp"], n = 90, size = [0.6, 1.5]},
 			{ids = ["urchin"], n = 16, size = [0.8, 1.1], carry = 1.35},
 		]},
-	{name = "Roquedal", ring = 235.0, ground = Color(0.4, 0.42, 0.46), helmet = Color(0.6, 0.65, 0.7), suit_cost = 150, buoy = 120.0, buoy_cost = 300, area = 15552.0,
+	{name = "Roquedal", ring = 235.0, ground = Color(0.4, 0.42, 0.46), helmet = Color(0.6, 0.65, 0.7), suit_cost = 150, buoy = 120.0, buoy_cost = 100, area = 15552.0,
 		landmark = {id = "rock_arch", angle = 120.0, frac = 0.5, size = 1.0, glow = 0.0},
 		water = [Color(0.035, 0.16, 0.27), Color(0.6, 0.75, 1.0), 0.044, 0.02],  # azul pizarra
 		material = {name = "Perla negra", color = Color(0.35, 0.4, 0.85)},
@@ -47,7 +47,7 @@ const ZONE_TABLE := [
 			{ids = ["oyster"], n = 14, size = [2.2, 2.2], gap = 3.0, carry = 0.2},
 			{ids = ["rock_a", "rock_b", "rock_c"], n = 55, size = [Vector3(2, 2, 2), Vector3(6, 10, 6)], gap = 7.0, tilt = 0.35, solid = true},
 		]},
-	{name = "Jardín", ring = 360.0, ground = Color(0.27, 0.29, 0.36), helmet = Color(0.3, 0.55, 0.75), suit_cost = 450, buoy = 155.0, buoy_cost = 900, area = 15552.0,
+	{name = "Jardín", ring = 360.0, ground = Color(0.27, 0.29, 0.36), helmet = Color(0.3, 0.55, 0.75), suit_cost = 450, buoy = 155.0, buoy_cost = 400, area = 15552.0,
 		landmark = {id = "worm_tower", angle = 140.0, frac = 0.5, size = 1.0, glow = 0.4},
 		water = [Color(0.015, 0.07, 0.13), Color(0.4, 0.95, 0.9), 0.04, 0.05],  # añil con luz cian
 		material = {name = "Cristal", color = Color(0.3, 1.0, 0.9)},
@@ -55,7 +55,7 @@ const ZONE_TABLE := [
 			{ids = ["worms_red", "worms_cyan"], n = 50, density = 0.25, size = [0.7, 1.2]},
 			{ids = ["anemone"], n = 14, density = 0.25, size = [1.0, 1.2], carry = 1.8},
 		]},
-	{name = "Fumarolas", ring = 485.0, ground = Color(0.19, 0.19, 0.25), helmet = Color(0.5, 0.4, 0.8), suit_cost = 1300, buoy = 180.0, buoy_cost = 2600, area = 15552.0,
+	{name = "Fumarolas", ring = 485.0, ground = Color(0.19, 0.19, 0.25), helmet = Color(0.5, 0.4, 0.8), suit_cost = 1300, buoy = 180.0, buoy_cost = 2000, area = 15552.0,
 		landmark = {id = "smoker", angle = -160.0, frac = 0.5, size = 1.0, glow = 0.3},
 		water = [Color(0.09, 0.035, 0.02), Color(1.0, 0.5, 0.25), 0.058, 0.07],  # agua turbia y rojiza
 		material = {name = "Azufre", color = Color(1.0, 0.9, 0.2)},
@@ -71,7 +71,7 @@ const ZONE_TABLE := [
 			{ids = [], n = 5, density = 0.2, gap = 3.0, carry = 1.0},
 		]},
 	# Más allá del Latido: la ciudad de quienes vivían junto a él. Glifos rosas como su luz; sin linterna casi no se ve.
-	{name = "Ruinas", ring = 755.0, ground = Color(0.24, 0.23, 0.21), helmet = Color(0.95, 0.5, 0.75), suit_cost = 12000, buoy = 210.0, buoy_cost = 24000, suit_mat = 6, area = 17496.0,
+	{name = "Ruinas", ring = 755.0, ground = Color(0.24, 0.23, 0.21), helmet = Color(0.95, 0.5, 0.75), suit_cost = 12000, buoy = 210.0, buoy_cost = 33000, suit_mat = 6, area = 17496.0,
 		landmark = {id = "colossus", angle = 180.0, frac = 0.5, size = 1.0, glow = 0.3},
 		water = [Color(0.005, 0.03, 0.035), Color(0.45, 0.9, 0.85), 0.03, 0.06],  # casi negro con un tinte verde azulado
 		material = {name = "Reliquia", color = Color(1.0, 0.48, 0.78)},
