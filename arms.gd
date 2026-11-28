@@ -2,8 +2,11 @@ extends Node3D
 # Brazos del buzo en primera persona (hijo del jugador, que es donde va la cámara): brazo, antebrazo y guante de cada
 # lado, colocados cada fotograma con cinemática inversa de dos huesos. La mano derecha agarra la herramienta (el fusil y
 # el sonar cuelgan de grip y llevan su mano); la izquierda nada: brazada al moverse y flota en reposo al estar quieto.
+# grip se balancea con muelles: se retrasa al girar, se mece con la brazada, salta con el disparo y tiembla con un pez
+# tirando, siempre dentro de MAX_ANGLE y MAX_SHIFT. El disparo no depende de esto: sale hacia donde mira el buzo.
 
 const PROPS := preload("res://props.gd")
+const Sway := preload("res://sway.gd")
 const UPPER := 0.34  # hombro → codo (make_props.py ARM_UPPER)
 const FORE := 0.36  # codo → muñeca (make_props.py ARM_FORE)
 const SHOULDER_R := Vector3(0.19, -0.30, 0.12)
@@ -13,6 +16,9 @@ const POLE_L := Vector3(-0.7, -1.0, 0.2)
 const REST_L := Vector3(-0.26, -0.28, -0.46)  # mano izquierda quieta, abajo a la izquierda del visor
 const STROKE_HZ := 0.8  # brazadas por segundo a toda velocidad
 const MAX_TILT := 0.61  # 35°: la brazada se inclina al subir o bajar
+const MAX_ANGLE := 0.0698  # 4°: tope del balanceo de grip en cada eje
+const MAX_SHIFT := 0.03  # m: tope del desplazamiento de grip
+const LAG := 0.016  # rad de retraso del fusil por rad/s de giro
 # Brazada (fase, mano izquierda): estirada delante, abre hacia fuera, tira hacia atrás hasta la cadera (fuera de
 # pantalla) y vuelve recogida junto al pecho. Nunca cruza al lado derecho (x ≤ -0,08).
 const STROKE := [
@@ -29,6 +35,10 @@ var phase := 0.0  # 0-1, ciclo de brazada
 var stroke := 0.0  # 0 quieto, 1 a toda velocidad
 var tilt := 0.0
 var time := 0.0
+var turn := Vector2.ZERO  # velocidad angular del jugador (yaw, pitch) en rad/s; el casco también la usa
+var last_look := Vector2.ZERO
+var spin := Sway.new()  # balanceo de grip: giro (euler) y posición
+var shift := Sway.new()
 var upper_r: MeshInstance3D
 var fore_r: MeshInstance3D
 var upper_l: MeshInstance3D
@@ -87,9 +97,18 @@ func reset() -> void:
 	phase = 0.0
 	stroke = 0.0
 	tilt = 0.0
+	turn = Vector2.ZERO
+	last_look = Vector2(player.rotation.y, player.rotation.x)
+	spin.reset()
+	shift.reset()
+	grip.transform = Transform3D.IDENTITY
 
 
 func _process(delta: float) -> void:
+	var look := Vector2(player.rotation.y, player.rotation.x)
+	if delta > 0.0:
+		turn = Vector2(angle_difference(last_look.x, look.x), look.y - last_look.y) / delta
+	last_look = look
 	var show: bool = main.playing and not main.vehicle_active and not player.locked
 	if show and not visible:
 		reset()
@@ -103,6 +122,13 @@ func _process(delta: float) -> void:
 	var local: Vector3 = player.global_basis.inverse() * player.velocity
 	var want := clampf(atan2(local.y, maxf(-local.z, 0.3)), -MAX_TILT, MAX_TILT) if ratio > 0.1 else 0.0
 	tilt = lerpf(tilt, want, 1.0 - exp(-3.0 * delta))
+	# Balanceo de grip: retraso al girar, vaivén de la brazada, cabeceo del disparo y temblor de un pez tirando.
+	var wave := phase * TAU
+	var jitter: Vector3 = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * player.shake
+	var angles: Vector3 = Vector3(-turn.y * LAG + player.kick * 0.05, -turn.x * LAG, -turn.x * LAG * 0.5 + sin(wave) * 0.02 * stroke) + jitter * 0.03
+	var offset: Vector3 = Vector3(turn.x * 0.004 + cos(wave) * 0.006 * stroke, -turn.y * 0.004 + sin(wave) * 0.01 * stroke, 0.0) + jitter * 0.01
+	angles = spin.step(angles, delta).clamp(-Vector3.ONE * MAX_ANGLE, Vector3.ONE * MAX_ANGLE)
+	grip.transform = Transform3D(Basis.from_euler(angles), shift.step(offset, delta).limit_length(MAX_SHIFT))
 	# Derecha: la muñeca donde la herramienta tiene la suya.
 	var held: Node3D = main.sonar_system.device if main.tool == 1 else main.harpoon.gun
 	var wrist: Vector3 = main.sonar_system.WRIST if main.tool == 1 else main.harpoon.WRIST

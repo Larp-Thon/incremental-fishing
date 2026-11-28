@@ -44,24 +44,31 @@ func reset() -> void:
 	hooked = null
 
 
+# El disparo sale en este mismo fotograma hacia donde mira el buzo, se balancee lo que se balancee el fusil.
+func fire() -> void:
+	state = OUT
+	dir = -player.global_basis.z
+	traveled = 0.0
+	player.kick = 1.0
+	main.sfx.play("shoot")
+
+
 func _process(delta: float) -> void:
 	# En el vehículo la lanza va en el fusil montado; con otra herramienta en la mano, o sin brazos (terminal, menú), no se ve.
 	var hand: Vector3 = main.vehicle_mesh.MOUNT if main.vehicle_active else HAND
 	visible = main.tool == 0 and (main.vehicle_active or arms.visible)
 	gun.visible = visible and not main.vehicle_active
-	var rest: Vector3 = player.global_transform * (hand + Vector3(0, 0.045, 0.2))  # cola de la lanza cargada
+	# La lanza cargada y el sedal salen del fusil, que se balancea en la mano (en el vehículo, del montado).
+	var held: Transform3D = player.global_transform.translated_local(hand) if main.vehicle_active else gun.global_transform
+	var rest: Vector3 = held * Vector3(0, 0.045, 0.2)  # cola de la lanza cargada
 	var reel: float = 1.0 + 0.25 * main.lvl("reel")
-	gun.position = HAND + Vector3(0, 0.02, 0.1) * player.kick  # retroceso
+	gun.position = HAND + Vector3(0, 0.02, 0.1) * player.kick  # retroceso (el cabeceo lo pone arms.gd)
 	match state:
 		HELD:
-			global_transform = Transform3D(player.global_basis, rest)
+			global_transform = Transform3D(held.basis, rest)
 			if visible and not player.locked and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
 					and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-				state = OUT
-				dir = -player.global_basis.z
-				traveled = 0.0
-				player.kick = 1.0
-				main.sfx.play("shoot")
+				fire()
 		OUT:
 			var tip_from: Vector3 = global_transform * TIP
 			var step := 30.0 * reel * delta
@@ -108,7 +115,7 @@ func _process(delta: float) -> void:
 				state = HELD
 
 	# Sedal: de la boca del fusil a la cola de la lanza. Con un pez tirando se tensa: más grueso y anaranjado.
-	var muzzle: Vector3 = player.global_transform * (hand + Vector3(0, 0.045, -0.25))
+	var muzzle: Vector3 = held * Vector3(0, 0.045, -0.25)
 	var length := muzzle.distance_to(global_position)
 	rope.visible = state != HELD and length > 0.05
 	if rope.visible:

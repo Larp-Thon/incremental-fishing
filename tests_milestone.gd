@@ -742,6 +742,37 @@ func run() -> void:
 	var left_at: Vector3 = arms.fore_l.global_transform * Vector3(0, 0, -arms.FORE)
 	var rest_at: Vector3 = main.player.global_transform * arms.REST_L
 	check(left_at.distance_to(rest_at) < 0.03, "leaving the vehicle mid-stroke the left hand is back at rest (%.2f m away)" % left_at.distance_to(rest_at))
+	# Fusil con inercia: el disparo sale recto aunque el fusil se balancee, y el balanceo tiene tope.
+	var gun_spear = main.harpoon
+	gun_spear.reset()
+	arms.grip.transform = Transform3D(Basis.from_euler(Vector3(1, -1, 1) * deg_to_rad(4.0)), Vector3(0.02, -0.02, 0.01))
+	gun_spear._process(0.016)
+	var loaded_at: Vector3 = gun_spear.gun.global_transform * Vector3(0, 0.045, 0.2)
+	check(gun_spear.global_position.distance_to(loaded_at) <= 0.001, "the loaded spear rests on the swaying gun (%.4f m off)" % gun_spear.global_position.distance_to(loaded_at))
+	gun_spear.fire()
+	check(gun_spear.state == gun_spear.OUT and gun_spear.dir.is_equal_approx(-main.player.global_basis.z), "the shot leaves that same frame where the diver looks, however the gun sways")
+	gun_spear.reset()
+	var worst_angle := 0.0
+	var worst_shift := 0.0
+	for i in 125:  # 2 s girando a 20 rad/s a un lado y a otro, nadando, disparando y con un pez tirando
+		main.player.rotation.y += (20.0 if (i / 10) % 2 == 0 else -20.0) * 0.016
+		main.player.rotation.x = clampf(main.player.rotation.x + (20.0 if (i / 7) % 2 == 0 else -20.0) * 0.016, -1.2, 1.2)
+		main.player.velocity = -main.player.global_basis.z * main.swim_speed()
+		arms.stroke = 1.0
+		main.player.kick = 1.0
+		main.player.shake = 1.0
+		arms._process(0.016)
+		var euler: Vector3 = arms.grip.basis.get_euler()
+		worst_angle = maxf(worst_angle, maxf(absf(euler.x), maxf(absf(euler.y), absf(euler.z))))
+		worst_shift = maxf(worst_shift, arms.grip.position.length())
+	check(worst_angle <= deg_to_rad(4.0) + 0.0001 and worst_shift <= 0.0301, "the gun sway stays within 4° and 3 cm (%.2f°, %.3f m)" % [rad_to_deg(worst_angle), worst_shift])
+	main.player.velocity = Vector3.ZERO
+	main.player.kick = 0.0
+	main.player.shake = 0.0
+	main.player.rotation = Vector3.ZERO
+	for i in 190:  # 3 s quieto
+		arms._process(0.016)
+	check(arms.grip.position.length() < 0.0001 and arms.grip.basis.get_euler().length() < 0.001, "still and not turning, the gun settles back")
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
