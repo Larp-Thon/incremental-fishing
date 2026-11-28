@@ -673,6 +673,38 @@ func run() -> void:
 	helmet.haze = 0.3
 	helmet._process(0.0)
 	check(is_equal_approx(helmet.glass.material_override.get_shader_parameter("danger"), 0.7) and is_equal_approx(helmet.glass.material_override.get_shader_parameter("haze"), 0.3), "pressure and fog reach the visor glass")
+	# --- Milestone 13: gotas en el visor ---
+	helmet.submerge()
+	helmet._process(1.0)
+	helmet.surface()
+	var drops_seed: float = helmet.seed
+	check(helmet.wetness() == 1.0, "leaving the water wets the visor")
+	for i in 30:
+		helmet._process(0.1)
+	check(helmet.wetness() > 0.0 and helmet.wetness() < 1.0 and helmet.seed == drops_seed, "the drops dry slowly and stay where they are")
+	for i in 51:  # 8,1 s en total (80 pasos de 0,1 suman 7,9999)
+		helmet._process(0.1)
+	check(helmet.wetness() == 0.0, "the visor is dry after %.0f s" % helmet.DRY_SECONDS)
+	helmet.surface()
+	helmet._process(0.1)
+	helmet.submerge()
+	for i in 3:
+		helmet._process(0.1)
+	check(helmet.wetness() == 0.0, "going back under washes the drops away at once")
+	helmet._process(1.0)
+	var batches := 0
+	var last_seed: float = helmet.seed
+	for i in 10:  # bucear rozando la superficie: dentro y fuera cada 0,05 s
+		helmet.surface()
+		helmet._process(0.05)
+		helmet.submerge()
+		helmet._process(0.05)
+		if helmet.seed != last_seed:
+			batches += 1
+			last_seed = helmet.seed
+	check(batches <= 2, "the visor does not flicker with new drops at every wave (%d batches)" % batches)
+	helmet.submerge()
+	helmet._process(1.0)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()

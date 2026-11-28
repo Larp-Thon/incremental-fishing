@@ -101,7 +101,6 @@ var hints := []  # consejos del tutorial que ya salieron
 var breath := 0.0  # segundos hasta la siguiente respiración
 var was_under := false
 var under := false  # bajo la ola: única fuente para oxígeno, niebla, sonido, linterna, casco y burbujas
-var helmet_wet := 0.0
 # Con argumentos de arranque (capturas automáticas) se usa otro archivo y no se carga salvo con "load".
 var automated := not OS.get_cmdline_user_args().is_empty()
 var save_path := "user://save_auto.json" if automated else "user://save.json"
@@ -1326,9 +1325,10 @@ func _process(delta: float) -> void:
 
 	# Bajo el agua: color de fondo + niebla, y cada vez menos luz. Fuera: cielo y sin niebla.
 	if was_under and not under:
-		helmet_wet = 1.0
+		helmet.surface()
+	elif under and not was_under:
+		helmet.submerge()
 	was_under = under
-	helmet_wet = maxf(helmet_wet - delta * 0.22, 0.0)  # las gotas duran unos 4,5 s
 	cam.fov = lerpf(cam.fov, 82.0 if vehicle_active else 75.0, 4.0 * delta)
 	if under != env.fog_enabled:
 		env.fog_enabled = under
