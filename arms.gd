@@ -128,8 +128,10 @@ func _process(delta: float) -> void:
 	var jitter: Vector3 = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * player.shake
 	var angles: Vector3 = Vector3(-turn.y * LAG + player.kick * 0.05, -turn.x * LAG, -turn.x * LAG * 0.5 + sin(wave) * 0.02 * stroke) + jitter * 0.03
 	var offset: Vector3 = Vector3(turn.x * 0.004 + cos(wave) * 0.006 * stroke, -turn.y * 0.004 + sin(wave) * 0.01 * stroke, 0.0) + jitter * 0.01
-	angles = spin.step(angles, delta).clamp(-Vector3.ONE * MAX_ANGLE, Vector3.ONE * MAX_ANGLE)
-	grip.transform = Transform3D(Basis.from_euler(angles), shift.step(offset, delta).limit_length(MAX_SHIFT))
+	# Tope en el objetivo (así, al dejar de girar, vuelve enseguida) y en el resultado (el rebote del muelle).
+	var limit := Vector3.ONE * MAX_ANGLE
+	angles = spin.step(angles.clamp(-limit, limit), delta).clamp(-limit, limit)
+	grip.transform = Transform3D(Basis.from_euler(angles), shift.step(offset.limit_length(MAX_SHIFT), delta).limit_length(MAX_SHIFT))
 	# Derecha: la muñeca donde la herramienta tiene la suya.
 	var held: Node3D = main.sonar_system.device if main.tool == 1 else main.harpoon.gun
 	var wrist: Vector3 = main.sonar_system.WRIST if main.tool == 1 else main.harpoon.WRIST
@@ -140,7 +142,7 @@ func _process(delta: float) -> void:
 	place(upper_l, fore_l, SHOULDER_L, hand, POLE_L)
 	# Nadando sigue al antebrazo y al tirar gira la palma hacia atrás; quieta, la mano cae relajada hacia delante.
 	var flex := -0.9 * sin(clampf((phase - 0.05) / 0.5, 0.0, 1.0) * PI)
-	glove_l.transform = Transform3D(rest_hand.slerp(fore_l.basis * Basis(Vector3.RIGHT, flex), stroke), hand)
+	glove_l.transform = Transform3D(rest_hand.slerp(fore_l.basis * Basis(Vector3.RIGHT, flex), stroke), fore_l.transform * Vector3(0, 0, -FORE))  # en la muñeca del brazo: si la mano no se alcanza, no se separa
 
 
 func place(upper: Node3D, fore: Node3D, shoulder: Vector3, wrist: Vector3, pole: Vector3) -> void:

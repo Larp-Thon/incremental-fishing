@@ -601,6 +601,12 @@ func create_gear_visuals() -> void:
 	spill.omni_range = 2.5
 	spill.light_cull_mask &= ~helmet.LAYER
 	lamp_light.add_child(spill)
+	var rim := OmniLight3D.new()  # luz propia y suave para el casco: brilla con la linterna sin quemarse
+	rim.light_color = lamp_light.light_color
+	rim.light_energy = 0.3
+	rim.omni_range = 0.6
+	rim.light_cull_mask = helmet.LAYER
+	lamp_light.add_child(rim)
 	lamp_light.visible = false
 	cam.add_child(lamp_light)
 	paint_lamp()

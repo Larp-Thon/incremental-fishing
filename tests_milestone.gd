@@ -707,6 +707,19 @@ func run() -> void:
 			batches += 1
 			last_seed = helmet.seed
 	check(batches <= 2, "the visor does not flicker with new drops at every wave (%d batches)" % batches)
+	# Un chapuzón corto no devuelve las gotas que el agua ya había barrido.
+	helmet.submerge()
+	helmet._process(1.0)
+	helmet.surface()
+	helmet._process(0.016)
+	helmet.submerge()
+	for i in 17:  # 0,27 s: menos que DUNK, más que lo que tarda el barrido
+		helmet._process(0.016)
+	helmet.surface()
+	helmet._process(0.016)
+	check(helmet.wetness() < 0.05, "a short dip that swept the drops does not bring them back (wetness %.2f)" % helmet.wetness())
+	var helmet_lights: Array = main.lamp_light.find_children("*", "Light3D", true, false).filter(func(l): return l.light_cull_mask & helmet.LAYER)
+	check(helmet_lights.size() == 1 and helmet_lights[0].light_cull_mask == helmet.LAYER, "the lamp lights the helmet with a soft light of its own")
 	helmet.submerge()
 	helmet._process(1.0)
 	# Brazos: la mano derecha agarra la herramienta; se ocultan en el vehículo, la terminal y el menú, y vuelven en reposo.
@@ -737,6 +750,15 @@ func run() -> void:
 	main.playing = true
 	arms._process(0.016)
 	check(arms.visible, "arms are back when swimming")
+	var glove_gap := 0.0
+	for i in 21:
+		for tilt in [-arms.MAX_TILT, 0.0, arms.MAX_TILT]:
+			arms.phase = i * 0.05
+			arms.stroke = 1.0
+			arms.tilt = tilt
+			arms._process(0.0)
+			glove_gap = maxf(glove_gap, arms.glove_l.position.distance_to(arms.fore_l.transform * Vector3(0, 0, -arms.FORE)))
+	check(glove_gap < 0.001, "the left glove stays on its forearm through the whole stroke (%.3f m off)" % glove_gap)
 	arms.stroke = 1.0
 	arms.phase = 0.3
 	main.vehicle_active = true
@@ -777,6 +799,16 @@ func run() -> void:
 	for i in 190:  # 3 s quieto
 		arms._process(0.016)
 	check(arms.grip.position.length() < 0.0001 and arms.grip.basis.get_euler().length() < 0.001, "still and not turning, the gun settles back")
+	for i in 30:  # medio segundo girando a 20 rad/s
+		main.player.rotation.y += 20.0 * 0.016
+		arms._process(0.016)
+		main.helmet._process(0.016)
+	for i in 15:  # y se para
+		arms._process(0.016)
+		main.helmet._process(0.016)
+	check(absf(arms.grip.basis.get_euler().y) < arms.MAX_ANGLE * 0.8 and absf(main.helmet.rotation.y) < main.helmet.MAX_ANGLE * 0.8, "after a long fast turn the gun and the helmet swing back at once (%.1f°, %.1f°)" % [rad_to_deg(arms.grip.basis.get_euler().y), rad_to_deg(main.helmet.rotation.y)])
+	main.player.rotation = Vector3.ZERO
+	main.settle_view()
 	# Casco con balanceo: girando, nadando y respirando sigue dentro de 1,5° y 4 mm.
 	var helmet_angle := 0.0
 	var helmet_shift := 0.0

@@ -68,8 +68,7 @@ func set_look(t: int, c: Color) -> void:
 func surface() -> void:
 	submerged = false
 	if under_time < DUNK and since_exit < DRY_SECONDS:
-		wash = 0.0
-		return
+		return  # sigue la tanda de antes, con lo que el agua ya haya barrido
 	seed = randf() * 100.0
 	since_exit = 0.0
 	wash = 0.0
@@ -121,7 +120,8 @@ func _process(delta: float) -> void:
 	var wave: float = arms.phase * TAU if arms else 0.0
 	var swim: float = arms.stroke if arms else 0.0
 	var angles := Vector3(-turn.y * LAG, -turn.x * LAG, -turn.x * LAG * 0.5 + sin(wave) * 0.008 * swim)
-	rotation = spin.step(angles, delta, 30.0, 9.0).clamp(-Vector3.ONE * MAX_ANGLE, Vector3.ONE * MAX_ANGLE)
+	var limit := Vector3.ONE * MAX_ANGLE  # tope en el objetivo y en el resultado, como el fusil
+	rotation = spin.step(angles.clamp(-limit, limit), delta, 30.0, 9.0).clamp(-limit, limit)
 	position = shift.step(Vector3(0.0, sin(wave * 2.0) * 0.0015 * swim, 0.0), delta, 30.0, 9.0).limit_length(MAX_SHIFT)
 	since_exit = minf(since_exit + delta, DRY_SECONDS)
 	if submerged:
