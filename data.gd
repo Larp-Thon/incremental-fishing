@@ -11,6 +11,8 @@
 #   suit_mat (opcional): material que pide ese tramo; por defecto, el de la zona anterior (las ruinas piden su Reliquia).
 #   area: m² de referencia para la densidad (la del cañón antiguo x3,24: en la milestone 12 el mapa creció x1,8 en radio
 #     y el relleno conserva el número de piezas; lo nuevo se concentra en parajes e hitos).
+#   landmark (opcional): hito de la zona, un modelo grande de props.glb en un sitio fijo (ángulo en grados y fracción
+#     del ancho del anillo, como los parajes), con su escala, brillo y un haz del color del material visible de lejos.
 #   decor: piezas que world.decorate reparte por el anillo, en orden. ids: modelos (uno al azar; vacío = solo el material).
 #     n y density: cantidad (world.many). size: [mín, máx]; un número da escala uniforme y un Vector3, una escala por eje.
 #     gap: distancia mínima a los materiales y a los sitios. tilt: inclinación al azar (0 = solo gira en Y).
@@ -20,6 +22,7 @@ const ZONES := 7  # = ZONE_TABLE.size() (GDScript no lo pliega en constante; mai
 const EDGE := 900.0  # radio del acantilado exterior que cierra el mundo
 const ZONE_TABLE := [
 	{name = "Bajío", ring = 0.0, ground = Color(0.86, 0.78, 0.58), helmet = Color(0.8, 0.6, 0.25), suit_cost = 0, area = 36936.0,
+		landmark = {id = "lighthouse", angle = 45.0, frac = 0.65, size = 1.0, glow = 0.3},
 		water = [Color(0.12, 0.6, 0.68), Color(1.0, 0.92, 0.78), 0.028, 0.0],  # turquesa claro, luz cálida
 		material = {name = "Perla", color = Color(1.0, 1.0, 1.0)},
 		decor = [
@@ -27,6 +30,7 @@ const ZONE_TABLE := [
 			{ids = ["clam"], n = 18, size = [1.0, 1.0], gap = 3.0, carry = 0.2},
 		]},
 	{name = "Algas", ring = 110.0, ground = Color(0.5, 0.58, 0.42), helmet = Color(0.85, 0.45, 0.2), suit_cost = 30, area = 15552.0,
+		landmark = {id = "kelp_tower", angle = -150.0, frac = 0.5, size = 1.0, glow = 0.0},
 		water = [Color(0.06, 0.36, 0.34), Color(0.75, 1.0, 0.7), 0.036, 0.0],  # verde azulado
 		material = {name = "Espina de erizo", color = Color(0.75, 0.4, 1.0)},
 		decor = [
@@ -34,6 +38,7 @@ const ZONE_TABLE := [
 			{ids = ["urchin"], n = 16, size = [0.8, 1.1], carry = 1.35},
 		]},
 	{name = "Roquedal", ring = 235.0, ground = Color(0.4, 0.42, 0.46), helmet = Color(0.6, 0.65, 0.7), suit_cost = 150, area = 15552.0,
+		landmark = {id = "rock_arch", angle = 120.0, frac = 0.5, size = 1.0, glow = 0.0},
 		water = [Color(0.035, 0.16, 0.27), Color(0.6, 0.75, 1.0), 0.044, 0.02],  # azul pizarra
 		material = {name = "Perla negra", color = Color(0.35, 0.4, 0.85)},
 		decor = [
@@ -41,6 +46,7 @@ const ZONE_TABLE := [
 			{ids = ["rock_a", "rock_b", "rock_c"], n = 55, size = [Vector3(2, 2, 2), Vector3(6, 10, 6)], gap = 7.0, tilt = 0.35, solid = true},
 		]},
 	{name = "Jardín", ring = 360.0, ground = Color(0.27, 0.29, 0.36), helmet = Color(0.3, 0.55, 0.75), suit_cost = 450, area = 15552.0,
+		landmark = {id = "worm_tower", angle = 140.0, frac = 0.5, size = 1.0, glow = 0.4},
 		water = [Color(0.015, 0.07, 0.13), Color(0.4, 0.95, 0.9), 0.04, 0.05],  # añil con luz cian
 		material = {name = "Cristal", color = Color(0.3, 1.0, 0.9)},
 		decor = [
@@ -48,6 +54,7 @@ const ZONE_TABLE := [
 			{ids = ["anemone"], n = 14, density = 0.25, size = [1.0, 1.2], carry = 1.8},
 		]},
 	{name = "Fumarolas", ring = 485.0, ground = Color(0.19, 0.19, 0.25), helmet = Color(0.5, 0.4, 0.8), suit_cost = 1300, area = 15552.0,
+		landmark = {id = "smoker", angle = -160.0, frac = 0.5, size = 1.0, glow = 0.3},
 		water = [Color(0.09, 0.035, 0.02), Color(1.0, 0.5, 0.25), 0.058, 0.07],  # agua turbia y rojiza
 		material = {name = "Azufre", color = Color(1.0, 0.9, 0.2)},
 		decor = [
@@ -63,6 +70,7 @@ const ZONE_TABLE := [
 		]},
 	# Más allá del Latido: la ciudad de quienes vivían junto a él. Glifos rosas como su luz; sin linterna casi no se ve.
 	{name = "Ruinas", ring = 755.0, ground = Color(0.24, 0.23, 0.21), helmet = Color(0.95, 0.5, 0.75), suit_cost = 12000, suit_mat = 6, area = 17496.0,
+		landmark = {id = "colossus", angle = 180.0, frac = 0.5, size = 1.0, glow = 0.3},
 		water = [Color(0.005, 0.03, 0.035), Color(0.45, 0.9, 0.85), 0.03, 0.06],  # casi negro con un tinte verde azulado
 		material = {name = "Reliquia", color = Color(1.0, 0.48, 0.78)},
 		decor = [

@@ -161,6 +161,20 @@ func run() -> void:
 	main.player.position = world.at(0, 30.0, 0.5) + Vector3.UP * 3.0
 	main._process(0.016)
 	check(main.day_title.text == "" and main.goals.stats.deepest_zone == 1, "the first zone has no arrival title")
+	# --- Milestone 12: hitos ---
+	for z in main.ZONES:
+		if z == 5:
+			check(not world.landmarks.has(5), "the trench uses the Latido as its landmark")
+			continue
+		var mark: MeshInstance3D = world.landmarks.get(z)
+		check(mark != null and world.zone_at(mark.position) == z and mark.mesh == world.PROPS.mesh(main.ZONE_TABLE[z].landmark.id), "zone %d has its landmark model" % z)
+		if mark == null:
+			continue
+		var tall: float = mark.get_aabb().size.y * mark.scale.y
+		check(tall >= 15.0 and tall <= 40.0, "landmark %d is 15-40 m tall (%.1f)" % [z, tall])
+		check(world.places.all(func(c): return Vector2(c.x - mark.position.x, c.z - mark.position.z).length() > 40.0), "landmark %d stands apart from the places" % z)
+		check(mark.get_children().any(func(c): return c is StaticBody3D), "landmark %d has collision" % z)
+		check(mark.visibility_range_end > world.DRAW * 2.0 and mark.has_meta("beam"), "landmark %d is seen from afar" % z)
 	main.save_game()
 	saved = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))
 	var day_before: int = main.day

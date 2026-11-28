@@ -24,6 +24,7 @@ var pickup_spots := []  # [zona, posición] de cada material: reaparecen ahí ca
 var notes: Array[MeshInstance3D] = []  # notas del diario aún sin recoger; meta "note" y "beam"
 var sites := {}  # reef / wreck / cave -> centro: ahí viven las especies con "site"
 var places: Array[Vector3] = []  # centro de cada fila de Data.PLACES, en el mismo orden
+var landmarks := {}  # zona -> hito (MeshInstance3D); la fosa no tiene, su hito es el Latido
 var reserved := []  # [centro, radio]: el decorado al azar no cae encima
 var heart: OmniLight3D  # luz del Latido, en el borde de la fosa
 var heart_mesh: MeshInstance3D
@@ -40,6 +41,7 @@ func _ready() -> void:
 	meshes = {box = BoxMesh.new()}
 	build_terrain()
 	build_places()
+	build_landmarks()
 	build_sites()
 	decorate()
 
@@ -322,14 +324,16 @@ func note(index: int, pos: Vector3) -> void:
 	notes.append(m)
 
 
-# Haz ámbar que sube de la nota: el mismo shader aditivo que los rayos de sol, dado la vuelta
-# (nace fuerte en la cápsula y se diluye hacia arriba) y sin niebla, para verlo de lejos.
-func beam(base: Vector3) -> MeshInstance3D:
-	if not meshes.has("beam"):
+# Haz que sube de la nota (ámbar) o de un hito (color de su material): el mismo shader aditivo que los rayos de sol,
+# dado la vuelta (nace fuerte abajo y se diluye hacia arriba) y sin niebla, para verlo de lejos. size escala los 9 m.
+func beam(base: Vector3, color := AMBER, size := 1.0, far := 75.0) -> MeshInstance3D:
+	var key := "beam_%s_%d" % [color.to_html(), far]
+	if not meshes.has(key):
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://light_shaft.gdshader")
-		mat.set_shader_parameter("tint", Color(AMBER.r, AMBER.g, AMBER.b))
+		mat.set_shader_parameter("tint", Color(color.r, color.g, color.b))
 		mat.set_shader_parameter("strength", 0.6)
+		mat.set_shader_parameter("far", far)
 		var cone := CylinderMesh.new()
 		cone.top_radius = 0.12
 		cone.bottom_radius = 0.6
@@ -339,12 +343,13 @@ func beam(base: Vector3) -> MeshInstance3D:
 		cone.cap_top = false
 		cone.cap_bottom = false
 		cone.material = mat
-		meshes.beam = cone
+		meshes[key] = cone
 	var m := MeshInstance3D.new()
-	m.mesh = meshes.beam
+	m.mesh = meshes[key]
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.rotation.x = PI  # el UV 0 del cilindro (donde el shader es más intenso) queda abajo
-	m.position = base + Vector3.UP * 4.5
+	m.scale = Vector3.ONE * size
+	m.position = base + Vector3.UP * 4.5 * size
 	m.set_instance_shader_parameter("seed", randf() * 50.0)
 	add_child(m)
 	return m
@@ -455,6 +460,23 @@ func place_spot(c: Vector3, radius: float, out: Vector2, layout: String, i: int,
 		_:
 			v = Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
 	return ground(c.x + v.x, c.z + v.y)
+
+
+# Hito de cada zona (columna landmark de Data.ZONE_TABLE): de frente a la estación, con colisión de malla
+# (el arco se cruza por debajo) y un haz grande del color del material de la zona que se ve sin niebla.
+func build_landmarks() -> void:
+	for zone in ZONES:
+		var row: Dictionary = Data.ZONE_TABLE[zone]
+		if not row.has("landmark"):
+			continue
+		var lm: Dictionary = row.landmark
+		var base := at(zone, lm.angle, lm.frac)
+		reserved.append([base, 20.0])
+		var m := deco(lm.id, base, Vector3.ONE * lm.size, Vector3(0, -deg_to_rad(lm.angle), 0), false, Color.WHITE, lm.glow)
+		m.visibility_range_end = 400.0
+		m.create_trimesh_collision()
+		m.set_meta("beam", beam(base + Vector3.UP * m.get_aabb().end.y * lm.size, row.material.color, 3.0, 220.0))
+		landmarks[zone] = m
 
 
 # Centro del paraje que hace de sitio ("reef", "wreck", "cave", "heart").

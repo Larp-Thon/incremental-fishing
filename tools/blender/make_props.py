@@ -1167,6 +1167,139 @@ def torch():  # linterna de buceo; solo se usa para el icono de la barra de herr
 	return p.build()
 
 
+# ---------------------------------------------------------------- hitos: uno por zona, grandes y visibles de lejos (origen en el suelo)
+
+def lighthouse():  # faro hundido de 17 m, ladeado sobre sus rocas; la linterna sigue encendida (zona 1)
+	p = Prop("lighthouse", 90)
+	rng = p.rng
+	p.lathe([(2.4, 0), (2.3, 3), (2.1, 6), (1.9, 9), (1.75, 12), (1.65, 13.5), (0, 13.5)], ["white", "roof", "white", "roof", "white", "white_dark"], 10)
+	p.cyl((0, 13.5, 0), (0, 13.8, 0), 2.3, color="steel_dark", sides=10)  # galería
+	p.ring((0, 14.3, 0), 2.2, 0.06, "steel", (0, 1, 0), 12, 3)
+	for k in range(8):
+		a = k * math.pi / 4
+		p.cyl((2.2 * math.cos(a), 13.8, 2.2 * math.sin(a)), (2.2 * math.cos(a), 14.3, 2.2 * math.sin(a)), 0.05, color="steel", sides=3)
+	p.cyl((0, 13.8, 0), (0, 15.6, 0), 1.3, color="window", sides=8)  # linterna
+	for k in range(8):
+		a = k * math.pi / 4 + math.pi / 8
+		p.box((1.32 * math.cos(a), 14.7, 1.32 * math.sin(a)), (0.12, 1.8, 0.12), "steel_dark")
+	p.cyl((0, 15.6, 0), (0, 17.0, 0), 1.5, 0.15, "roof", 8)  # cúpula
+	for y in (1.2, 5.0, 9.0, 12.0):  # puerta y ventanas
+		p.box((0, y, 2.4 - 0.06 * y), (0.6, 0.9 if y > 2 else 1.8, 0.2), "steel_dark")
+	for k in range(12):  # algas y percebes
+		a = rng.uniform(0, 2 * math.pi)
+		y = rng.uniform(0.5, 10)
+		r = 2.4 - 0.055 * y
+		p.lump((r * math.cos(a), y, r * math.sin(a)), (0.6, 0.35, 0.6), ["algae", "barnacle"], 0.3)
+	bmesh.ops.transform(p.bm, matrix=rot((0, 0, 9)), verts=p.bm.verts)  # ladeado: se hundió con el fondo
+	for k in range(7):
+		a = 2 * math.pi * k / 7
+		p.lump((3.0 * math.cos(a), 0.6, 3.0 * math.sin(a)), (3.0, 1.8, 3.0), ["rock", "rock_dark"], 0.25, 1, "rock_moss")
+	return p.build()
+
+
+def kelp_tower():  # cinco tallos de alga gigante trenzados que suben 36 m, casi hasta la superficie (zona 2)
+	p = Prop("kelp_tower", 91)
+	H = 36.0
+	ts = np.linspace(0, 1, 17)
+	for s in range(5):
+		ph = s * 2 * math.pi / 5
+		stem = lambda t: Vector((1.4 * math.cos(ph + t * 5.0), H * t, 1.4 * math.sin(ph + t * 5.0)))
+		p.tube([stem(t) for t in ts], [0.35 - 0.22 * t for t in ts], "kelp" if s % 2 else "kelp_light", 5)
+		for i in range(16):
+			t = 0.06 + i * 0.055
+			d = Vector((math.cos(ph + t * 5.0 + 0.6), 0, math.sin(ph + t * 5.0 + 0.6)))
+			p.ball(stem(t) + d * 0.3, 0.25, "kelp_float")
+			p.box(stem(t) + d * 1.4 + Vector((0, 1.0, 0)), (0.7, 0.05, 3.0), "kelp_light" if i % 2 else "kelp", basis=basis_to(d + Vector((0, 1.1, 0))))
+	p.lump((0, 0.8, 0), (4.5, 1.8, 4.5), ["kelp", "rock_dark"], 0.3)  # rizoide
+	return p.build()
+
+
+def rock_arch():  # arco natural de roca de 23 m de alto y 30 de ancho; se nada por debajo (zona 3)
+	p = Prop("rock_arch", 92)
+	rng = p.rng
+	for sx in (-1, 1):
+		for j in range(5):
+			p.lump((sx * (12 + rng.uniform(-0.5, 0.5)), 2 + j * 3.4, rng.uniform(-0.6, 0.6)), (6 - j * 0.4, 4.2, 5.5 - j * 0.3), ["rock", "rock", "rock_dark"], 0.2, 1, "rock_moss")
+	n = 11
+	for k in range(n):
+		a = math.pi * (k + 0.5) / n
+		p.lump((12 * math.cos(a), 16 + 5.5 * math.sin(a), 0), (5, 4.5, 5), ["rock", "rock_dark"], 0.2, 1, "rock_moss")
+	for k in range(10):  # algas que cuelgan de la bóveda
+		x = rng.uniform(-9, 9)
+		top = 16 + 5.5 * math.sqrt(max(0.0, 1 - (x / 12) ** 2)) - 2.0
+		p.tube([(x, top, 1.5), (x + 0.3, top - 2.5, 1.8), (x - 0.2, top - 5, 1.6)], [0.18, 0.12, 0.0], "algae", 3)
+	return p.build()
+
+
+def worm_tower():  # colonia gigante de gusanos tubícolas sobre un montículo, unos 24 m (zona 4)
+	p = Prop("worm_tower", 93)
+	rng = p.rng
+	p.lump((0, 2.5, 0), (9, 5, 9), ["rock_dark", "worm_tube"], 0.25, 2)
+	for k in range(26):
+		a = rng.uniform(0, 2 * math.pi)
+		r = rng.uniform(0, 3.5)
+		x, z = r * math.cos(a), r * math.sin(a)
+		top = 4 + rng.uniform(6, 20) * (1 - r / 6)
+		tip = "worm_red" if k % 2 else "worm_cyan"
+		p.cyl((x, 2, z), (x, top, z), 0.45, 0.38, "worm_tube", 6)
+		for y in np.arange(5, top, 2.0):
+			p.ring((x, y, z), 0.44, 0.06, "worm_tube", (0, 1, 0), 8, 3)
+		p.ball((x, top + 0.3, z), 0.6, tip)
+		for j in range(6):
+			b = j * math.pi / 3
+			p.cyl((x, top, z), (x + math.cos(b), top + 1.3, z + math.sin(b)), 0.1, 0.03, tip, 3)
+	return p.build()
+
+
+def smoker():  # chimenea negra de 34 m con grietas de magma y penacho de humo (zona 5)
+	p = Prop("smoker", 94)
+	rng = p.rng
+	prof = [(6, 0), (5, 4), (3.8, 10), (3, 16), (2.4, 22), (1.9, 27), (1.5, 31), (1.7, 33), (1.1, 34), (0.7, 33.6), (0, 33.5)]
+	cols = [rng.choice(["vent", "vent", "vent_crust"]) for _ in range(7)] + ["vent_crust", "vent_glow", "vent_glow"]
+	p.lathe(prof, cols, 10, wob=lambda i, k: 1 + rng.uniform(-0.12, 0.12))
+	radius = lambda y: np.interp(y, [q[1] for q in prof[:8]], [q[0] for q in prof[:8]])
+	for k in range(5):  # grietas incandescentes
+		a = k * 1.3
+		pts = [(radius(y) * math.cos(a + 0.03 * y), y, radius(y) * math.sin(a + 0.03 * y)) for y in (1, 8, 15, 22)]
+		p.tube(pts, 0.2, "vent_glow", 3)
+	for k in range(16):  # costras
+		a = rng.uniform(0, 2 * math.pi)
+		y = rng.uniform(2, 30)
+		p.lump((radius(y) * math.cos(a), y, radius(y) * math.sin(a)), (1.4, 1.0, 1.4), "vent_crust", 0.3)
+	for k in range(6):  # penacho
+		p.lump((0.3 * k, 34.4 + 0.55 * k, 0.15 * k), (1.4 + 0.5 * k, 0.9, 1.4 + 0.5 * k), ["black", "vent"], 0.35)
+	return p.build()
+
+
+def colossus():  # coloso de piedra de 30 m con un brazo roto en el suelo y los ojos encendidos (zona 7)
+	p = Prop("colossus", 95)
+	p.box((0, 1.5, 0), (12, 3, 10), "ruin_dark")  # pedestal
+	for k in range(4):
+		p.box((-4.5 + 3 * k, 1.5, 5.02), (1.2, 1.6, 0.08), "glyph")
+	for sx in (-1, 1):
+		p.box((sx * 1.9, 8, 0), (2.6, 10, 3), "ruin_stone")  # piernas
+		p.box((sx * 1.9, 3.6, 0.9), (3, 1.2, 4.8), "ruin_dark")  # pies
+	p.box((0, 14, 0), (6.2, 2.4, 3.6), "ruin_dark")  # cadera
+	p.box((0, 19, 0), (7, 8, 4), "ruin_stone")  # torso
+	p.box((0, 20, 2.05), (3.5, 0.6, 0.1), "glyph")
+	p.box((0, 23.4, 0), (9, 1.2, 4.4), "ruin_dark")  # hombros
+	p.box((-4.6, 18.5, 0), (2.2, 9, 2.4), "ruin_stone")  # brazo izquierdo
+	p.box((4.6, 21.5, 0.8), (2.2, 4.5, 2.4), "ruin_stone", r=(-40, 0, 0))  # brazo derecho, roto en el codo
+	p.box((0, 24.5, 0), (2, 1.2, 2), "ruin_stone")  # cuello
+	p.box((0, 26.8, 0.1), (3.6, 3.6, 3.4), "ruin_stone")  # cabeza
+	for sx in (-1, 1):
+		p.box((sx * 0.8, 27.2, 1.82), (0.7, 0.3, 0.08), "glyph")  # ojos
+	p.box((0, 29.1, 0), (4.4, 0.8, 4), "ruin_dark")  # tocado
+	p.box((8.5, 1.1, 4), (2.2, 2.2, 5), "ruin_stone", r=(0, 30, 80))  # antebrazo caído
+	for k in range(6):
+		a = k * 1.1
+		p.lump((6.5 * math.cos(a), 3.2, 5.5 * math.sin(a)), (1.6, 0.6, 1.4), "ruin_moss", 0.3)
+	return p.build()
+
+
+LANDMARKS = [lighthouse, kelp_tower, rock_arch, worm_tower, smoker, colossus]
+
+
 DECOR = [coral_a, coral_b, coral_c, coral_d, lambda: shell_model("clam", "clam", "clam_in"), lambda: shell_model("oyster", "oyster", "oyster_in"),
 	urchin, kelp, lambda: rock("rock_a", 40, True), lambda: rock("rock_b", 41, False), lambda: rock("rock_c", 43, True),
 	lambda: worms("worms_red", "worm_red"), lambda: worms("worms_cyan", "worm_cyan"), anemone, vent, sulfur, crystal,
@@ -1214,7 +1347,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, *DECOR, wreck, cave, heart, note, torch)] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS)] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True
