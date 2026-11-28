@@ -308,12 +308,12 @@ def speargun():  # origen en el centro del cañón; la boca está en z = -0.25 y
 	p.box((0, -0.03, -0.04), (0.02, 0.03, 0.03), "gun")
 	p.cyl((-0.026, -0.065, -0.04), (0.026, -0.065, -0.04), 0.034, color="reel", sides=10)
 	p.cyl((-0.018, -0.065, -0.04), (0.018, -0.065, -0.04), 0.037, color="line", sides=10, caps=False)
-	diver_hand(p)
 	return p.build()
 
 
-def diver_hand(p):
-	# Mano derecha del buzo con guante agarrando la empuñadura; el antebrazo sale hacia la cámara.
+def hand_gun():
+	# Mano derecha del buzo con guante agarrando la empuñadura, en coordenadas del fusil; el antebrazo lo pone arms.gd.
+	p = Prop("hand_gun", 2)
 	C = Vector((0, -0.12, 0.185))
 	down = Vector((0, -math.cos(math.radians(15)), math.sin(math.radians(15))))
 	fwd = Vector((0, -math.sin(math.radians(15)), -math.cos(math.radians(15))))
@@ -329,18 +329,8 @@ def diver_hand(p):
 	p.tube([g(-0.035, -0.012, 0.03), g(-0.035, 0.025, 0.032), Vector((0.012, -0.078, 0.122)), Vector((-0.004, -0.082, 0.11))],
 		[0.0125, 0.012, 0.011, 0.009], "glove", 5)  # índice en el gatillo
 	p.tube([g(-0.03, -0.035, -0.02), g(-0.052, -0.008, -0.03), g(-0.062, 0.02, -0.028)], [0.014, 0.012, 0.01], "glove", 5)  # pulgar
-	wrist = g(0.05, -0.045, 0.012)
-	elbow = Vector((0.12, -0.34, 0.72))
-	d = (elbow - wrist).normalized()
-	p.cyl(wrist - d * 0.02, wrist + d * 0.06, 0.036, 0.04, "glove", 8)
-	p.cyl(wrist + d * 0.06, wrist + d * 0.09, 0.046, color="cuff", sides=8)  # puño naranja del traje
-	p.cyl(wrist + d * 0.09, elbow, 0.044, 0.06, "suit", 8)
-	p.cyl(wrist + d * 0.3, wrist + d * 0.34, 0.052, color="suit_light", sides=8)
-	B = basis_to(d)  # ordenador de buceo sobre la muñeca, con pantalla encendida
-	up = (B @ Vector((0, 1, 0, 0))).to_3d()
-	top = wrist + d * 0.16 + up * 0.048
-	p.box(top, (0.055, 0.018, 0.06), "computer", basis=B)
-	p.box(top + up * 0.01, (0.04, 0.004, 0.04), "lcd", basis=B)
+	print("hand_gun WRIST", tuple(round(v, 4) for v in g(0.05, -0.045, 0.012)))  # harpoon.gd WRIST
+	return p.build()
 
 
 # ---------------------------------------------------------------- estación (las medidas siguen las colisiones de station.gd)
@@ -553,7 +543,8 @@ def sleeve(p, wrist, elbow, computer=False):  # muñeca del guante, puño naranj
 
 # Mano enguantada cerrada sobre un mango cilíndrico. c: centro del agarre, A: eje del mango (el índice queda hacia -A),
 # P: lado de la palma, F: hacia dónde rodean los dedos, r: radio del mango.
-def grip_hand(p, c, A, P, F, r, elbow, computer=False):
+# Sin elbow no lleva manga: el antebrazo lo pone arms.gd. Devuelve la muñeca.
+def grip_hand(p, c, A, P, F, r, elbow=None, computer=False):
 	A = A.normalized()
 	P = (P - A * P.dot(A)).normalized()
 	Q = (F - A * F.dot(A) - P * F.dot(P)).normalized()
@@ -565,7 +556,38 @@ def grip_hand(p, c, A, P, F, r, elbow, computer=False):
 			[0.012 * k * (1 - 0.25 * t) for t in np.linspace(0, 1, 6)], "glove", 5)
 	ang = np.linspace(math.radians(-15), math.radians(-120), 4)  # pulgar, por el otro lado
 	p.tube([c - A * 0.045 + (P * math.cos(a) + Q * math.sin(a)) * (r + 0.012) for a in ang], [0.014, 0.013, 0.011, 0.009], "glove", 5)
-	sleeve(p, c + P * (r + 0.03) - Q * 0.055, elbow, computer)
+	wrist = c + P * (r + 0.03) - Q * 0.055
+	if elbow is not None:
+		sleeve(p, wrist, elbow, computer)
+	return wrist
+
+
+ARM_UPPER, ARM_FORE = 0.34, 0.36  # arms.gd UPPER y FORE
+
+
+def arm_upper():  # brazo del traje: origen en el hombro, hasta el codo por -Z
+	p = Prop("arm_upper", 17)
+	p.cyl((0, 0, 0), (0, 0, -ARM_UPPER), 0.07, 0.06, "suit", 8)
+	p.ball((0, 0, -ARM_UPPER), 0.06, "suit")
+	p.cyl((0, 0, -0.2), (0, 0, -0.24), 0.068, color="suit_light", sides=8)
+	return p.build()
+
+
+def arm_fore(computer):  # antebrazo: origen en el codo, muñeca en z = -ARM_FORE; el ordenador queda arriba (+Y)
+	p = Prop("arm_fore_watch" if computer else "arm_fore", 18)
+	sleeve(p, Vector((0, 0, -ARM_FORE)), Vector((0, 0, 0)), computer)
+	return p.build()
+
+
+def glove_open():  # mano izquierda abierta para nadar: origen en la muñeca, dedos hacia -Z, palma hacia -Y, pulgar hacia +X
+	p = Prop("glove_open", 19)
+	p.ball((0, 0, -0.055), 0.05, "glove", (0.95, 0.4, 1.1))  # palma y dorso
+	for i, x in enumerate((-0.03, -0.01, 0.01, 0.03)):  # meñique → índice, juntos y algo curvados hacia la palma
+		k = (0.85, 0.95, 1.0, 0.95)[i]
+		p.tube([(x * 1.05, 0.0, -0.095), (x * 1.08, -0.004, -0.095 - 0.045 * k), (x * 1.1, -0.016, -0.095 - 0.08 * k)],
+			[0.012, 0.011, 0.009], "glove", 5)
+	p.tube([(0.035, -0.006, -0.035), (0.058, -0.012, -0.065), (0.068, -0.02, -0.095)], [0.014, 0.012, 0.01], "glove", 5)  # pulgar
+	return p.build()
 
 
 HULL = [(0, -0.6), (0.07, -0.58), (0.11, -0.5), (0.14, -0.38), (0.145, -0.1), (0.145, 0.25), (0.135, 0.42), (0.1, 0.54), (0.05, 0.6), (0, 0.62)]
@@ -662,9 +684,14 @@ def sonar():  # origen en el centro de la carcasa (sonar.gd la coloca); la panta
 	top, bottom = Vector((0, -0.06, 0.0)), Vector((0, -0.2, 0.035))  # mango tipo pistola
 	p.cyl(top, bottom, 0.022, color="grip", sides=8)
 	p.cyl(bottom, bottom + (bottom - top).normalized() * 0.012, 0.026, color="black", sides=8)
-	R = Euler((-0.25, -0.2, 0)).to_matrix()  # giro del dispositivo en sonar.gd (YXZ de Godot con Z = 0)
-	elbow = R.transposed() @ (Vector((0.42, -0.58, 0.0)) - Vector((0.27, -0.23, -0.6)))
-	grip_hand(p, (top + bottom) / 2, bottom - top, Vector((0.55, 0, 0.83)), Vector((0, 0, -1)), 0.022, elbow)
+	return p.build()
+
+
+def hand_sonar():  # mano derecha en el mango del sonar, en coordenadas del sonar; el antebrazo lo pone arms.gd
+	p = Prop("hand_sonar", 16)
+	top, bottom = Vector((0, -0.06, 0.0)), Vector((0, -0.2, 0.035))
+	wrist = grip_hand(p, (top + bottom) / 2, bottom - top, Vector((0.55, 0, 0.83)), Vector((0, 0, -1)), 0.022)
+	print("hand_sonar WRIST", tuple(round(v, 4) for v in wrist))  # sonar.gd WRIST
 	return p.build()
 
 
@@ -1431,7 +1458,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True

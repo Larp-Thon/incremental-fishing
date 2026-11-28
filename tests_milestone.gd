@@ -705,6 +705,43 @@ func run() -> void:
 	check(batches <= 2, "the visor does not flicker with new drops at every wave (%d batches)" % batches)
 	helmet.submerge()
 	helmet._process(1.0)
+	# Brazos: la mano derecha agarra la herramienta; se ocultan en el vehículo, la terminal y el menú, y vuelven en reposo.
+	var arms = main.arms
+	main.playing = true
+	main.vehicle_active = false
+	main.player.locked = false
+	main.player.velocity = Vector3.ZERO
+	for t in [0, 1]:
+		main.tool = t  # sin select_tool: aquí puede negarse (lanza fuera, sonar sin comprar)
+		arms._process(0.016)
+		var held: Node3D = main.harpoon.gun if t == 0 else main.sonar_system.device
+		var grip_at: Vector3 = held.global_transform * (main.harpoon.WRIST if t == 0 else main.sonar_system.WRIST)
+		var wrist_at: Vector3 = arms.fore_r.global_transform * Vector3(0, 0, -arms.FORE)
+		check(wrist_at.distance_to(grip_at) <= 0.01, "the right hand holds the %s (%.3f m off)" % [["speargun", "sonar"][t], wrist_at.distance_to(grip_at)])
+	main.tool = 0
+	for hide in ["vehicle", "terminal", "menu"]:
+		main.vehicle_active = hide == "vehicle"
+		main.player.locked = hide == "terminal"
+		main.playing = hide != "menu"
+		arms._process(0.016)
+		check(not arms.visible, "no arms in the %s" % hide)
+		if hide == "terminal":
+			main.harpoon._process(0.016)
+			check(not main.harpoon.visible, "the spear hides with its gun")
+	main.vehicle_active = false
+	main.player.locked = false
+	main.playing = true
+	arms._process(0.016)
+	check(arms.visible, "arms are back when swimming")
+	arms.stroke = 1.0
+	arms.phase = 0.3
+	main.vehicle_active = true
+	arms._process(0.016)
+	main.vehicle_active = false
+	arms._process(0.016)
+	var left_at: Vector3 = arms.fore_l.global_transform * Vector3(0, 0, -arms.FORE)
+	var rest_at: Vector3 = main.player.global_transform * arms.REST_L
+	check(left_at.distance_to(rest_at) < 0.03, "leaving the vehicle mid-stroke the left hand is back at rest (%.2f m away)" % left_at.distance_to(rest_at))
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()

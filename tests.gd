@@ -202,6 +202,26 @@ func _init() -> void:
 	check(bounded, "la ola nunca pasa de la suma de amplitudes")
 	check(moves, "la ola se mueve con el tiempo")
 	check(ocean.scale_for(true) == 3.0 and ocean.scale_for(false) == 1.0, "la tormenta triplica las olas")
+	var arms = load("res://arms.gd")
+	var shoulder := Vector3(0.19, -0.3, 0.12)
+	var pole := Vector3(1, -1, 0)
+	var hand := shoulder + Vector3(0.1, 0.05, -0.55)
+	var e: Vector3 = arms.elbow(shoulder, hand, arms.UPPER, arms.FORE, pole)
+	check(absf(e.distance_to(shoulder) - arms.UPPER) < 1e-4 and absf(e.distance_to(hand) - arms.FORE) < 1e-4, "el codo queda a un brazo del hombro y a un antebrazo de la mano")
+	check((e - (shoulder + hand) / 2.0).dot(pole) > 0.0, "el codo sale hacia el polo")
+	var far := shoulder + Vector3(0, 0, -2)
+	e = arms.elbow(shoulder, far, arms.UPPER, arms.FORE, pole)
+	var reach: Vector3 = e + (far - e).normalized() * arms.FORE
+	check(e.is_equal_approx(shoulder + Vector3(0, 0, -arms.UPPER)) and reach.is_equal_approx(shoulder + Vector3(0, 0, -arms.UPPER - arms.FORE)), "si no llega, el brazo apunta recto hacia la mano")
+	var rising := true
+	for i in 10:
+		rising = rising and arms.stroke_rate((i + 1) * 0.1) > arms.stroke_rate(i * 0.1)
+	check(arms.stroke_rate(0.0) == 0.0 and is_equal_approx(arms.stroke_rate(1.0), 0.8) and rising, "la brazada va de 0 a 0,8 por segundo y crece con la velocidad")
+	var left_side := true
+	for i in 21:
+		for tilt in [-35.0, 0.0, 35.0]:
+			left_side = left_side and arms.stroke_target(i * 0.05, deg_to_rad(tilt)).x <= -0.08
+	check(left_side, "la mano de la brazada nunca cruza al lado derecho")
 	fresh.free()
 	m.free()
 	print("Pruebas: %s" % ("todas pasan" if failed == 0 else "%d fallan" % failed))

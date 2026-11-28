@@ -1,5 +1,5 @@
 extends RefCounted
-# Modelos de tools/blender/make_props.py (art/props/props.glb): medusas, fusil con la mano del buzo, lanza,
+# Modelos de tools/blender/make_props.py (art/props/props.glb): medusas, fusil, manos y brazos del buzo, lanza,
 # estación, módulos, trofeo, vehículos, sonar y decorado del fondo. Todos comparten la paleta; las medusas usan su shader translúcido.
 
 static var meshes := {}

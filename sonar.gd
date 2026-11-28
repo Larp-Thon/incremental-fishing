@@ -5,6 +5,7 @@ extends Node
 const PROPS := preload("res://props.gd")
 var ZONES: Array = preload("res://data.gd").ZONE_TABLE.map(func(z): return z.name)  # nombre de cada zona
 const COOLDOWN := 3.0
+const WRIST := Vector3(-0.0161, -0.1121, 0.0893)  # muñeca de hand_sonar en coordenadas del sonar (make_props.py)
 
 var main: Node
 var contacts: Array = []  # {fish = WeakRef, generation, probe, stuck}
@@ -35,8 +36,9 @@ func setup(owner_node: Node) -> void:
 	device.position = Vector3(0.27, -0.23, -0.6)
 	device.rotation = Vector3(-0.25, -0.2, 0.0)
 	device.visible = false
-	main.player.add_child(device)
+	main.arms.grip.add_child(device)
 	PROPS.add(device, "sonar")
+	PROPS.add(device, "hand_sonar")
 
 	build_panel(hud)
 	clear()

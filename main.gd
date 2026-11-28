@@ -121,6 +121,7 @@ var day_faints := 0
 @onready var sun: DirectionalLight3D = $Sun
 @onready var env: Environment = $WorldEnvironment.environment
 @onready var helmet: Node3D = $Player/Camera/Helmet
+@onready var arms: Node3D = $Player/Arms
 @onready var gauge: Control = $HUD/DepthGauge
 @onready var info: Label = $HUD/Console/Info
 @onready var oxygen_label: Label = $HUD/Console/OxygenLabel

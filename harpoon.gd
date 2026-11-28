@@ -1,6 +1,6 @@
 extends Node3D
 # Este nodo es la lanza: vuela en el mundo y vuelve recogida por el sedal.
-# El fusil se queda en la mano (hijo del jugador). Origen de la lanza = cola, punta hacia -Z.
+# El fusil se queda en la mano (cuelga de arms.grip, con la mano enguantada). Origen de la lanza = cola, punta hacia -Z.
 # shortcut: impacto por distancia contra el grupo "fish" (sin física); cambiar a Area3D si hay cientos de peces.
 # El terreno y el decorado sólido sí paran la lanza (rayo contra la física).
 
@@ -8,6 +8,7 @@ const PROPS := preload("res://props.gd")
 enum { HELD, OUT, BACK }
 const HAND := Vector3(0.27, -0.2, -0.75)  # posición del fusil respecto a la cámara
 const TIP := Vector3(0, 0, -1.2)
+const WRIST := Vector3(0.012, -0.1566, 0.2414)  # muñeca de hand_gun en coordenadas del fusil (make_props.py)
 
 var state := HELD
 var dir := Vector3.FORWARD
@@ -20,13 +21,15 @@ var tick := 0.0  # segundos hasta el siguiente clic del carrete
 
 @onready var main := get_parent()
 @onready var player: CharacterBody3D = $"../Player"
+@onready var arms: Node3D = $"../Player/Arms"
 
 
 func _ready() -> void:
 	PROPS.add(self, "spear")
 	gun.position = HAND
-	PROPS.add(gun, "speargun")  # fusil con la mano enguantada del buzo
-	player.add_child(gun)
+	PROPS.add(gun, "speargun")
+	PROPS.add(gun, "hand_gun")
+	arms.grip.add_child(gun)
 
 	var line := BoxMesh.new()
 	line.size = Vector3(0.012, 0.012, 1.0)
@@ -42,9 +45,9 @@ func reset() -> void:
 
 
 func _process(delta: float) -> void:
-	# En el vehículo la lanza va en el fusil montado; con otra herramienta en la mano no se ve.
+	# En el vehículo la lanza va en el fusil montado; con otra herramienta en la mano, o sin brazos (terminal, menú), no se ve.
 	var hand: Vector3 = main.vehicle_mesh.MOUNT if main.vehicle_active else HAND
-	visible = main.tool == 0
+	visible = main.tool == 0 and (main.vehicle_active or arms.visible)
 	gun.visible = visible and not main.vehicle_active
 	var rest: Vector3 = player.global_transform * (hand + Vector3(0, 0.045, 0.2))  # cola de la lanza cargada
 	var reel: float = 1.0 + 0.25 * main.lvl("reel")
