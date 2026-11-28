@@ -13,9 +13,10 @@ const SHOULDER_R := Vector3(0.19, -0.30, 0.12)
 const SHOULDER_L := Vector3(-0.19, -0.30, 0.12)
 const POLE_R := Vector3(0.7, -1.0, 0.2)  # los codos caen hacia abajo y afuera
 const POLE_L := Vector3(-0.7, -1.0, 0.2)
-const REST_L := Vector3(-0.26, -0.28, -0.46)  # mano izquierda quieta, abajo a la izquierda del visor
+const REST_L := Vector3(-0.25, -0.22, -0.45)  # mano izquierda quieta, abajo a la izquierda del visor
 const STROKE_HZ := 0.8  # brazadas por segundo a toda velocidad
-const MAX_TILT := 0.61  # 35°: la brazada se inclina al subir o bajar
+const MAX_TILT := 0.37  # 21°: la brazada se inclina al subir o bajar (con 35° el brazo tapaba la vista al subir)
+const STROKE_C := Vector3(-0.26, -0.29, -0.31)  # centro de la brazada: se inclina alrededor de aquí, no del hombro
 const MAX_ANGLE := 0.0698  # 4°: tope del balanceo de grip en cada eje
 const MAX_SHIFT := 0.03  # m: tope del desplazamiento de grip
 const LAG := 0.016  # rad de retraso del fusil por rad/s de giro
@@ -77,7 +78,7 @@ static func stroke_rate(ratio: float) -> float:
 	return STROKE_HZ * sqrt(clampf(ratio, 0.0, 1.0))
 
 
-# Mano izquierda en la brazada, en espacio de cámara; tilt la gira alrededor del hombro al subir o bajar.
+# Mano izquierda en la brazada, en espacio de cámara; tilt la inclina alrededor de su centro al subir o bajar.
 static func stroke_target(p: float, tilt_angle: float) -> Vector3:
 	p = fposmod(p, 1.0)
 	var n := STROKE.size()
@@ -89,7 +90,7 @@ static func stroke_target(p: float, tilt_angle: float) -> Vector3:
 	var a: float = STROKE[i][0]
 	var b: float = STROKE[i + 1][0] if i + 1 < n else 1.0
 	var pos: Vector3 = STROKE[i][1].cubic_interpolate(STROKE[(i + 1) % n][1], STROKE[(i - 1 + n) % n][1], STROKE[(i + 2) % n][1], (p - a) / (b - a))
-	return SHOULDER_L + Basis(Vector3.RIGHT, tilt_angle) * (pos - SHOULDER_L)
+	return STROKE_C + Basis(Vector3.RIGHT, tilt_angle) * (pos - STROKE_C)
 
 
 # Al reaparecer (bajar del vehículo, cerrar la terminal) los brazos empiezan en reposo, no donde se quedaron.

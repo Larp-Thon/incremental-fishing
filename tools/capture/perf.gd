@@ -10,6 +10,7 @@ func run() -> void:
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	print("arranque: %.2f s" % (Time.get_ticks_msec() / 1000.0))  # desde que arranca el motor hasta el primer fotograma
 	main.save_path = "user://capture-save.json"
 	main.upgrades.lamp.level = 3
 	main.upgrades.suit.level = main.upgrades.suit.max  # sin gasto extra de oxígeno: el buzo no se desmaya a mitad de medida

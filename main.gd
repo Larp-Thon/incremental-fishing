@@ -594,6 +594,7 @@ func create_gear_visuals() -> void:
 	lamp_light.spot_attenuation = 0.7
 	lamp_light.spot_angle_attenuation = 1.6  # borde suave
 	lamp_light.position = Vector3(0.0, 0.15, 0.0)
+	lamp_light.light_cull_mask &= ~helmet.LAYER  # el foco nace dentro del casco: alumbraba la carcasa por dentro
 	var spill := OmniLight3D.new()  # rebote corto para ver la mano y el arpón
 	spill.light_color = lamp_light.light_color
 	spill.light_energy = 0.6

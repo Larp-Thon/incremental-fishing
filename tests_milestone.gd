@@ -680,12 +680,15 @@ func run() -> void:
 	helmet.surface()
 	var drops_seed: float = helmet.seed
 	check(helmet.wetness() == 1.0, "leaving the water wets the visor")
+	helmet._process(0.0)
+	check(helmet.glass.material_override == helmet.wet_glass, "with drops the glass reads the screen behind it")
 	for i in 30:
 		helmet._process(0.1)
 	check(helmet.wetness() > 0.0 and helmet.wetness() < 1.0 and helmet.seed == drops_seed, "the drops dry slowly and stay where they are")
 	for i in 51:  # 8,1 s en total (80 pasos de 0,1 suman 7,9999)
 		helmet._process(0.1)
 	check(helmet.wetness() == 0.0, "the visor is dry after %.0f s" % helmet.DRY_SECONDS)
+	check(helmet.glass.material_override == helmet.dry_glass, "a dry visor does not copy the screen every frame")
 	helmet.surface()
 	helmet._process(0.1)
 	helmet.submerge()

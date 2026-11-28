@@ -21,6 +21,8 @@ const LAG := 0.004  # rad de retraso por rad/s de giro (el fusil, más suelto, u
 var body: MeshInstance3D  # carcasa oscura
 var model: MeshInstance3D  # aro del tramo
 var glass := MeshInstance3D.new()
+var dry_glass := ShaderMaterial.new()  # sin gotas: no copia la pantalla
+var wet_glass := ShaderMaterial.new()  # con gotas: la lee para refractar lo de detrás
 var tier := -1
 var color := Color.WHITE
 var danger := 0.0  # viñeta roja de presión (0-1)
@@ -44,8 +46,9 @@ func _ready() -> void:
 	quad.size = VISOR_HALF * 2.0
 	glass.mesh = quad
 	glass.position = VISOR_CENTER - Vector3(0, 0, 0.002)  # justo detrás del aro
-	glass.material_override = ShaderMaterial.new()
-	glass.material_override.shader = preload("res://helmet_glass.gdshader")
+	dry_glass.shader = preload("res://helmet_glass.gdshader")
+	wet_glass.shader = preload("res://helmet_wet.gdshader")
+	glass.material_override = dry_glass
 	add_child(glass)
 	for m: GeometryInstance3D in [body, model, glass]:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -120,12 +123,13 @@ func _process(delta: float) -> void:
 	var angles := Vector3(-turn.y * LAG, -turn.x * LAG, -turn.x * LAG * 0.5 + sin(wave) * 0.008 * swim)
 	rotation = spin.step(angles, delta, 30.0, 9.0).clamp(-Vector3.ONE * MAX_ANGLE, Vector3.ONE * MAX_ANGLE)
 	position = shift.step(Vector3(0.0, sin(wave * 2.0) * 0.0015 * swim, 0.0), delta, 30.0, 9.0).limit_length(MAX_SHIFT)
-	glass.material_override.set_shader_parameter("danger", danger)
-	glass.material_override.set_shader_parameter("haze", haze)
 	since_exit = minf(since_exit + delta, DRY_SECONDS)
 	if submerged:
 		under_time += delta
 		wash = minf(wash + delta / WASH_SECONDS, 1.0)
+	glass.material_override = wet_glass if wetness() > 0.0 else dry_glass
+	glass.material_override.set_shader_parameter("danger", danger)
+	glass.material_override.set_shader_parameter("haze", haze)
 	glass.material_override.set_shader_parameter("since_exit", since_exit)
 	glass.material_override.set_shader_parameter("wash", wash)
 	glass.material_override.set_shader_parameter("seed", seed)
