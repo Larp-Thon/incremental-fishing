@@ -1330,6 +1330,59 @@ def buoy():  # boya de avanzada (una por zona): flotador, plataforma, poste de e
 	return p.build()
 
 
+# ---------------------------------------------------------------- casco del buzo (primera persona; origen en el ojo)
+# Abertura del visor con FOV 75 y 16:9: la misma superelipse que el casco pintado de antes. helmet.gd lleva los mismos
+# números (VISOR_CENTER, VISOR_HALF) y escala el casco con el FOV y el aspecto de la ventana.
+VISOR_C = Vector((0, 0.0115, -0.15))
+VISOR_H = (0.1985, 0.0990)
+LOOP = 96  # muestras de la superelipse
+
+
+def visor(d, a, z=0.0):  # punto a "d" veces el borde del visor; a en el espacio del casco pintado (y hacia abajo)
+	c, s = math.cos(a), math.sin(a)
+	n = (abs(c) ** 5 + abs(s) ** 5) ** 0.2
+	return VISOR_C + Vector((c / n * d * VISOR_H[0], -s / n * d * VISOR_H[1], z))
+
+
+def bands(p, loops, colors):  # anillos de quads entre lazos cerrados del mismo número de puntos
+	vs = [[p.bm.verts.new(v) for v in loop] for loop in loops]
+	for k, color in enumerate(colors):
+		a, b = vs[k], vs[k + 1]
+		faces = [p.bm.faces.new((a[i], a[i - 1], b[i - 1], b[i])) for i in range(len(a))]
+		for f in faces:
+			p.cols[f] = color
+
+
+def helmet_body():  # carcasa oscura alrededor del visor: cubre la pantalla de sobra aunque el casco se balancee
+	p = Prop("helmet_body", 97)
+	angles = [2 * math.pi * i / LOOP for i in range(LOOP)]
+
+	def edge(a, t, z):  # de la abertura (t = 0) al rectángulo de 0,64 x 0,44 m (t = 1)
+		e = visor(1.0, a)
+		c, s = math.cos(a), -math.sin(a)
+		far = VISOR_C + Vector((c, s, 0)) * min(0.32 / max(abs(c), 1e-6), 0.22 / max(abs(s), 1e-6))
+		return e.lerp(far, t) + Vector((0, 0, z))
+
+	bands(p, [[edge(a, t, z) for a in angles] for t, z in ((0, 0), (0.25, 0.004), (0.6, 0.014), (1, 0.03))], ["black", "black", "black"])
+	return p.build()
+
+
+def helmet(tier):  # aro del visor de cada tramo del traje: más grueso y con más tornillos; helmet.gd lo tiñe
+	p = Prop("helmet_%d" % tier, 98 + tier)
+	inner = 0.95 - 0.006 * tier
+	angles = [2 * math.pi * i / LOOP for i in range(LOOP)]
+	ring = [(inner, 0), (inner + 0.01, 0.006), (0.99, 0.006), (1.0, 0)]  # bisel: sube hacia la cámara y vuelve a bajar
+	bands(p, [[visor(d, a, z) for a in angles] for d, z in ring], ["steel", "steel", "steel"])
+	if tier >= 2:  # filo interior claro
+		bands(p, [[visor(d, a, 0.0068) for a in angles] for d in (inner + 0.011, inner + 0.017)], ["white"])
+	bolts = 4 + 2 * tier
+	for k in range(bolts):  # uno en cada esquina, como en el casco pintado
+		a = k * 2 * math.pi / bolts + math.pi / 4
+		c = visor((inner + 1) / 2, a, 0.007)
+		p.ball(c, 0.0021 + 0.00018 * tier, "crystal_core" if tier >= 5 else "steel_dark", (1, 1, 0.6))
+	return p.build()
+
+
 DECOR = [coral_a, coral_b, coral_c, coral_d, lambda: shell_model("clam", "clam", "clam_in"), lambda: shell_model("oyster", "oyster", "oyster_in"),
 	urchin, kelp, lambda: rock("rock_a", 40, True), lambda: rock("rock_b", 41, False), lambda: rock("rock_c", 43, True),
 	lambda: worms("worms_red", "worm_red"), lambda: worms("worms_cyan", "worm_cyan"), anemone, vent, sulfur, crystal,
@@ -1342,6 +1395,7 @@ VIEWS = {  # dirección hacia la cámara en coordenadas de Godot
 	"speargun": (-0.45, 0.35, 0.85), "spear": (0.6, 0.5, 0.4), "station": (1.0, 0.75, 1.3),
 	"scooter_bars": (0.0, 0.6, 1.0), "sonar": (-0.3, 0.3, 1.0), "scooter_blades": (0.2, 0.2, 1.0),
 	"wreck": (0.7, 0.6, 1.0), "torch": (0.8, 0.5, 0.6), "scooter": (0.9, 0.4, 0.5), "minisub": (0.9, 0.4, 0.5), "cave": (0.4, 0.5, 1.0),
+	**{n: (0.0, 0.0, 1.0) for n in ["helmet_body"] + ["helmet_%d" % t for t in range(7)]},  # desde el ojo
 }
 
 
@@ -1377,7 +1431,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy)] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True

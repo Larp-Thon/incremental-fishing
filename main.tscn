@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://station.gd" id="3"]
 [ext_resource type="Script" path="res://harpoon.gd" id="4"]
 [ext_resource type="Shader" path="res://water.gdshader" id="5"]
-[ext_resource type="Shader" path="res://helmet.gdshader" id="6"]
+[ext_resource type="Script" path="res://helmet.gd" id="6"]
 [ext_resource type="Script" path="res://depth_gauge.gd" id="7"]
 [ext_resource type="Script" path="res://world.gd" id="8"]
 [ext_resource type="Script" path="res://sfx.gd" id="9"]
@@ -63,9 +63,6 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
-[sub_resource type="ShaderMaterial" id="helmet_mat"]
-shader = ExtResource("6")
-
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
 
@@ -100,6 +97,9 @@ script = ExtResource("2")
 [node name="Camera" type="Camera3D" parent="Player"]
 current = true
 
+[node name="Helmet" type="Node3D" parent="Player/Camera"]
+script = ExtResource("6")
+
 [node name="Shape" type="CollisionShape3D" parent="Player"]
 shape = SubResource("player_shape")
 
@@ -107,13 +107,6 @@ shape = SubResource("player_shape")
 script = ExtResource("4")
 
 [node name="HUD" type="CanvasLayer" parent="."]
-
-[node name="Helmet" type="ColorRect" parent="HUD"]
-material = SubResource("helmet_mat")
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
 
 [node name="DepthGauge" type="Control" parent="HUD"]
 anchors_preset = 9

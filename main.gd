@@ -121,7 +121,7 @@ var day_faints := 0
 @onready var mats_label: RichTextLabel = $HUD/Mats
 @onready var sun: DirectionalLight3D = $Sun
 @onready var env: Environment = $WorldEnvironment.environment
-@onready var helmet: ColorRect = $HUD/Helmet
+@onready var helmet: Node3D = $Player/Camera/Helmet
 @onready var gauge: Control = $HUD/DepthGauge
 @onready var info: Label = $HUD/Console/Info
 @onready var oxygen_label: Label = $HUD/Console/OxygenLabel
@@ -597,6 +597,7 @@ func create_gear_visuals() -> void:
 	spill.light_color = lamp_light.light_color
 	spill.light_energy = 0.6
 	spill.omni_range = 2.5
+	spill.light_cull_mask &= ~helmet.LAYER
 	lamp_light.add_child(spill)
 	lamp_light.visible = false
 	cam.add_child(lamp_light)
@@ -1326,7 +1327,6 @@ func _process(delta: float) -> void:
 	# Bajo el agua: color de fondo + niebla, y cada vez menos luz. Fuera: cielo y sin niebla.
 	if was_under and not under:
 		helmet_wet = 1.0
-		helmet.material.set_shader_parameter("seed", randf() * 100.0)
 	was_under = under
 	helmet_wet = maxf(helmet_wet - delta * 0.22, 0.0)  # las gotas duran unos 4,5 s
 	cam.fov = lerpf(cam.fov, 82.0 if vehicle_active else 75.0, 4.0 * delta)
@@ -1372,13 +1372,11 @@ func _process(delta: float) -> void:
 	pressure_fill.bg_color = state
 	pressure_label.text = "Presión %.1f / %.1f atm" % [pressure(depth), support()]
 	pressure_label.modulate = state if over > 0.0 else Color.WHITE
-	# Los efectos de visor ya están en el shader: solo se alimentan desde el estado real.
-	helmet.material.set_shader_parameter("danger", clampf(over / CRUSH_OVER, 0.0, 1.0))
+	# El casco (aro, viñeta y vaho) solo se alimenta desde el estado real.
+	helmet.danger = clampf(over / CRUSH_OVER, 0.0, 1.0)
 	var suit_look := mini(floori(float(lvl("suit")) / 5.0), ZONES - 1)  # el casco cambia en cuanto se compra el tramo
-	helmet.material.set_shader_parameter("rim_color", GOLD if goals.all_trophies() else ZONE_TABLE[suit_look].helmet)
-	helmet.material.set_shader_parameter("tier", suit_look)
-	helmet.material.set_shader_parameter("haze", clampf((LOW_OXYGEN - oxygen) / LOW_OXYGEN, 0.0, 0.45) if under else 0.0)
-	helmet.material.set_shader_parameter("wet", helmet_wet)
+	helmet.set_look(suit_look, GOLD if goals.all_trophies() else ZONE_TABLE[suit_look].helmet)
+	helmet.haze = clampf((LOW_OXYGEN - oxygen) / LOW_OXYGEN, 0.0, 0.45) if under else 0.0
 	gauge.depth = depth
 	gauge.safe_depth = (support() - 1.0) * 10.0
 	gauge.crush_depth = gauge.safe_depth + CRUSH_OVER * 10.0

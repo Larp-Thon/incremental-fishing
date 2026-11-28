@@ -640,6 +640,39 @@ func run() -> void:
 	main.playing = true
 	main.refresh_shop()
 	check(not choice.visible, "the start choice hides mid-day")
+	# --- Milestone 13: casco 3D ---
+	var helmet = main.helmet
+	for size in [Vector2i(1152, 648), Vector2i(1920, 800), Vector2i(900, 900)]:
+		root.size = size
+		await process_frame
+		for fov in [75.0, 82.0]:
+			main.cam.fov = fov
+			helmet._process(0.0)
+			var screen: Vector2 = root.get_visible_rect().size
+			for a in [0.0, PI / 2, PI, PI * 1.5]:
+				var want := Vector2(0.5 + 0.485 * cos(a), 0.45 - 0.43 * sin(a)) * screen  # el visor de antes (y de pantalla hacia abajo)
+				var got: Vector2 = main.cam.unproject_position(helmet.visor_point(a))
+				check(got.distance_to(want) <= 0.02 * screen.y, "visor edge stays put: %s fov %d angle %.2f -> %s vs %s" % [size, fov, a, got, want])
+	root.size = Vector2i(1152, 648)
+	main.cam.fov = 75.0
+	await process_frame
+	helmet.set_look(3, Color.RED)
+	check(helmet.model.mesh == main.world.PROPS.mesh("helmet_3") and helmet.model.get_instance_shader_parameter("tint") == Vector3(1, 0, 0), "the helmet shows its suit tier and color")
+	check(helmet.model.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "the helmet casts no shadow")
+	var trophies_prev: Array = main.trophies.duplicate()
+	main.upgrades.suit.level = 15
+	for i in main.SPECIES.size():
+		if main.SPECIES[i].get("legend", false) and not i in main.trophies:
+			main.trophies.append(i)
+	await process_frame
+	check(helmet.tier == 3 and helmet.color == main.GOLD, "all trophies turn the helmet gold")
+	main.trophies = trophies_prev
+	await process_frame
+	check(helmet.color == main.ZONE_TABLE[3].helmet, "the helmet takes the color of its suit tier")
+	helmet.danger = 0.7
+	helmet.haze = 0.3
+	helmet._process(0.0)
+	check(is_equal_approx(helmet.glass.material_override.get_shader_parameter("danger"), 0.7) and is_equal_approx(helmet.glass.material_override.get_shader_parameter("haze"), 0.3), "pressure and fog reach the visor glass")
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
