@@ -15,7 +15,7 @@ func run() -> void:
 	var world = main.world
 	var wreck: Vector3 = world.sites.wreck - Vector3.UP * 7.0
 	var cave: Vector3 = world.sites.cave - Vector3.UP * 4.0
-	var heart: Vector3 = world.polar(0.0, 400.0)
+	var heart: Vector3 = world.heart.position + Vector3.DOWN * 6.0
 	var shots := {  # nombre: [cámara, objetivo]
 		wreck = [wreck + Vector3(12, 9, 24), wreck + Vector3(0, 3, 0)],
 		wreck_inside = [wreck + Vector3(1, 3.5, 9), wreck + Vector3(-4, 1.5, 0)],

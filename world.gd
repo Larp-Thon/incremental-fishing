@@ -6,8 +6,9 @@ extends Node3D
 const Data := preload("res://data.gd")
 const ZONES := Data.ZONES
 var RINGS: Array = Data.ZONE_TABLE.map(func(z): return z.ring) + [Data.EDGE]  # sale de la tabla de zonas
-const SLOPE := 6.0  # media anchura de la rampa entre anillos
+const SLOPE := 2.5  # media anchura de la pared entre anillos: cada zona empieza tras un acantilado de 20 m
 const CELL := 5.0  # lado de la celda del terreno
+const CHUNK := 12  # celdas por lado de cada trozo de terreno
 const DRAW := 110.0  # el decorado deja de dibujarse a esta distancia (la niebla ya lo tapa)
 const CLIFF := Color(0.45, 0.42, 0.4)
 const CORALS := ["coral_a", "coral_b", "coral_c", "coral_d"]
@@ -50,26 +51,39 @@ func _process(delta: float) -> void:
 	heart_mesh.scale = Vector3.ONE * (1.0 + 0.025 * beat)
 
 
-# 0 en la zona 1, 1 en la 2..., con rampas suaves entre anillos. r = distancia horizontal a la estación.
-func steps(r: float) -> float:
+# Radio donde empieza el anillo i en el ángulo a (0 = -Z, como polar): ondulado para que no sea un círculo.
+# border(ZONES, a) es el acantilado exterior que cierra el mundo.
+func border(i: int, a: float) -> float:
+	if i == 0:
+		return 0.0
+	if i == ZONES:
+		return RINGS[-1] - 6.0 * sin(3.0 * a) - 4.0 * sin(5.0 * a + 2.0)
+	return RINGS[i] + 7.0 * sin(3.0 * a + i * 1.7) + 4.0 * sin(7.0 * a + i * 2.3)
+
+
+# 0 en la zona 1, 1 en la 2..., con una pared corta entre anillos.
+func steps(x: float, z: float) -> float:
+	var a := atan2(x, -z)
+	var r := Vector2(x, z).length()
 	var s := 0.0
 	for i in range(1, ZONES):
-		s += smoothstep(RINGS[i] - SLOPE, RINGS[i] + SLOPE, r)
+		var b := border(i, a)
+		s += smoothstep(b - SLOPE, b + SLOPE, r)
 	return s
 
 
 func zone_at(p: Vector3) -> int:
+	var a := atan2(p.x, -p.z)
 	var r := Vector2(p.x, p.z).length()
 	for zone in range(ZONES - 1, -1, -1):
-		if r >= RINGS[zone]:
+		if r >= border(zone, a):
 			return zone
 	return 0
 
 
-# Radio del acantilado exterior en la dirección (x, z): ondulado para que no sea un círculo perfecto.
+# Radio del acantilado exterior en la dirección (x, z).
 func edge(x: float, z: float) -> float:
-	var a := atan2(x, -z)
-	return RINGS[-1] - 6.0 * sin(3.0 * a) - 4.0 * sin(5.0 * a + 2.0)
+	return border(ZONES, atan2(x, -z))
 
 
 # Cuánto sube el acantilado exterior en este punto (0 = dentro, 1 = pared).
@@ -78,8 +92,13 @@ func wall(x: float, z: float) -> float:
 
 
 func floor_y(x: float, z: float) -> float:
+	return floor_at(x, z, steps(x, z))
+
+
+# floor_y con los escalones ya calculados (el terreno los reutiliza para el color).
+func floor_at(x: float, z: float, s: float) -> float:
 	var bumps := sin(x * 0.13) * cos(z * 0.11) * 1.2 + sin(x * 0.05 + z * 0.07)
-	return lerpf(-(18.0 + 20.0 * steps(Vector2(x, z).length())) + bumps, 8.0, wall(x, z))
+	return lerpf(-(18.0 + 20.0 * s) + bumps, 8.0, wall(x, z))
 
 
 # Punto del suelo a "r" metros de la estación; angle en radianes, 0 = -Z (delante de la estación), positivo hacia +X.
@@ -99,32 +118,44 @@ func build_terrain() -> void:
 		for i in size:
 			var x := (i - n) * CELL
 			var z := (j - n) * CELL
-			var s := steps(Vector2(x, z).length())
-			var color: Color = Data.ZONE_TABLE[int(s)].ground.lerp(Data.ZONE_TABLE[mini(int(s) + 1, ZONES - 1)].ground, s - int(s))
-			heights[j * size + i] = floor_y(x, z)
+			var s := steps(x, z)
+			var f := s - int(s)
+			var color: Color = Data.ZONE_TABLE[int(s)].ground.lerp(Data.ZONE_TABLE[mini(int(s) + 1, ZONES - 1)].ground, f)
+			color = color.lerp(CLIFF, 0.8 * smoothstep(0.45, 0.0, absf(f - 0.5)))  # la pared entre anillos es roca
+			heights[j * size + i] = floor_at(x, z, s)
 			colors[j * size + i] = color.lerp(CLIFF, wall(x, z))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)  # caras planas: look low-poly
-	var limit: float = (RINGS[-1] + 30.0) * (RINGS[-1] + 30.0)
-	for j in size - 1:
-		for i in size - 1:
-			var x0 := (i - n) * CELL
-			var z0 := (j - n) * CELL
-			if (x0 + CELL * 0.5) * (x0 + CELL * 0.5) + (z0 + CELL * 0.5) * (z0 + CELL * 0.5) > limit:
-				continue  # fuera del disco: tras la pared exterior no se ve nada
-			for k in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var idx: int = (j + k.y) * size + i + k.x
-				st.set_color(colors[idx])
-				st.add_vertex(Vector3(x0 + k.x * CELL, heights[idx], z0 + k.y * CELL))
-	st.generate_normals()
+	# En trozos de CHUNK celdas: la niebla tapa lo lejano, así que los trozos lejanos ni se dibujan.
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://terrain.gdshader")
-	var terrain := MeshInstance3D.new()
-	terrain.mesh = st.commit()
-	terrain.material_override = mat
+	var terrain := Node3D.new()
 	add_child(terrain)
-	terrain.create_trimesh_collision()
+	var limit: float = (RINGS[-1] + 30.0) * (RINGS[-1] + 30.0)
+	for cj in range(0, size - 1, CHUNK):
+		for ci in range(0, size - 1, CHUNK):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_smooth_group(-1)  # caras planas: look low-poly
+			var empty := true
+			for j in range(cj, mini(cj + CHUNK, size - 1)):
+				for i in range(ci, mini(ci + CHUNK, size - 1)):
+					var x0 := (i - n) * CELL
+					var z0 := (j - n) * CELL
+					if (x0 + CELL * 0.5) * (x0 + CELL * 0.5) + (z0 + CELL * 0.5) * (z0 + CELL * 0.5) > limit:
+						continue  # fuera del disco: tras la pared exterior no se ve nada
+					empty = false
+					for k in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+						var idx: int = (j + k.y) * size + i + k.x
+						st.set_color(colors[idx])
+						st.add_vertex(Vector3(x0 + k.x * CELL, heights[idx], z0 + k.y * CELL))
+			if empty:
+				continue
+			st.generate_normals()
+			var piece := MeshInstance3D.new()
+			piece.mesh = st.commit()
+			piece.material_override = mat
+			piece.visibility_range_end = DRAW + CHUNK * CELL  # medido al centro del trozo
+			terrain.add_child(piece)
+			piece.create_trimesh_collision()
 
 
 # Punto al azar sobre el fondo de una zona (lejos de rampas y de la pared), repartido por área.
@@ -134,10 +165,16 @@ func spot(zone: int) -> Vector3:
 
 # Como spot(), pero dentro de un arco de ±spread radianes alrededor de "angle".
 func spot_in(zone: int, angle: float, spread: float) -> Vector3:
-	var r0: float = RINGS[zone] + (12.0 if zone == 0 else 8.0)
-	var r1: float = RINGS[zone + 1] - (16.0 if zone == ZONES - 1 else 8.0)
-	var r := sqrt(randf_range(r0 * r0, r1 * r1))
-	return polar(angle + randf_range(-spread, spread), r)
+	var a := angle + randf_range(-spread, spread)
+	var r0: float = border(zone, a) + (12.0 if zone == 0 else 8.0)
+	var r1: float = border(zone + 1, a) - (16.0 if zone == ZONES - 1 else 8.0)
+	return polar(a, sqrt(randf_range(r0 * r0, r1 * r1)))
+
+
+# Punto del suelo de una zona en un ángulo (grados) y a una fracción de su anchura (0 = borde interior, 1 = exterior).
+func at(zone: int, angle_deg: float, frac: float) -> Vector3:
+	var a := deg_to_rad(angle_deg)
+	return polar(a, lerpf(border(zone, a), border(zone + 1, a), frac))
 
 
 # Cuántas piezas poner en una zona para que la densidad sea "density" veces la de referencia (area de la tabla; nunca menos que n).
@@ -222,6 +259,11 @@ func collide(kind: String, center: Vector3, size: Vector3, rot: Vector3) -> void
 	c.position = center
 	c.rotation = rot
 	body.add_child(c)
+
+
+# Piezas de decorado (incluidos materiales y sitios): el presupuesto de rendimiento se mide con esto.
+func piece_count() -> int:
+	return get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D and c.visibility_range_end > 0.0).size()
 
 
 func yaw() -> Vector3:
@@ -310,13 +352,13 @@ func beam(base: Vector3) -> MeshInstance3D:
 # El rastro va hacia delante de la estación (ángulo 0); los sitios quedan a los lados.
 func build_sites() -> void:
 	note(0, ground(4.0, -14.0))  # bajo la estación
-	note(1, polar(deg_to_rad(25.0), 95.0))
-	note(4, polar(deg_to_rad(-20.0), 230.0))
-	note(5, polar(deg_to_rad(15.0), 305.0))
-	note(6, polar(deg_to_rad(-5.0), 375.0))
+	note(1, at(1, 25.0, 0.5))
+	note(4, at(3, -20.0, 0.43))
+	note(5, at(4, 15.0, 0.5))
+	note(6, at(5, -5.0, 0.44))
 
 	# Arrecife secreto (zona 2): un claro de corales rodeado por una cortina de algas.
-	var reef := polar(deg_to_rad(-70.0), 97.0)
+	var reef := at(1, -70.0, 0.53)
 	sites.reef = reef + Vector3.UP * 4.0
 	reserved.append([reef, 16.0])
 	for i in 40:
@@ -332,7 +374,7 @@ func build_sites() -> void:
 	note(2, reef)
 
 	# Pecio del Nereida, sobre el roquedal (zona 3). El costado de estribor está partido: por ahí se entra.
-	var w := polar(deg_to_rad(10.0), 165.0) + Vector3.DOWN * 0.5
+	var w := at(2, 10.0, 0.5) + Vector3.DOWN * 0.5
 	sites.wreck = w + Vector3.UP * 7.0
 	reserved.append([w, 15.0])
 	# Modelo "wreck" de make_props.py; las colisiones siguen siendo cajas con sus mismas medidas.
@@ -352,7 +394,7 @@ func build_sites() -> void:
 	note(3, w + Vector3(-3, 1.2, 0))
 
 	# Cueva de cristal (zona 4): paredes de roca en tres lados y techo de losas; la boca mira a +Z.
-	var cave := polar(deg_to_rad(60.0), 235.0)
+	var cave := at(3, 60.0, 0.5)
 	sites.cave = cave + Vector3.UP * 4.0
 	reserved.append([cave, 22.0])
 	# Modelo "cave"; colisiones de caja con las mismas medidas y giros (SLABS en make_props.py).
@@ -369,7 +411,7 @@ func build_sites() -> void:
 	light(cave + Vector3.UP * 2.0, Color(0.3, 1.0, 0.9), 22.0, 1.2)
 
 	# El Latido: el origen de la señal, en el borde de la fosa.
-	var h := polar(0.0, 400.0)
+	var h := at(5, 0.0, 0.75)
 	reserved.append([h, 12.0])
 	heart_mesh = deco("heart", h, Vector3.ONE)
 	for i in 9:

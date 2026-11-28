@@ -14,11 +14,11 @@ func run() -> void:
 	var world = main.world
 	var hud = main.get_node("HUD")
 	hud.visible = false
-	var spots := {z1 = [0.5, 30.0], z2 = [0.6, 95.0], z3 = [-0.4, 165.0], z4 = [-0.8, 235.0], z5 = [1.2, 305.0], z6 = [-1.0, 380.0], z7 = [0.4, 455.0], z7b = [2.5, 470.0], reef = [deg_to_rad(-70.0), 80.0], cave = [deg_to_rad(60.0), 255.0]}
+	var spots := {z1 = [0, 29.0, 0.4], z2 = [1, 34.0, 0.5], z3 = [2, -23.0, 0.5], z4 = [3, -46.0, 0.5], z5 = [4, 69.0, 0.5], z6 = [5, -57.0, 0.5], z7 = [6, 23.0, 0.44], z7b = [6, 143.0, 0.6], reef = [1, -70.0, 0.29], cave = [3, 60.0, 0.79]}  # [zona, ángulo, fracción]
 	for name in spots:
-		var p: Vector3 = world.polar(spots[name][0], spots[name][1])
-		main.player.position = Vector3(p.x, world.floor_y(p.x, p.z) + 3.5, p.z)
-		main.player.rotation_degrees = Vector3(-12, rad_to_deg(-spots[name][0]) + 180.0, 0)
+		var p: Vector3 = world.at(spots[name][0], spots[name][1], spots[name][2])
+		main.player.position = p + Vector3.UP * 3.5
+		main.player.rotation_degrees = Vector3(-12, -spots[name][1] + 180.0, 0)
 		for i in 30:
 			await process_frame
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[-1] + "/zone_" + name + ".png")

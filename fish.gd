@@ -110,7 +110,8 @@ func near_player_spot() -> Vector3:
 func gap_to_zone() -> float:
 	var p: Vector3 = main.player.position
 	var r := Vector2(p.x, p.z).length()
-	return maxf(0.0, maxf(world.RINGS[zone] - r, r - world.RINGS[zone + 1]))
+	var a := atan2(p.x, -p.z)
+	return maxf(0.0, maxf(world.border(zone, a) - r, r - world.border(zone + 1, a)))
 
 
 func _process(delta: float) -> void:
@@ -155,8 +156,9 @@ func _process(delta: float) -> void:
 	var flat := Vector2(position.x, position.z)
 	var d := flat.length()
 	var sited: bool = species.has("site")  # vive en un sitio (arrecife, pecio, cueva) en vez de en toda la zona
-	var inner: float = 0.0 if zone == 0 else world.RINGS[zone] + MARGIN
-	var outer: float = world.RINGS[zone + 1] - (16.0 if zone == main.ZONES - 1 else MARGIN)
+	var a := atan2(position.x, -position.z)
+	var inner: float = 0.0 if zone == 0 else world.border(zone, a) + MARGIN
+	var outer: float = world.border(zone + 1, a) - (16.0 if zone == main.ZONES - 1 else MARGIN)
 	if position.distance_to(home) > 9.0 if sited else (d < inner or d > outer):
 		if sited:
 			want = home - position

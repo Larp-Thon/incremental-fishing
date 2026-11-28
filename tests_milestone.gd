@@ -1,4 +1,5 @@
 extends SceneTree
+const BASE_PIECES := 3830  # piezas del mundo antes de la milestone 12 (world.piece_count)
 var failures := 0
 func check(ok: bool, message: String) -> void:
 	if not ok:
@@ -103,11 +104,25 @@ func run() -> void:
 	# --- Milestone 5: mundo y contenido ---
 	var world = main.world
 	check(world.zone_at(world.sites.reef) == 1 and world.zone_at(world.sites.wreck) == 2 and world.zone_at(world.sites.cave) == 3, "sites sit in their zones")
-	# --- Milestone 6: mapa radial ---
-	for angle in [0.0, 1.7, -2.6]:
-		check(world.zone_at(world.polar(angle, 30.0)) == 0 and world.zone_at(world.polar(angle, 100.0)) == 1 and world.zone_at(world.polar(angle, 380.0)) == 5, "zones are rings in every direction")
-		check(absf(world.polar(angle, 235.0).y + 78.0) < 3.0 and absf(world.polar(angle, 380.0).y + 118.0) < 3.0, "floor deepens 20 m per ring")
-	check(world.wall(0, -300) == 0.0 and world.wall(0, -540) > 0.9 and world.wall(540, 0) > 0.9, "outer cliff closes the world")
+	# --- Milestone 12: mapa ancho con bordes en acantilado ---
+	check(world.RINGS == [0.0, 110.0, 235.0, 360.0, 485.0, 610.0, 755.0, 900.0], "rings are 1.8 times wider")
+	for angle in [0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0]:
+		var a := deg_to_rad(angle)
+		for z in main.ZONES:
+			var mid: Vector3 = world.at(z, angle, 0.5)
+			check(world.zone_at(mid) == z and absf(mid.y + 18.0 + 20.0 * z) < 3.0, "zone %d at %d deg is its ring at its depth" % [z, angle])
+		for i in range(1, main.ZONES):
+			var b: float = world.border(i, a)
+			var inner: Vector3 = world.polar(a, b - 2.0)
+			var outer: Vector3 = world.polar(a, b + 2.0)
+			check(world.zone_at(inner) == i - 1 and world.zone_at(outer) == i and inner.y - outer.y >= 15.0, "ring border %d at %d deg is a cliff that matches zone_at" % [i, angle])
+		var ruins: Vector3 = world.at(6, angle, 0.5)
+		check(world.wall(ruins.x, ruins.z) == 0.0, "the ruins ring is inside the outer cliff at %d deg" % angle)
+	check(world.wall(0, -940) > 0.9 and world.wall(940, 0) > 0.9, "outer cliff closes the world")
+	check(world.piece_count() <= int(BASE_PIECES * 1.3), "piece budget: %d of %d" % [world.piece_count(), int(BASE_PIECES * 1.3)])
+	var latido: Vector3 = world.heart.position
+	var latido_frac: float = (Vector2(latido.x, latido.z).length() - world.border(5, 0.0)) / (world.border(6, 0.0) - world.border(5, 0.0))
+	check(world.zone_at(latido) == 5 and latido_frac > 0.7 and latido_frac < 0.8, "the Latido sits at the outer edge of the trench")
 	# --- Milestone 10: zonas por datos ---
 	var decor_zones := {}
 	for c in world.get_children():
@@ -117,7 +132,7 @@ func run() -> void:
 	for p in world.pickups:
 		mat_zones[p.get_meta("zone")] = true
 	check(decor_zones.size() == main.ZONES and mat_zones.size() == main.ZONES, "every zone gets its decor and its material from the zone table")
-	check(world.zone_at(world.polar(0.3, 460.0)) == 6 and world.wall(0, -460) == 0.0 and mat_zones.has(6), "the ruins ring lies beyond the Latido, with its relics")
+	check(mat_zones.has(6), "the ruins ring has its relics")
 	var ruin_fish := {}
 	for f in get_nodes_in_group("fish"):
 		if f.species.zone == 6:
@@ -127,18 +142,19 @@ func run() -> void:
 	main.player.velocity = Vector3.ZERO
 	main.player._process(0.016)
 	check(main.player.position.distance_to(world.sites.reef) < 0.5, "diver can swim inside the reef")
-	main.player.position = Vector3(0, -100, -405)
+	main.player.position = Vector3(0, -140, -805)
 	main.player.velocity = Vector3(0, 0, -100)
 	main.player._process(0.1)
-	check(-main.player.position.z < world.edge(0, -420) + 4.0, "outer cliff stops the diver")
-	main.player.position = Vector3(300, -60, 0)
+	check(-main.player.position.z < world.edge(0, -920) + 4.0, "outer cliff stops the diver")
+	main.player.position = world.at(3, 90.0, 0.5) + Vector3.UP * 20.0
 	var roamer = fishes.filter(func(f): return f.species_id == 11 and is_instance_valid(f))[0]
-	roamer.position = Vector3(-380, -100, 0)
+	roamer.position = world.at(5, -90.0, 0.5) + Vector3.UP * 3.0
 	roamer.check = 0.0
 	roamer._process(0.01)
-	check(world.zone_at(roamer.position) == 5 and roamer.position.distance_to(main.player.position) < 140.0, "far fish reappear in their ring near the diver")
+	var near_enough: float = roamer.gap_to_zone() + roamer.SLACK + 40.0
+	check(world.zone_at(roamer.position) == 5 and roamer.position.distance_to(main.player.position) < near_enough, "far fish reappear in their ring near the diver")
 	roamer._process(2.1)
-	check(roamer.generation == 2 or roamer.position.distance_to(main.player.position) < 140.0, "repopulated fish stay put")
+	check(roamer.generation == 2 or roamer.position.distance_to(main.player.position) < near_enough, "repopulated fish stay put")
 	main.player.position = Vector3(0, -10, 0)
 	check(world.notes.size() == 8, "eight journal notes in the world")
 	main.collect_note(world.notes[0])
