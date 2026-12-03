@@ -1140,7 +1140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # Inventario: 0 = arpón, 1 = sonar. No se cambia con la lanza fuera ni conduciendo el vehículo.
 func select_tool(index: int) -> void:
-	if index == tool or harpoon.state != harpoon.HELD:
+	if index == tool or harpoon.state != harpoon.HELD or player.walking:
 		return
 	if index == 1 and lvl("sonar") == 0:
 		show_toast("Compra el sonar en la terminal para usarlo", AMBER)
@@ -1153,6 +1153,9 @@ func select_tool(index: int) -> void:
 
 
 func toggle_vehicle() -> void:
+	if player.walking:
+		show_toast("A bordo no", AMBER)
+		return
 	if lvl("scooter") <= 0:
 		show_toast("Compra un scooter en la terminal para usar un vehículo", AMBER)
 		return

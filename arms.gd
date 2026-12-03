@@ -35,6 +35,7 @@ var rest_hand := Basis.looking_at(Vector3(0.25, -0.3, -1.0))  # mano quieta: ded
 var phase := 0.0  # 0-1, ciclo de brazada
 var stroke := 0.0  # 0 quieto, 1 a toda velocidad
 var tilt := 0.0
+var lower := 0.0  # 1 = fusil bajado (a pie por la cubierta)
 var time := 0.0
 var turn := Vector2.ZERO  # velocidad angular del jugador (yaw, pitch) en rad/s; el casco también la usa
 var last_look := Vector2.ZERO
@@ -117,7 +118,8 @@ func _process(delta: float) -> void:
 	if not show:
 		return
 	time += delta
-	var ratio: float = player.velocity.length() / main.swim_speed()
+	lower = lerpf(lower, 1.0 if player.walking else 0.0, 1.0 - exp(-6.0 * delta))
+	var ratio: float = 0.0 if player.walking else player.velocity.length() / main.swim_speed()
 	stroke = lerpf(stroke, clampf(ratio, 0.0, 1.0), 1.0 - exp(-4.0 * delta))
 	phase = fposmod(phase + stroke_rate(ratio) * delta, 1.0)
 	var local: Vector3 = player.global_basis.inverse() * player.velocity
@@ -131,7 +133,8 @@ func _process(delta: float) -> void:
 	# Tope en el objetivo (así, al dejar de girar, vuelve enseguida) y en el resultado (el rebote del muelle).
 	var limit := Vector3.ONE * MAX_ANGLE
 	angles = spin.step(angles.clamp(-limit, limit), delta).clamp(-limit, limit)
-	grip.transform = Transform3D(Basis.from_euler(angles), shift.step(offset.limit_length(MAX_SHIFT), delta).limit_length(MAX_SHIFT))
+	var down := Transform3D(Basis(Vector3.RIGHT, -0.6 * lower), Vector3(0.04, -0.12, 0.08) * lower)
+	grip.transform = down * Transform3D(Basis.from_euler(angles), shift.step(offset.limit_length(MAX_SHIFT), delta).limit_length(MAX_SHIFT))
 	# Derecha: la muñeca donde la herramienta tiene la suya.
 	var held: Node3D = main.sonar_system.device if main.tool == 1 else main.harpoon.gun
 	var wrist: Vector3 = main.sonar_system.WRIST if main.tool == 1 else main.harpoon.WRIST

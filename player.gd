@@ -3,12 +3,17 @@ extends CharacterBody3D
 
 const MAX_Y := 1.2  # cuánto puedes asomarte por encima de la ola
 const FLOAT := 0.8  # altura a la que flotas sobre la ola si no buceas
+const WALK := 3.5  # m/s a pie por la cubierta
 
 var locked := false  # la terminal abierta bloquea el control
 var sens := 0.003
 var kick := 0.0  # retroceso del disparo (1 = recién disparado)
 var shake := 0.0  # sacudida de la cámara
 var settle := 0.0  # segundos sin girar tras capturar el ratón: el primer evento trae el salto del cursor al centro
+# A bordo no hay física: el ojo va en el espacio de la estación (local) y la balsa lo lleva sin inclinar la vista.
+var walking := false  # a pie por la cubierta o la caseta
+var carried := false  # la estación lo lleva aunque no ande (animaciones de la terminal, la puerta, la litera)
+var local := Vector3.ZERO
 
 @onready var main := get_parent()
 @onready var cam: Camera3D = $Camera
@@ -27,6 +32,9 @@ func _unhandled_input(event: InputEvent) -> void:
 # En _process y no en _physics_process: el arpón y la cámara se leen cada frame y así no hay tirones.
 func _process(delta: float) -> void:
 	settle = 0.12 if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED else maxf(settle - delta, 0.0)
+	if walking or carried:
+		aboard(delta)
+		return
 	var wish := Vector3.ZERO
 	if not locked:
 		wish = basis * Vector3(Input.get_axis("left", "right"), 0.0, Input.get_axis("forward", "back"))
@@ -55,7 +63,25 @@ func _process(delta: float) -> void:
 	if position.y > top - 1.0 and wish.y > -0.3:
 		position.y = lerpf(position.y, top + FLOAT, minf(8.0 * delta, 1.0))
 	position.y = clampf(position.y, main.world.floor_y(position.x, position.z) + 0.7, top + MAX_Y)
-	# Retroceso y sacudida: solo se mueve la cámara, no el cuerpo.
+	recoil(delta)
+
+
+func aboard(delta: float) -> void:
+	var station: Node3D = main.station
+	if walking and not locked:
+		var dir := Vector3(Input.get_axis("left", "right"), 0.0, Input.get_axis("forward", "back")).limit_length(1.0)
+		dir = dir.rotated(Vector3.UP, rotation.y - station.rotation.y)  # solo el yaw: mirar abajo no frena
+		var door_open: bool = station.door.rotation.y < -1.0
+		var at: Vector2 = station.walk_limit(Vector2(local.x, local.z) + Vector2(dir.x, dir.z) * WALK * delta, door_open)
+		local = Vector3(at.x, station.DECK + station.EYE, at.y)
+	var before := position
+	position = station.to_global(local)
+	velocity = (position - before) / delta if delta > 0.0 else Vector3.ZERO
+	recoil(delta)
+
+
+# Retroceso y sacudida: solo se mueve la cámara, no el cuerpo.
+func recoil(delta: float) -> void:
 	kick = lerpf(kick, 0.0, 9.0 * delta)
 	shake = lerpf(shake, 0.0, 8.0 * delta)
 	cam.rotation.x = kick * 0.04

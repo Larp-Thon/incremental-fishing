@@ -885,3 +885,25 @@ func milestone_14(main) -> void:
 	S.show_map(repaired)
 	check(S.map_dots[2].get_meta("lit") and not S.map_dots[3].get_meta("lit"), "the chart lights the repaired buoys")
 	check(main.near_station() == (main.player.position.distance_to(S.position) < main.STATION_RADIUS), "station radius")
+	# Andar a bordo: en el espacio de la estación, sin inclinar la vista y con el fusil bajado.
+	main.start_day()
+	main.player.walking = true
+	main.player.local = Vector3(0, S.DECK + S.EYE, 2.0)
+	main.event = "storm"
+	var off_deck := false
+	for i in 300:  # 5 s de tormenta andando hacia la borda
+		Input.action_press("right")
+		await process_frame
+		var l: Vector3 = S.to_local(main.player.position)
+		off_deck = off_deck or absf(l.x) > 5.6 or absf(l.y - S.DECK - S.EYE) > 0.01
+	Input.action_release("right")
+	main.event = ""
+	check(not off_deck, "walking in a storm keeps the diver on the deck at eye height")
+	check(S.to_local(main.player.position).x > 5.0, "walking reaches the railing")
+	check(absf(main.player.rotation.z) < 0.001, "the view does not tilt with the raft")
+	check(not main.harpoon.gun.visible or main.arms.lower > 0.9, "the gun is lowered aboard")
+	main.upgrades.sonar.level = 1
+	main.select_tool(1)
+	check(main.tool == 0, "no tools on foot")
+	main.upgrades.sonar.level = 0
+	main.player.walking = false
