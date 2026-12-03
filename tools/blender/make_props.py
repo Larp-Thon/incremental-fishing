@@ -28,8 +28,10 @@ COLORS = {  # nombre: (color, brillo)
 	"window": ("#ffd68a", 1), "screen": ("#53e4ff", 1), "amber": ("#ffbe3a", 1), "beacon": ("#ff7a2a", 1), "red_light": ("#ff3b2a", 1),
 	"chain": ("#e8702a", 0.6), "rope": ("#d8c49a", 0), "tire": ("#2a2b30", 0), "buoy_red": ("#d8402e", 0),
 	"crate_blue": ("#3474a3", 0), "ice": ("#cfeef5", 0), "fish_silver": ("#9fb4c0", 0), "algae": ("#4e7a3a", 0), "barnacle": ("#d6d0bf", 0),
-	"glass": ("#7fd4e6", 0.25), "water": ("#3fa6c8", 0.35), "sand": ("#e2cf9a", 0), "plant": ("#5fb04a", 0), "lab": ("#4a5468", 0),
+	"glass": ("#7fd4e6", 0.25), "pane": ("#a8dcef", 0.55), "water": ("#3fa6c8", 0.35), "sand": ("#e2cf9a", 0), "plant": ("#5fb04a", 0), "lab": ("#4a5468", 0),
 	"liquid": ("#5ff0d0", 1), "trap": ("#e0a830", 0), "net": ("#7d6a4a", 0), "brass": ("#d4a94a", 0),
+	"paper": ("#efe6cc", 0), "ink": ("#3a3f4c", 0), "cork": ("#b08a5a", 0), "blanket": ("#3b6ea5", 0), "rug": ("#8a3b3b", 0),
+	"map_sea": ("#2c6f8e", 0.15), "map_land": ("#e2cf9a", 0.3),
 	# buzo y fusil
 	"suit": ("#1e2840", 0), "suit_light": ("#2d3b5a", 0), "glove": ("#161b28", 0), "cuff": ("#e8702a", 0),
 	"gun": ("#2a2f38", 0), "grip": ("#e06a26", 0), "band": ("#c9452b", 0), "reel": ("#dfe2e0", 0), "line": ("#f2d24a", 0),
@@ -333,86 +335,190 @@ def hand_gun():
 	return p.build()
 
 
-# ---------------------------------------------------------------- estación (las medidas siguen las colisiones de station.gd)
+# ---------------------------------------------------------------- estación (las medidas siguen station.gd: colisiones, mapa de andar y poses)
+# Cubierta x -6..6, z -8.3..6, superficie a 0.45. Caseta x -4..4, z -8..-2.5, techo por dentro a 3.0, puerta en la pared de proa
+# (x -0.55..0.55). Dentro: terminal, estanterías, litera, tablón, mesa del mapa y farol; acuario, laboratorio y almacén son
+# módulos aparte (un tramo por nivel) que station.gd coloca contra las paredes.
+
+DECK = 0.45
+
+
+def wall_window(p, c, size, axis):  # ventana que atraviesa una pared fina: cristal claro por los dos lados y marco
+	w, h = size
+	if axis == "x":  # pared perpendicular a X
+		p.box(c, (0.19, h + 0.12, w + 0.12), "white_dark")
+		p.box(c, (0.21, h, w), "pane")
+	else:
+		p.box(c, (w + 0.12, h + 0.12, 0.19), "white_dark")
+		p.box(c, (w, h, 0.21), "pane")
+
 
 def station():
 	p = Prop("station", 5)
 	rng = random.Random(7)
-	# Flotadores: cilindros con morro, aplastados, con bandas blancas.
-	prof = [(0, -5.7), (0.3, -5.55), (0.55, -5.1), (0.65, -4.5), (0.65, -4.0), (0.65, 4.0), (0.65, 4.5), (0.55, 5.1), (0.3, 5.55), (0, 5.7)]
+	# Flotadores de 15 m con morro, aplastados, con bandas blancas, percebes y algas bajo el agua.
+	prof = [(0, -7.5), (0.3, -7.35), (0.55, -6.9), (0.7, -6.3), (0.7, -5.0), (0.7, 5.0), (0.7, 6.3), (0.55, 6.9), (0.3, 7.35), (0, 7.5)]
 	cols = ["orange_dark", "orange", "orange", "white", "orange", "white", "orange", "orange", "orange_dark"]
-	for x in (-4.4, 4.4):
-		p.lathe(prof, cols, 10, Matrix.Translation((x, 0, -0.2)) @ Matrix.Rotation(math.radians(90), 4, "X") @ Matrix.Diagonal((1, 1, 0.8, 1)))
-		for i in range(26):  # percebes y algas bajo la línea de flotación
+	for x in (-5.4, 5.4):
+		p.lathe(prof, cols, 10, Matrix.Translation((x, 0, -1.15)) @ Matrix.Rotation(math.radians(90), 4, "X") @ Matrix.Diagonal((1, 1, 0.8, 1)))
+		for i in range(34):
 			a = rng.uniform(math.pi * 1.15, math.pi * 1.85)
-			pos = Vector((x + 0.64 * math.cos(a), 0.51 * math.sin(a), rng.uniform(-4.8, 4.4)))
+			pos = Vector((x + 0.69 * math.cos(a), 0.55 * math.sin(a), rng.uniform(-7.0, 5.6)))
 			if i % 3:
 				p.ball(pos, rng.uniform(0.04, 0.08), "barnacle", (1, 0.6, 1))
 			else:
 				p.tube([pos, pos + Vector((rng.uniform(-0.1, 0.1), -0.3, 0.05)), pos + Vector((rng.uniform(-0.15, 0.15), -0.6, 0.1))], [0.04, 0.03, 0.0], "algae", 3)
-	for z in (-4.2, -0.2, 3.8):  # travesaños
-		p.box((0, 0.05, z), (8.6, 0.22, 0.3), "steel_dark")
-	# Cubierta de tablones (de -5 a 5 en X, de -5.4 a 5 en Z, superficie a 0.45).
-	p.box((0, 0.24, -0.2), (9.8, 0.16, 10.2), "wood_dark")
-	w = 10 / 12
-	for i in range(12):
-		p.box((-5 + w * (i + 0.5), 0.38, -0.2), (w - 0.05, 0.14, 10.4), rng.choice(["wood", "wood", "wood_light", "wood_dark"]))
-	for z in (5.0, -5.4):
-		p.box((0, 0.42, z), (10.1, 0.12, 0.14), "white_dark")
-	# Barandillas.
-	for x in (-4.9, 4.9):
-		for z in np.linspace(-5.2, 4.8, 8):
-			p.cyl((x, 0.45, z), (x, 1.25, z), 0.035, color="steel", sides=6)
-		p.cyl((x, 1.25, -5.25), (x, 1.25, 4.85), 0.03, color="steel", sides=6)
-		p.cyl((x, 0.85, -5.25), (x, 0.85, 4.85), 0.02, color="steel", sides=6)
-	# Cabina (x -3..3, y 0.45..3.05, z -5.2..-2.0).
-	p.box((0, 1.75, -3.6), (6, 2.6, 3.2), "white")
-	p.box((0, 0.6, -3.6), (6.04, 0.3, 3.24), "steel_dark")
-	for x in (-3, 3):
-		for z in (-5.2, -2.0):
-			p.box((x, 1.75, z), (0.14, 2.6, 0.14), "white_dark")
-	for x in (-2.0, 2.0):  # ventanas delanteras
-		p.box((x, 2.1, -1.99), (1.45, 0.85, 0.06), "white_dark")
-		p.box((x, 2.1, -1.96), (1.3, 0.7, 0.04), "window")
-		p.box((x, 2.1, -1.935), (0.05, 0.7, 0.03), "white_dark")
-	for x, z in ((-3, -2.8), (-3, -4.4), (3, -4.6), (0, -5.2)):  # ojos de buey
-		out = Vector((1 if x > 0 else -1, 0, 0)) if x else Vector((0, 0, -1))
-		c = Vector((x, 2.1, z))
-		p.cyl(c - out * 0.02, c + out * 0.05, 0.3, color="brass", sides=10)
-		p.cyl(c, c + out * 0.07, 0.23, color="window", sides=10)
-	p.box((3.02, 1.4, -3.6), (0.06, 1.9, 0.9), "wood_dark")  # puerta lateral
-	p.cyl((3.03, 1.95, -3.6), (3.08, 1.95, -3.6), 0.15, color="window", sides=8)
-	p.ball((3.08, 1.35, -3.3), 0.04, "brass")
-	p.prism([(-5.55, 3.0), (-1.65, 3.0), (-1.65, 3.14), (-3.6, 3.9), (-5.55, 3.14)], -3.3, 3.3, "roof")  # tejado a dos aguas
-	p.cyl((-1.8, 3.3, -4.6), (-1.8, 4.4, -4.6), 0.16, color="steel_dark", sides=8)  # chimenea
-	p.cyl((-1.8, 4.4, -4.6), (-1.8, 4.5, -4.6), 0.22, 0.18, "black", 8)
-	p.ring((-3.1, 1.5, -3.6), 0.32, 0.08, lambda i: "buoy_red" if (i // 3) % 2 == 0 else "white", (1, 0, 0))  # salvavidas
-	# Terminal de mejoras delante de la cabina.
-	p.box((0, 0.95, -1.72), (1.3, 1.0, 0.46), "steel_dark")
-	p.box((0, 0.52, -1.48), (1.34, 0.1, 0.04), "orange")
-	p.box((0, 1.45, -1.45), (1.4, 0.06, 0.45), "black")
+	for z in (-7.2, -3.6, 0.0, 3.6):  # travesaños
+		p.box((0, 0.05, z), (10.8, 0.22, 0.3), "steel_dark")
+	# Cubierta de tablones.
+	p.box((0, 0.24, -1.15), (11.8, 0.16, 14.1), "wood_dark")
+	w = 12 / 14
+	for i in range(14):
+		p.box((-6 + w * (i + 0.5), 0.38, -1.15), (w - 0.05, 0.14, 14.3), rng.choice(["wood", "wood", "wood_light", "wood_dark"]))
+	for z in (6.0, -8.3):
+		p.box((0, 0.42, z), (12.1, 0.12, 0.14), "white_dark")
+	# Barandillas: costados enteros, proa con huecos para la escalerilla (x ±0.7) y la lancha (x 2.4..3.6), popa a los lados de la caseta.
+	def rail(a, b, posts):
+		a, b = Vector(a), Vector(b)
+		for t in np.linspace(0, 1, posts):
+			q = a.lerp(b, t)
+			p.cyl((q.x, DECK, q.z), (q.x, 1.25, q.z), 0.035, color="steel", sides=6)
+		for y, r in ((1.25, 0.03), (0.85, 0.02)):
+			p.cyl((a.x, y, a.z), (b.x, y, b.z), r, color="steel", sides=6)
+	for x in (-5.9, 5.9):
+		rail((x, 0, -8.2), (x, 0, 5.9), 11)
+	rail((-5.9, 0, 5.9), (-0.7, 0, 5.9), 5)
+	rail((0.7, 0, 5.9), (2.4, 0, 5.9), 2)
+	rail((3.6, 0, 5.9), (5.9, 0, 5.9), 3)
+	rail((-5.9, 0, -8.2), (-4.0, 0, -8.2), 2)
+	rail((4.0, 0, -8.2), (5.9, 0, -8.2), 2)
+	# Caseta: paredes finas para que se vea por dentro y por fuera.
+	H = 2.55  # alto de las paredes sobre la cubierta
+	yc = DECK + H / 2
+	p.box((0, yc, -7.925), (8.0, H, 0.15), "white")  # popa
+	p.box((-3.925, yc, -5.25), (0.15, H, 5.5), "white")  # izquierda
+	p.box((3.925, yc, -5.25), (0.15, H, 5.5), "white")  # derecha
+	p.box((-2.275, yc, -2.575), (3.45, H, 0.15), "white")  # proa, a los lados de la puerta
+	p.box((2.275, yc, -2.575), (3.45, H, 0.15), "white")
+	p.box((0, DECK + 2.1 + (H - 2.1) / 2, -2.575), (1.1, H - 2.1, 0.15), "white")  # dintel
+	for x in (-0.6, 0.6):  # marco de la puerta
+		p.box((x, DECK + 1.08, -2.575), (0.1, 2.16, 0.2), "wood_dark")
+	p.box((0, DECK + 2.14, -2.575), (1.3, 0.1, 0.2), "wood_dark")
+	for x in (-4, 4):  # esquinas y zócalo de acero por fuera
+		for z in (-8.0, -2.5):
+			p.box((x, yc, z), (0.16, H, 0.16), "white_dark")
+	for x, z, sx, sz in ((0, -8.01, 8.04, 0.02), (0, -2.49, 8.04, 0.02), (-4.01, -5.25, 0.02, 5.54), (4.01, -5.25, 0.02, 5.54)):
+		p.box((x, DECK + 0.15, z), (sx, 0.3, sz), "steel_dark")
+	p.box((0, DECK + H - 0.05, -5.25), (7.7, 0.1, 5.2), "wood_light")  # techo por dentro
+	for z in (-7.2, -5.9, -4.6, -3.3):
+		p.box((0, DECK + H - 0.16, z), (7.7, 0.12, 0.14), "wood_dark")  # vigas
+	wall_window(p, (-1.3, DECK + 2.0, -7.925), (0.9, 0.5), "z")
+	wall_window(p, (1.3, DECK + 2.0, -7.925), (0.9, 0.5), "z")
+	wall_window(p, (-2.4, DECK + 1.75, -2.575), (1.0, 0.6), "z")
+	wall_window(p, (2.4, DECK + 1.85, -2.575), (1.0, 0.5), "z")
+	wall_window(p, (-3.925, DECK + 1.75, -3.7), (0.8, 0.6), "x")
+	for z in (-6.6, -4.4):  # ojos de buey a estribor, sobre el laboratorio
+		c = Vector((3.925, DECK + 2.05, z))
+		p.cyl(c - Vector((0.11, 0, 0)), c + Vector((0.11, 0, 0)), 0.26, color="brass", sides=10)
+		p.cyl(c - Vector((0.12, 0, 0)), c + Vector((0.12, 0, 0)), 0.2, color="pane", sides=10)
+	p.prism([(-8.35, DECK + H), (-2.15, DECK + H), (-2.15, DECK + H + 0.14), (-5.25, DECK + H + 1.0), (-8.35, DECK + H + 0.14)], -4.3, 4.3, "roof")
+	p.cyl((-2.6, 3.4, -6.9), (-2.6, 4.3, -6.9), 0.14, color="steel_dark", sides=8)  # chimenea
+	p.cyl((-2.6, 4.3, -6.9), (-2.6, 4.4, -6.9), 0.2, 0.16, "black", 8)
+	p.ring((-3.3, DECK + 1.2, -2.47), 0.3, 0.075, lambda i: "buoy_red" if (i // 3) % 2 == 0 else "white", (0, 0, 1))  # salvavidas
+	p.box((0, DECK + 2.45, -2.35), (0.5, 0.18, 0.3), "steel_dark")  # foco sobre la puerta
+	p.box((0, DECK + 2.4, -2.2), (0.42, 0.12, 0.02), "headlight")
+	# Mástil sobre el tejado con radar, verga con luces, banderín y baliza enjaulada; antena.
+	mx, mz, my = 2.6, -5.25, DECK + H + 1.0
+	p.cyl((mx, my - 0.2, mz), (mx, my + 6.0, mz), 0.09, 0.06, "steel", 8)
+	p.cyl((mx - 0.8, my + 4.4, mz), (mx + 0.8, my + 4.4, mz), 0.04, color="steel", sides=6)
+	for x in (mx - 0.8, mx + 0.8):
+		p.ball((x, my + 4.4, mz), 0.07, "window")
+	p.box((mx, my + 4.95, mz), (0.8, 0.08, 0.14), "white_dark")
+	p.box((mx + 0.38, my + 5.45, mz), (0.6, 0.32, 0.02), "orange")
+	p.ball((mx, my + 6.15, mz), 0.22, "beacon")
+	for k in range(4):
+		a = k * math.pi / 2 + math.pi / 4
+		p.cyl((mx + 0.26 * math.cos(a), my + 5.95, mz + 0.26 * math.sin(a)), (mx + 0.26 * math.cos(a), my + 6.4, mz + 0.26 * math.sin(a)), 0.012, color="steel_dark", sides=4)
+	p.cyl((mx, my + 6.4, mz), (mx, my + 6.46, mz), 0.29, color="steel_dark", sides=8)
+	p.cyl((-1.8, my - 0.2, mz), (-1.8, my + 2.6, mz), 0.035, 0.015, "steel_dark", 6)
+	p.ball((-1.8, my + 2.65, mz), 0.06, "red_light")
+
+	# ---- Interior
+	p.box((0, DECK + 0.006, -5.2), (2.8, 0.012, 2.0), "rug")  # alfombra bajo la mesa del mapa
+	# Terminal contra la pared de proa, a la izquierda: mueble, teclado, monitor que mira hacia dentro (-Z) y taburete.
+	p.box((-2.4, DECK + 0.38, -2.975), (1.5, 0.76, 0.6), "steel_dark")
+	p.box((-2.4, DECK + 0.79, -2.975), (1.6, 0.06, 0.65), "black")
+	p.box((-2.4, DECK + 0.55, -3.28), (1.4, 0.06, 0.02), "orange")
+	p.box((-2.4, DECK + 0.83, -3.12), (0.72, 0.03, 0.22), "steel_dark")
 	for i in range(6):
 		for j in range(2):
-			p.box((-0.45 + 0.18 * i, 1.495, -1.52 + 0.14 * j), (0.13, 0.03, 0.1), "screen" if (i, j) in ((5, 1), (0, 0)) else rng.choice(["steel", "steel", "orange"]))
-	p.box((0, 1.85, -1.78), (1.4, 0.8, 0.36), "steel_dark", (-8, 0, 0))
-	p.box((0, 1.878, -1.582), (1.1, 0.62, 0.04), "screen", (-8, 0, 0))
-	p.ball((0.58, 2.3, -1.84), 0.05, "red_light")
-	# Muelle de entrega: postes con franjas ámbar, viga con luces, gancho y escalerilla al agua.
+			p.box((-2.65 + 0.1 * i, DECK + 0.855, -3.18 + 0.1 * j), (0.08, 0.02, 0.07), "screen" if (i, j) in ((5, 1), (0, 0)) else rng.choice(["steel", "steel", "orange"]))
+	p.box((-2.4, DECK + 1.25, -2.78), (1.15, 0.75, 0.12), "steel_dark", (8, 0, 0))
+	p.box((-2.4, DECK + 1.255, -2.85), (0.98, 0.58, 0.02), "screen", (8, 0, 0))
+	p.ball((-1.9, DECK + 1.58, -2.86), 0.03, "red_light")
+	p.cyl((-2.4, DECK, -3.8), (-2.4, DECK + 0.55, -3.8), 0.04, color="steel", sides=6)
+	p.cyl((-2.4, DECK + 0.55, -3.8), (-2.4, DECK + 0.62, -3.8), 0.22, color="orange", sides=10)
+	p.cyl((-2.4, DECK, -3.8), (-2.4, DECK + 0.03, -3.8), 0.2, color="steel_dark", sides=8)
+	# Estanterías del almacén a la derecha de la puerta: 2 baldas de 5 huecos (las cajas son el módulo "warehouse").
+	for x in (1.62, 3.83):
+		p.box((x, DECK + 0.82, -2.9), (0.04, 1.64, 0.5), "wood_dark")
+	for y in (0.06, 0.83, 1.6):
+		p.box((2.725, DECK + y, -2.9), (2.21, 0.04, 0.5), "wood")
+	p.box((2.725, DECK + 0.82, -2.66), (2.21, 1.64, 0.02), "wood_dark")
+	# Litera contra la pared izquierda, al fondo, con colchón, manta y almohada; estante encima.
+	p.box((-3.4, DECK + 0.22, -6.8), (0.9, 0.44, 2.1), "wood")
+	p.box((-3.4, DECK + 0.5, -6.8), (0.84, 0.12, 2.04), "white")
+	p.box((-3.38, DECK + 0.58, -6.45), (0.88, 0.06, 1.42), "blanket")
+	p.box((-3.4, DECK + 0.6, -7.55), (0.6, 0.12, 0.35), "white_dark")
+	p.box((-3.4, DECK + 0.6, -5.78), (0.94, 0.5, 0.06), "wood_dark")  # pie de la litera
+	p.box((-3.78, DECK + 1.45, -6.8), (0.2, 0.04, 1.6), "wood_dark")
+	for z, c in ((-7.3, "crate_blue"), (-7.0, "orange"), (-6.4, "brass")):
+		p.box((-3.76, DECK + 1.55, z), (0.14, 0.16, 0.1), c)
+	# Tablón de corcho en la pared izquierda (las hojas son note_paper).
+	p.box((-3.83, DECK + 1.25, -4.95), (0.04, 0.82, 1.14), "wood_dark")
+	p.box((-3.81, DECK + 1.25, -4.95), (0.04, 0.72, 1.04), "cork")
+	# Mesa del mapa en el centro con la carta de los anillos (los puntos de las boyas los pone station.gd).
+	p.box((0, DECK + 0.82, -5.2), (1.6, 0.06, 1.0), "wood")
+	for x in (-0.7, 0.7):
+		for z in (-5.62, -4.78):
+			p.box((x, DECK + 0.4, z), (0.08, 0.8, 0.08), "wood_dark")
+	p.cyl((0, DECK + 0.85, -5.2), (0, DECK + 0.856, -5.2), 0.46, color="map_sea", sides=24)
+	for r in (0.055, 0.117, 0.18, 0.243, 0.305, 0.383, 0.455):  # bordes de los anillos (110, 235... 900 m a escala)
+		p.ring((0, DECK + 0.858, -5.2), r, 0.004, "map_land", (0, 1, 0), 24, 3)
+	p.box((0, DECK + 0.865, -5.2), (0.03, 0.012, 0.03), "orange")
+	p.cyl((0.6, DECK + 0.85, -5.5), (0.6, DECK + 0.95, -5.5), 0.05, color="brass", sides=6)  # compás
+	# Farol del techo.
+	p.cyl((0, DECK + H - 0.1, -5.2), (0, DECK + 2.2, -5.2), 0.01, color="chain", sides=3)
+	p.cyl((0, DECK + 2.2, -5.2), (0, DECK + 2.25, -5.2), 0.16, 0.08, "brass", 8)
+	p.ball((0, DECK + 2.05, -5.2), 0.12, "window")
+	p.cyl((0, DECK + 1.9, -5.2), (0, DECK + 1.93, -5.2), 0.12, color="brass", sides=8)
+	# Perchero junto a la puerta con un gorro.
+	p.cyl((0.9, DECK, -3.0), (0.9, DECK + 1.7, -3.0), 0.03, color="wood_dark", sides=6)
+	p.ball((0.9, DECK + 1.72, -3.0), 0.12, "orange", (1, 0.6, 1))
+
+	# ---- Cubierta y muelle de proa
+	# Soporte del vehículo (el scooter o el minisubmarino comprado va encima).
+	for z in (0.9, 2.1):
+		p.box((-3.5, DECK + 0.2, z), (0.9, 0.4, 0.12), "steel_dark")
+		p.box((-3.5, DECK + 0.42, z), (0.6, 0.06, 0.16), "tire")
+	p.box((-3.5, DECK + 0.03, 1.5), (1.4, 0.06, 1.6), "steel_dark")
+	# Postes de entrega con franjas ámbar, viga con luces y gancho.
 	for x in (-1.4, 1.4):
-		p.box((x, 1.85, 4.7), (0.2, 2.8, 0.2), "black")
+		p.box((x, 1.85, 5.75), (0.2, 2.8, 0.2), "black")
 		for i in range(5):
-			p.box((x, 0.75 + 0.55 * i, 4.7), (0.22, 0.25, 0.22), "amber")
-	p.box((0, 3.3, 4.7), (3.3, 0.26, 0.26), "black")
+			p.box((x, 0.75 + 0.55 * i, 5.75), (0.22, 0.25, 0.22), "amber")
+	p.box((0, 3.3, 5.75), (3.3, 0.26, 0.26), "black")
 	for i in range(5):
-		p.ball((-1.0 + 0.5 * i, 3.15, 4.7), 0.06, "amber")
-	p.cyl((0, 3.17, 4.7), (0, 2.5, 4.7), 0.015, color="rope", sides=4)
-	p.box((0, 2.45, 4.7), (0.1, 0.14, 0.07), "orange")
-	p.tube([(0, 2.38, 4.7), (0, 2.24, 4.7), (0.06, 2.17, 4.7), (0.11, 2.23, 4.7)], 0.02, "steel", 4)
+		p.ball((-1.0 + 0.5 * i, 3.15, 5.75), 0.06, "amber")
+	p.cyl((0, 3.17, 5.75), (0, 2.5, 5.75), 0.015, color="rope", sides=4)
+	p.box((0, 2.45, 5.75), (0.1, 0.14, 0.07), "orange")
+	p.tube([(0, 2.38, 5.75), (0, 2.24, 5.75), (0.06, 2.17, 5.75), (0.11, 2.23, 5.75)], 0.02, "steel", 4)
+	# Escalerilla al agua.
 	for x in (-0.35, 0.35):
-		p.tube([(x, 1.15, 4.85), (x, 1.2, 5.05), (x, 0.45, 5.15), (x, -1.9, 5.35)], 0.03, "steel", 6)
+		p.tube([(x, 1.15, 5.85), (x, 1.22, 6.02), (x, 0.45, 6.12), (x, -1.9, 6.32)], 0.03, "steel", 6)
 	for i in range(7):
 		y = 0.25 - 0.33 * i
-		z = 5.15 + (0.45 - y) * 0.2 / 2.35  # sobre los largueros inclinados
+		z = 6.12 + (0.45 - y) * 0.2 / 2.35
 		p.cyl((-0.35, y, z), (0.35, y, z), 0.022, color="steel", sides=5)
 	# Cajón de entrega: caja azul abierta con hielo y peces.
 	cx, cz = -3.0, 4.2
@@ -424,29 +530,19 @@ def station():
 	p.box((cx, 0.98, cz), (2.08, 0.08, 0.88), "ice")
 	for i in range(5):
 		p.ball((cx - 0.75 + 0.37 * i, 1.05, cz + rng.uniform(-0.2, 0.2)), 0.2, "fish_silver", (1.3, 0.3, 0.45), 1, (0, rng.uniform(-40, 40), 0))
-	# Mástil con radar, verga con luces, banderín y baliza enjaulada; antena.
-	p.cyl((2.4, 3.0, -4.2), (2.4, 9.2, -4.2), 0.09, 0.06, "steel", 8)
-	p.cyl((1.6, 7.6, -4.2), (3.2, 7.6, -4.2), 0.04, color="steel", sides=6)
-	for x in (1.6, 3.2):
-		p.ball((x, 7.6, -4.2), 0.07, "window")
-	p.box((2.4, 8.15, -4.2), (0.8, 0.08, 0.14), "white_dark")
-	p.box((2.78, 8.65, -4.2), (0.6, 0.32, 0.02), "orange")
-	p.ball((2.4, 9.35, -4.2), 0.22, "beacon")
-	for k in range(4):
-		a = k * math.pi / 2 + math.pi / 4
-		p.cyl((2.4 + 0.26 * math.cos(a), 9.15, -4.2 + 0.26 * math.sin(a)), (2.4 + 0.26 * math.cos(a), 9.6, -4.2 + 0.26 * math.sin(a)), 0.012, color="steel_dark", sides=4)
-	p.cyl((2.4, 9.6, -4.2), (2.4, 9.66, -4.2), 0.29, color="steel_dark", sides=8)
-	p.cyl((-2.2, 3.0, -4.2), (-2.2, 5.6, -4.2), 0.035, 0.015, "steel_dark", 6)
-	p.ball((-2.2, 5.65, -4.2), 0.06, "red_light")
-	# Defensas, cabos y barriles.
-	for x in (-5.15, 5.15):
-		for z in (-3.0, 0.5, 3.5):
-			p.ring((x, 0.15, z), 0.22, 0.09, "tire", (1, 0, 0), 10, 5)
-			p.cyl((x * 0.955, 0.38, z), (x * 0.955, 0.85, z), 0.015, color="rope", sides=4)
+	# Bolardo y cabo de la lancha; barriles; rollos de cabo.
+	p.cyl((2.2, DECK, 5.6), (2.2, DECK + 0.35, 5.6), 0.09, color="black", sides=8)
+	p.cyl((2.2, DECK + 0.35, 5.6), (2.2, DECK + 0.4, 5.6), 0.13, color="black", sides=8)
+	p.tube([(2.2, DECK + 0.3, 5.6), (2.3, DECK + 0.2, 6.1), (2.2, 0.35, 6.9), (2.1, 0.45, 7.0)], 0.02, "rope", 4)
+	for z, col in ((3.5, "crate_blue"), (4.15, "orange")):
+		p.lathe([(0, DECK), (0.27, DECK), (0.31, DECK + 0.15), (0.31, DECK + 0.55), (0.27, DECK + 0.7), (0, DECK + 0.7)], [col, "steel_dark", col, "steel_dark", col], 10, Matrix.Translation((4.1, 0, z)))
 	for k, rr in enumerate((0.32, 0.24)):
-		p.ring((-4.1, 0.5 + 0.08 * k, -4.6), rr, 0.06, "rope", (0, 1, 0), 12, 5)
-	for z, col in ((-4.6, "crate_blue"), (-3.85, "orange")):
-		p.lathe([(0, 0.45), (0.27, 0.45), (0.31, 0.6), (0.31, 1.0), (0.27, 1.15), (0, 1.15)], [col, "steel_dark", col, "steel_dark", col], 10, Matrix.Translation((4.15, 0, z)))
+		p.ring((4.9, 0.5 + 0.08 * k, -7.4), rr, 0.06, "rope", (0, 1, 0), 12, 5)
+	# Defensas en los costados.
+	for x in (-6.15, 6.15):
+		for z in (-6.0, -2.0, 2.0):
+			p.ring((x, 0.15, z), 0.22, 0.09, "tire", (1, 0, 0), 10, 5)
+			p.cyl((x * 0.96, 0.38, z), (x * 0.96, 0.85, z), 0.015, color="rope", sides=4)
 	# Cadena luminosa hasta el fondo (19 m), eslabones alternos.
 	link = [(0, 0.17), (0.07, 0.12), (0.07, -0.12), (0, -0.17), (-0.07, -0.12), (-0.07, 0.12)]
 	for i in range(73):
@@ -456,42 +552,108 @@ def station():
 	return p.build()
 
 
-# Módulos de la estación: origen en la cubierta (y = 0), mismas medidas que sus colisiones en station.gd.
+def station_door():  # hoja de la puerta: origen en la bisagra (abajo), se extiende hacia +X; station.gd la gira
+	p = Prop("station_door", 13)
+	p.box((0.55, 1.05, 0), (1.08, 2.08, 0.06), "wood_dark")
+	for y in (0.45, 1.05, 1.7):
+		p.box((0.55, y, 0), (0.98, 0.08, 0.075), "wood")
+	for s in (-1, 1):
+		c = Vector((0.55, 1.45, 0.035 * s))
+		p.cyl(c, c + Vector((0, 0, 0.02 * s)), 0.17, color="brass", sides=10)
+		p.cyl(c, c + Vector((0, 0, 0.025 * s)), 0.13, color="pane", sides=10)
+		p.ball((0.95, 1.0, 0.05 * s), 0.04, "brass")
+	return p.build()
 
-def aquarium():
+
+def lancha():  # bote de 3 m con fueraborda; origen en la línea de flotación, proa hacia -Z
+	p = Prop("lancha", 14)
+	p.box((0, -0.1, 0.15), (1.1, 0.1, 2.5), "white")
+	for s in (-1, 1):
+		p.box((0.58 * s, 0.17, 0.15), (0.08, 0.55, 2.5), "white")
+		p.box((0.625 * s, 0.3, 0.15), (0.01, 0.08, 2.5), "orange")
+		p.box((0.58 * s, 0.46, 0.15), (0.12, 0.04, 2.5), "wood_dark")
+	p.box((0, 0.17, 1.38), (1.24, 0.55, 0.08), "white")
+	p.prism([(-1.1, -0.15), (-1.1, 0.48), (-1.75, 0.52)], -0.62, 0.62, "white")
+	p.box((0, -0.03, 0.15), (1.0, 0.04, 2.4), "wood")
+	for z in (-0.45, 0.65):
+		p.box((0, 0.25, z), (1.1, 0.05, 0.26), "wood")
+	p.box((0, 0.55, 1.55), (0.3, 0.36, 0.34), "black")  # fueraborda
+	p.box((0, 0.75, 1.55), (0.32, 0.06, 0.36), "orange")
+	p.cyl((0, 0.4, 1.6), (0, -0.4, 1.6), 0.04, color="black", sides=6)
+	p.box((0, -0.42, 1.66), (0.04, 0.18, 0.14), "steel_dark")
+	p.tube([(0, 0.6, 1.4), (0, 0.62, 1.05)], 0.02, "steel", 4)  # caña
+	p.ring((0, 0.45, -1.6), 0.06, 0.015, "steel", (1, 0, 0), 8, 3)
+	return p.build()
+
+
+def note_paper():  # hoja del diario clavada al corcho: mira a +X, origen en la superficie
+	p = Prop("note_paper", 15)
+	p.box((0.003, 0, 0), (0.006, 0.26, 0.19), "paper")
+	for k in range(5):
+		p.box((0.0065, 0.07 - 0.035 * k, -0.01), (0.002, 0.008, 0.13 if k % 2 else 0.15), "ink")
+	p.ball((0.012, 0.1, 0), 0.012, "red_light")
+	return p.build()
+
+
+# Módulos de la estación, un tramo por nivel; origen en el suelo de la caseta.
+
+def aquarium():  # tramo de tanque de 1.5 m contra la pared de popa; el frente abierto mira a +Z (los peces van dentro)
 	p = Prop("aquarium", 8)
-	p.box((0, 0.06, 0), (1.04, 0.12, 0.84), "steel_dark")
-	p.box((0, 0.43, 0), (0.94, 0.62, 0.74), "water")
-	p.box((0, 0.18, 0), (0.95, 0.1, 0.752), "sand")
-	p.frame((0, 0.43, 0), (0.96, 0.64, 0.76), 0.035, "steel_dark")
-	for x, y, c in ((-0.2, 0.45, "orange"), (0.15, 0.55, "fish_silver"), (0.25, 0.35, "trap")):
-		for s in (-1, 1):
-			p.ball((x, y, s * 0.375), 0.06, c, (1.4, 0.7, 0.3))
-			p.cyl((x + 0.08, y, s * 0.375), (x + 0.14, y, s * 0.375), 0.04, 0.0, c, 3)
-	for x in (-0.32, -0.25, 0.3):
-		p.cyl((x, 0.22, 0.3), (x + 0.03, 0.5, 0.33), 0.04, 0.0, "plant", 4)
+	p.box((0, 0.35, 0), (1.5, 0.7, 0.55), "wood_dark")
+	p.box((0, 0.36, 0.276), (1.36, 0.56, 0.01), "wood")
+	p.box((0, 1.15, -0.25), (1.46, 0.86, 0.04), "water")  # fondo
+	for x in (-0.73, 0.73):
+		p.box((x, 1.15, 0), (0.04, 0.86, 0.5), "water")
+	p.box((0, 0.75, 0), (1.46, 0.08, 0.5), "sand")
+	p.frame((0, 1.15, 0), (1.5, 0.9, 0.54), 0.03, "steel_dark")
+	p.box((0, 1.62, 0), (1.5, 0.05, 0.54), "steel_dark")
+	rng = random.Random(8)
+	for i in range(5):
+		x = rng.uniform(-0.6, 0.6)
+		p.cyl((x, 0.79, -0.15), (x + rng.uniform(-0.05, 0.05), 0.79 + rng.uniform(0.2, 0.5), -0.17), 0.035, 0.0, "plant", 4)
+	p.lump((0.35, 0.85, -0.1), (0.25, 0.15, 0.18), "rock")
+	p.ball((-0.3, 0.8, 0.05), 0.07, "clam", (1, 0.5, 1))
 	return p.build()
 
 
-def lab():
+def lab():  # tramo de banco de 1.2 m a lo largo de Z contra la pared de estribor; el frente mira a -X
 	p = Prop("lab", 9)
-	p.box((0, 0.35, 0), (1.2, 0.7, 0.9), "lab")
-	p.box((0, 0.72, 0), (1.26, 0.05, 0.96), "white_dark")
-	for y in (0.2, 0.48):
-		p.box((-0.3, y, 0.455), (0.5, 0.22, 0.02), "steel_dark")
-		p.box((-0.3, y, 0.47), (0.12, 0.03, 0.02), "brass")
-	p.cyl((0, 0.74, 0), (0, 0.84, 0), 0.17, color="steel_dark", sides=8)
-	p.cyl((0, 0.84, 0), (0, 1.74, 0), 0.125, color="liquid", sides=8)
-	for k in range(4):
-		a = k * math.pi / 2
-		p.cyl((0.14 * math.cos(a), 0.84, 0.14 * math.sin(a)), (0.14 * math.cos(a), 1.74, 0.14 * math.sin(a)), 0.012, color="steel", sides=4)
-	p.cyl((0, 1.74, 0), (0, 1.82, 0), 0.17, color="steel_dark", sides=8)
-	p.tube([(0.1, 1.8, 0), (0.42, 1.88, 0), (0.48, 0.75, 0.1)], 0.02, "steel", 4)
-	p.cyl((0.4, 0.75, -0.25), (0.4, 0.95, -0.25), 0.06, 0.0, "glass", 6)  # matraz
+	p.box((0, 0.42, 0), (0.7, 0.84, 1.2), "lab")
+	p.box((0, 0.87, 0), (0.74, 0.05, 1.24), "white_dark")
+	for z in (-0.3, 0.3):
+		for y in (0.25, 0.6):
+			p.box((-0.355, y, z), (0.02, 0.26, 0.5), "steel_dark")
+			p.box((-0.37, y, z), (0.02, 0.03, 0.12), "brass")
+	p.cyl((0.1, 0.9, -0.3), (0.1, 0.96, -0.3), 0.14, color="steel_dark", sides=8)  # cultivo luminoso
+	p.cyl((0.1, 0.96, -0.3), (0.1, 1.38, -0.3), 0.1, color="liquid", sides=8)
+	p.cyl((0.1, 1.38, -0.3), (0.1, 1.42, -0.3), 0.14, color="steel_dark", sides=8)
+	p.box((0.05, 0.95, 0.25), (0.18, 0.06, 0.22), "black")  # microscopio
+	p.cyl((0.05, 0.98, 0.25), (0.05, 1.25, 0.25), 0.03, color="black", sides=6)
+	p.cyl((0.05, 1.25, 0.25), (-0.05, 1.32, 0.25), 0.025, color="steel", sides=6)
+	for z, c in ((0.0, "glass"), (0.1, "liquid"), (-0.08, "glass")):
+		p.cyl((-0.15, 0.895, z), (-0.15, 1.05, z), 0.04, 0.0 if c == "glass" else 0.03, c, 6)
 	return p.build()
 
 
-def traps():
+def warehouse():  # una caja del almacén para un hueco de las estanterías (origen en la balda)
+	p = Prop("warehouse", 11)
+	p.box((0, 0.17, 0), (0.38, 0.34, 0.36), "wood")
+	p.frame((0, 0.17, 0), (0.38, 0.34, 0.36), 0.025, "wood_dark")
+	p.box((0, 0.2, 0.185), (0.18, 0.08, 0.01), "white_dark")
+	p.ball((0.02, 0.42, -0.02), 0.13, "rope", (1.1, 0.5, 0.8))  # saco encima
+	return p.build()
+
+
+def trophy():  # placa de trofeo en la pared: mira a -X, origen en la pared; el pez va delante
+	p = Prop("trophy", 12)
+	p.box((-0.03, 0, 0), (0.06, 0.42, 0.56), "wood_dark")
+	p.box((-0.065, 0, 0), (0.02, 0.36, 0.5), "wood")
+	p.box((-0.08, -0.15, 0), (0.01, 0.06, 0.2), "brass")
+	p.cyl((-0.06, 0.0, 0), (-0.12, 0.0, 0), 0.02, color="brass", sides=6)
+	return p.build()
+
+
+def traps():  # nasa colgada por fuera de la borda: origen abajo, el cabo y la boya arriba
 	p = Prop("traps", 10)
 	for y in (0.05, 0.4, 0.75):
 		p.ring((0, y, 0), 0.22, 0.02, "trap", (0, 1, 0), 10, 4)
@@ -500,28 +662,8 @@ def traps():
 		p.cyl((0.22 * math.cos(a), 0.05, 0.22 * math.sin(a)), (0.22 * math.cos(a), 0.75, 0.22 * math.sin(a)), 0.012, color="net", sides=3)
 	p.lathe([(0.22, 0.75), (0.09, 0.6)], "net", 8)  # boca en embudo
 	p.lathe([(0, 0.02), (0.22, 0.02)], "net", 8)
-	p.tube([(0.2, 0.75, 0), (0.28, 0.95, 0.05), (0.2, 1.05, 0.1)], 0.01, "rope", 3)
-	p.ball((0.2, 1.08, 0.1), 0.09, "orange")
-	return p.build()
-
-
-def warehouse():
-	p = Prop("warehouse", 11)
-	p.box((0, 0.4, 0), (1.1, 0.8, 0.9), "wood")
-	p.frame((0, 0.4, 0), (1.1, 0.8, 0.9), 0.07, "wood_dark")
-	for s in (-1, 1):
-		p.box((0, 0.4, s * 0.46), (1.15, 0.08, 0.03), "wood_dark", (0, 0, 34))
-	p.box((0, 0.55, -0.475), (0.5, 0.22, 0.02), "white_dark")
-	p.ball((0.2, 0.86, 0.1), 0.22, "rope", (1.1, 0.45, 0.8))  # saco encima
-	return p.build()
-
-
-def trophy():  # peana: el pez del trofeo va encima, a 0.95 m
-	p = Prop("trophy", 12)
-	p.cyl((0, 0, 0), (0, 0.06, 0), 0.16, color="wood_dark", sides=8)
-	p.cyl((0, 0.06, 0), (0, 0.78, 0), 0.03, color="brass", sides=6)
-	p.box((0, 0.8, 0), (0.5, 0.05, 0.16), "wood")
-	p.box((0, 0.6, 0.032), (0.14, 0.06, 0.01), "brass")
+	p.tube([(0, 0.75, 0), (-0.05, 1.2, 0), (-0.35, 1.45, 0)], 0.012, "rope", 3)
+	p.ball((0.2, 0.9, 0.1), 0.09, "orange")
 	return p.build()
 
 
@@ -1458,7 +1600,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, station_door, lancha, note_paper, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True

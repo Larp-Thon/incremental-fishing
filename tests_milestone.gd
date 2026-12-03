@@ -839,6 +839,7 @@ func run() -> void:
 		arms._process(0.016)
 		check(arms.turn.length() < 1.0, "after %s the turn speed has no spike (%.1f rad/s)" % [jump, arms.turn.length()])
 	main.playing = true
+	await milestone_14(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -848,3 +849,39 @@ func run() -> void:
 	print("Milestone integration: %d failures" % failures)
 	quit(failures)
 
+
+
+# --- Milestone 14: la estación por dentro ---
+func milestone_14(main) -> void:
+	var S = main.station
+	check(S.walk_limit(Vector2(-1.6, -4.2), true).distance_to(Vector2(-1.6, -4.2)) < 0.01, "free floor inside the cabin stays put")
+	check(S.walk_limit(Vector2(-3.7, -5), true).x >= -3.85 + S.FOOT - 0.01, "the cabin wall stops the diver")
+	var blocked: Vector2 = S.walk_limit(Vector2(0, -2.55), false)
+	check(blocked.y > -2.5 + S.FOOT - 0.01 or blocked.y < -2.65 - S.FOOT + 0.01, "a closed door blocks the doorway")
+	check(S.walk_limit(Vector2(0, -2.55), true).distance_to(Vector2(0, -2.55)) < 0.01, "an open door lets the diver through")
+	check(S.walk_limit(Vector2(7, 0), true).x <= 5.551, "the railing keeps the diver aboard")
+	check(S.walk_limit(Vector2(0, 5.75), true).y > 5.6, "the ladder gap reaches the bow")
+	check(S.walk_limit(Vector2(2, 5.75), true).y <= 5.551, "the bow railing holds away from the ladder")
+	check(S.edge(Vector2(5.3, 0)) == Vector2.RIGHT and S.edge(Vector2(0, -5)) == Vector2.ZERO, "edges only outside the cabin")
+	check(S.inside(Vector2(0, -5)) and not S.inside(Vector2(0, 2)), "inside the cabin")
+	for p in [S.TERMINAL, S.BUNK, Vector2(0, -4.0), S.LANCHA, Vector2(0, 5.4)]:
+		check(S.walk_limit(p, true).distance_to(p) < 0.01, "stand point %s is walkable" % p)
+	main.upgrades.aquarium.level = 3
+	main.upgrades.lab.level = 3
+	main.upgrades.bag.level = 10
+	main.upgrades.traps.level = 2
+	for id in ["aquarium", "lab", "traps"]:
+		S.add_module(id, main.lvl(id))
+	S.add_module("warehouse", 10)
+	check(S.modules.aquarium == 3 and S.modules.warehouse == 10, "modules grow inside the cabin")
+	S.stock([0, 3, 5])
+	check(S.tank.get_child_count() == 3, "the aquarium shows one fish per delivered species")
+	S.stock([])
+	check(S.tank.get_child_count() == 0, "a new day empties the aquarium")
+	S.show_notes([0, 2, 5])
+	check(S.board.get_child_count() == 3, "the board pins one sheet per read note")
+	var repaired: Array = main.repaired.duplicate()
+	repaired[2] = true
+	S.show_map(repaired)
+	check(S.map_dots[2].get_meta("lit") and not S.map_dots[3].get_meta("lit"), "the chart lights the repaired buoys")
+	check(main.near_station() == (main.player.position.distance_to(S.position) < main.STATION_RADIUS), "station radius")

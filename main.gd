@@ -21,7 +21,7 @@ const NIGHT_SECONDS := 60.0
 const DUSK := 10.0  # segundos que tarda en oscurecer del todo al caer la noche
 const OXYGEN_REFILL := 10.0  # segundos de oxígeno recuperados por segundo en la superficie
 const HOLD_END := 1.2  # segundos manteniendo E en la estación para terminar el día
-const STATION_RADIUS := 7.5
+const STATION_RADIUS := 10.5
 const BUOY_RADIUS := 4.0
 const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zona 1)
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
@@ -312,6 +312,7 @@ func repair_buoy(zone: int) -> void:
 		show_toast(blocker, RED)
 		return
 	buoys.refresh()
+	station.show_map(repaired)
 	sfx.play("pickup")
 	show_toast("%s reparada
 Entrega, termina el día y carga la batería aquí" % post_name(zone), AMBER)
@@ -491,6 +492,8 @@ func _ready() -> void:
 	buoys = preload("res://buoys.gd").new()
 	add_child(buoys)
 	buoys.setup(self)
+	station.show_map(repaired)
+	station.show_notes(notes)
 	create_clock()
 	var hotbar: HBoxContainer = preload("res://hotbar.gd").new()
 	$HUD.add_child(hotbar)
@@ -669,6 +672,7 @@ func start_day(forced := "") -> void:
 	bag_cash.clear()
 	delivered.clear()
 	delivered_cash.clear()
+	station.stock([])
 	hold_use = 0.0
 	day_depth = 0.0
 	day_faints = 0
@@ -787,6 +791,7 @@ func end_day(lost := "") -> void:
 			repaired.fill(false)  # fin de la expedición: las boyas se pierden (al renacer se conservan)
 			start_post = 0
 			buoys.refresh()
+			station.show_map(repaired)
 		expedition_over = true
 	save_game()
 
@@ -816,6 +821,8 @@ func bank_bag() -> int:
 	bag.clear()
 	bag_cash.clear()
 	refresh_bag()
+	if is_inside_tree():  # sin escena (simulador) no hay acuario
+		station.stock(delivered.keys())
 	return earned
 
 
@@ -957,6 +964,7 @@ func collect_note(node: MeshInstance3D) -> void:
 	node.get_meta("beam").queue_free()
 	node.queue_free()
 	notes.append(i)
+	station.show_notes(notes)
 	var text := "%s  (%d/%d)\n%s" % [NOTES[i].title, notes.size(), NOTES.size(), NOTES[i].text]
 	if notes.size() == NOTES.size():
 		# El final del diario debe seguir legible: un solo aviso con la nota y el mensaje de la estación.
