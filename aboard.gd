@@ -114,7 +114,7 @@ func at_door() -> bool:
 
 
 func prompt() -> String:
-	if busy:
+	if busy or lapse >= 0.0:
 		return ""
 	var use: String = main.key_name("use")
 	match state:
@@ -471,6 +471,7 @@ func morning() -> void:
 	player.carried = false
 	player.walking = true
 	main.helmet.lift = 0.5
+	main.helmet.since_exit = main.helmet.DRY_SECONDS  # tras la noche el visor está seco
 	set_hud(false)
 	set_door_amount(0.0)
 	unlock()

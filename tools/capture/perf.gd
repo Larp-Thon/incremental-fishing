@@ -1,7 +1,7 @@
 extends SceneTree
 # Rendimiento por zona, sin vsync: godot --path . --script tools/capture/perf.gd
 # Imprime ms por fotograma (media y peor), FPS, llamadas de dibujo y objetos dibujados mirando hacia fuera del anillo.
-# Además: la estación, la superficie con olas, un paraje y un hito.
+# Además: la estación, la superficie con olas, un paraje, un hito y la caseta por dentro (a pie).
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -12,6 +12,7 @@ func run() -> void:
 	await process_frame
 	print("arranque: %.2f s" % (Time.get_ticks_msec() / 1000.0))  # desde que arranca el motor hasta el primer fotograma
 	main.save_path = "user://capture-save.json"
+	main.start_day()  # sin argumentos la partida empieza en la caseta (milestone 14): aquí, con el día en marcha y peces
 	main.upgrades.lamp.level = 3
 	main.upgrades.suit.level = main.upgrades.suit.max  # sin gasto extra de oxígeno: el buzo no se desmaya a mitad de medida
 	var world = main.world
@@ -20,6 +21,7 @@ func run() -> void:
 	spots.place = [0, garden.angle, garden.frac]
 	var tower: Dictionary = main.ZONE_TABLE[3].landmark
 	spots.landmark = [3, tower.angle, tower.frac]
+	spots.cabin = [0, 0.0, 0.0]  # a pie dentro de la caseta, mirando de la litera a la puerta
 	print("zona      ms_media  ms_peor  fps  draw_calls  objetos")
 	for name in spots:
 		var p: Vector3 = world.at(spots[name][0], spots[name][1], spots[name][2])
@@ -27,6 +29,11 @@ func run() -> void:
 		if name == "surface":  # flotando, mirando las olas hacia el horizonte
 			main.player.position = Vector3(p.x, 0.8, p.z)
 		main.player.rotation_degrees = Vector3(-12, -spots[name][1] + 180.0, 0)
+		if name == "cabin":
+			main.aboard.state = main.aboard.DECK
+			main.player.walking = true
+			main.player.local = Vector3(1.2, main.station.DECK + main.station.EYE, -7.2)
+			main.player.rotation = Vector3(-0.08, atan2(1.2, -4.7), 0.0)
 		for i in 60:  # que se asiente: peces reaparecen junto al buzo, sombras, shaders
 			await process_frame
 		var worst := 0.0
