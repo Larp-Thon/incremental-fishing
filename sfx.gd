@@ -24,6 +24,11 @@ func _ready() -> void:
 	add("thud", 0.25, func(t: float) -> float: return sin(TAU * (95.0 - 120.0 * t) * t) * exp(-t * 16.0) * 0.6 + noise() * exp(-t * 40.0) * 0.25)
 	add("growl", 0.8, func(t: float) -> float: return (signf(sin(TAU * 55.0 * t)) * 0.5 + noise()) * pow(sin(PI * t / 0.8), 2.0) * 0.35)
 	add("breath", 1.9, regulator)
+	# A bordo: la puerta cruje y golpea, pasos en la madera, el chapuzón y el motor de la lancha.
+	add("door", 0.6, func(t: float) -> float: return (sin(TAU * (90.0 + 40.0 * sin(TAU * 7.0 * t)) * t) * 0.16 + noise() * 0.04) * sin(PI * minf(t / 0.4, 1.0)) * float(t < 0.4) + sin(TAU * 75.0 * t) * exp(-maxf(t - 0.4, 0.0) * 30.0) * 0.5 * float(t >= 0.4))
+	add("step", 0.12, func(t: float) -> float: return sin(TAU * (150.0 - 400.0 * t) * t) * exp(-t * 40.0) * 0.35 + noise(0.3) * exp(-t * 60.0) * 0.1)
+	add("splash", 0.7, func(t: float) -> float: return noise(lerpf(0.5, 0.05, t / 0.7)) * exp(-t * 5.0) * 0.4)
+	add("motor", 1.5, func(t: float) -> float: return signf(sin(TAU * 30.0 * t)) * (0.5 + 0.5 * sin(TAU * 3.0 * t)) * pow(sin(PI * t / 1.5), 0.5) * 0.12 + noise() * 0.03)
 	add("heartbeat", 1.2, func(t: float) -> float: return sin(TAU * 50.0 * t) * exp(-t * 14.0) * 0.6 + sin(TAU * 50.0 * (t - 0.3)) * exp(-(t - 0.3) * 14.0) * 0.35 * float(t >= 0.3))
 	add("arrival", 1.6, arrival)
 	add("pad", 3.0, func(t: float) -> float: return (sin(TAU * 220.0 * t) + sin(TAU * 440.0 * t) * 0.3) * pow(sin(PI * t / 3.0), 2.0) * 0.1)

@@ -55,7 +55,7 @@ var migrant := -1  # especie con el doble de ejemplares en una migración
 var fauna: Node3D
 var hunter: Node3D
 var buoys: Node3D
-var start_choice: OptionButton  # "Salir desde": lo crea terminal.gd junto a "Iniciar día N"
+var aboard: Node  # a bordo de la estación: escalerilla, cubierta, caseta, lancha y noche (aboard.gd)
 var clock := 0.0  # segundos transcurridos del día; la noche empieza en DAY_SECONDS
 var night := false
 var clock_label: Label
@@ -492,6 +492,9 @@ func _ready() -> void:
 	buoys = preload("res://buoys.gd").new()
 	add_child(buoys)
 	buoys.setup(self)
+	aboard = preload("res://aboard.gd").new()
+	add_child(aboard)
+	aboard.setup(self)
 	station.show_map(repaired)
 	station.show_notes(notes)
 	create_clock()
@@ -650,7 +653,8 @@ func spawn_fish(nocturnal := false) -> void:
 
 
 # forced: evento impuesto (pruebas y capturas); vacío = sorteo.
-func start_day(forced := "") -> void:
+# at_door: el día empieza al abrir la puerta de la caseta, sin mover al buzo; si no, en el agua en start_point().
+func start_day(forced := "", at_door := false) -> void:
 	sonar_system.clear()
 	damage_cooldown = 0.0
 	tool = 0
@@ -691,10 +695,12 @@ func start_day(forced := "") -> void:
 	refresh_bag()
 	spawn_fish()
 	harpoon.reset()
-	player.position = start_point()
-	player.rotation = Vector3.ZERO
-	player.velocity = Vector3.ZERO
-	settle_view()
+	if not at_door:
+		aboard.reset()
+		player.position = start_point()
+		player.rotation = Vector3.ZERO
+		player.velocity = Vector3.ZERO
+		settle_view()
 	player.locked = false
 	shop.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -861,8 +867,7 @@ func open_terminal() -> void:
 
 func close_terminal() -> void:
 	shop.hide()
-	player.locked = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	aboard.leave_terminal()
 
 
 func start_pressed() -> void:
@@ -1111,8 +1116,7 @@ func refresh_bag() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.echo:
 		return
-	if playing and shop.visible and event.is_action_pressed("terminal"):
-		close_terminal()
+	if aboard.handle(event):
 		return
 	if not playing or player.locked:  # la pantalla del sonar bloquea el resto del equipo
 		return
@@ -1134,13 +1138,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			deliver()
 		elif near_buoy() > 0:
 			repair_buoy(near_buoy())
-	if near_station() and event.is_action_pressed("terminal"):
-		open_terminal()
 
 
 # Inventario: 0 = arpón, 1 = sonar. No se cambia con la lanza fuera ni conduciendo el vehículo.
 func select_tool(index: int) -> void:
-	if index == tool or harpoon.state != harpoon.HELD or player.walking:
+	if index == tool or harpoon.state != harpoon.HELD or player.walking or player.carried:
 		return
 	if index == 1 and lvl("sonar") == 0:
 		show_toast("Compra el sonar en la terminal para usarlo", AMBER)
@@ -1153,7 +1155,7 @@ func select_tool(index: int) -> void:
 
 
 func toggle_vehicle() -> void:
-	if player.walking:
+	if player.walking or player.carried:
 		show_toast("A bordo no", AMBER)
 		return
 	if lvl("scooter") <= 0:
@@ -1433,8 +1435,11 @@ func _process(delta: float) -> void:
 	if mats_label.text != mats_text:  # no reanalizar el BBCode en cada fotograma
 		mats_label.text = mats_text
 
-	# Mantener E en un puesto termina el día; soltar antes solo entrega.
-	if playing and near_post() and not player.locked and Input.is_action_pressed("use"):
+	# Mantener E en la puerta de la caseta o en una boya reparada termina el día; soltar antes solo entrega.
+	var buoy := near_buoy()
+	var post := near_post()
+	var at_end: bool = aboard.at_door() or (buoy > 0 and repaired[buoy] and not near_station())
+	if playing and at_end and not player.locked and Input.is_action_pressed("use"):
 		hold_use += delta
 		if hold_use >= HOLD_END:
 			hold_use = 0.0
@@ -1442,15 +1447,17 @@ func _process(delta: float) -> void:
 			return
 	else:
 		hold_use = 0.0
-	var buoy := near_buoy()
-	var post := near_post()
-	prompt.visible = playing and (post or buoy > 0) and not shop.visible
+	var here: String = aboard.prompt()
+	var swimming: bool = not player.walking and not player.carried
+	prompt.visible = playing and not shop.visible and (here != "" or hold_use > 0.15 or (swimming and (post or buoy > 0)))
 	if hold_use > 0.15:
 		prompt.text = "Terminando el día… %d%%" % int(hold_use / HOLD_END * 100.0)
+	elif here != "":
+		prompt.text = here
 	elif post:
-		prompt.text = "[%s] %s  ·  mantén [%s] terminar el día" % [key_name("use"), "Entregar %d peces" % bag_count() if bag_count() > 0 else "Nada que entregar", key_name("use")]
-		if near_station():
-			prompt.text += "  ·  [%s] Terminal" % key_name("terminal")
+		prompt.text = "[%s] %s" % [key_name("use"), "Entregar %d peces" % bag_count() if bag_count() > 0 else "Nada que entregar"]
+		if not near_station():
+			prompt.text += "  ·  mantén [%s] terminar el día" % key_name("use")
 	elif buoy > 0:
 		var blocker := repair_blocker(buoy)
 		prompt.text = "[%s] Reparar boya · %d monedas + 2 %s" % [key_name("use"), ZONE_TABLE[buoy].buoy_cost, ZONE_TABLE[buoy].material.name] if blocker == "" else "Boya rota · " + blocker

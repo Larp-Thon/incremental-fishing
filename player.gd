@@ -20,7 +20,7 @@ var local := Vector3.ZERO
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if locked:
+	if locked or carried:  # las animaciones a bordo giran la vista por su cuenta
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and settle <= 0.0:
 		rotation.y -= event.relative.x * sens
@@ -33,7 +33,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	settle = 0.12 if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED else maxf(settle - delta, 0.0)
 	if walking or carried:
-		aboard(delta)
+		on_deck(delta)
 		return
 	var wish := Vector3.ZERO
 	if not locked:
@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 	recoil(delta)
 
 
-func aboard(delta: float) -> void:
+func on_deck(delta: float) -> void:
 	var station: Node3D = main.station
 	if walking and not locked:
 		var dir := Vector3(Input.get_axis("left", "right"), 0.0, Input.get_axis("forward", "back")).limit_length(1.0)

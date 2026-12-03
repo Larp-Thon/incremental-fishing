@@ -118,8 +118,8 @@ func _process(delta: float) -> void:
 	if not show:
 		return
 	time += delta
-	lower = lerpf(lower, 1.0 if player.walking else 0.0, 1.0 - exp(-6.0 * delta))
-	var ratio: float = 0.0 if player.walking else player.velocity.length() / main.swim_speed()
+	lower = lerpf(lower, 1.0 if player.walking or player.carried else 0.0, 1.0 - exp(-6.0 * delta))
+	var ratio: float = 0.0 if player.walking or player.carried else player.velocity.length() / main.swim_speed()
 	stroke = lerpf(stroke, clampf(ratio, 0.0, 1.0), 1.0 - exp(-4.0 * delta))
 	phase = fposmod(phase + stroke_rate(ratio) * delta, 1.0)
 	var local: Vector3 = player.global_basis.inverse() * player.velocity

@@ -98,7 +98,7 @@ func close() -> void:
 	hide()
 	get_tree().paused = false
 	main.save_game()  # guarda las opciones
-	if main.playing and not main.player.locked:  # con la terminal o el sonar abiertos el ratón sigue libre
+	if not main.player.locked and not main.shop.visible:  # con la terminal, el recuento o el sonar abiertos el ratón sigue libre
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

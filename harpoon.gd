@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 	match state:
 		HELD:
 			global_transform = Transform3D(held.basis, rest)
-			if visible and not player.locked and not player.walking and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+			if visible and not player.locked and not player.walking and not player.carried and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
 					and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				fire()
 		OUT:

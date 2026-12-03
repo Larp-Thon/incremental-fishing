@@ -352,7 +352,7 @@ func run() -> void:
 	var clock_before: float = main.clock
 	main._process(0.5)
 	check(main.shop.visible and main.upgrades_page.visible and main.clock == clock_before, "station terminal opens mid-day and pauses the clock")
-	check(main.start_button.text == "Volver al agua", "terminal returns to the water mid-day")
+	check(main.start_button.text == "Volver", "the terminal goes back to the cabin mid-day")
 	main.start_pressed()
 	check(main.playing and not main.shop.visible and not main.player.locked, "closing the terminal resumes the dive")
 	main.start_day("storm")
@@ -623,23 +623,8 @@ func run() -> void:
 	main.repaired[3] = false
 	main.start_day()
 	check(main.player.position == main.START, "a start at a broken buoy falls back to the station")
-	main.repaired.fill(false)
-	main.repaired[2] = true
-	main.repaired[5] = true
-	main.playing = false
-	main.refresh_shop()
-	var choice: OptionButton = main.start_choice
-	var starts := []
-	for i in choice.item_count:
-		starts.append(choice.get_item_text(i))
-	check(choice.visible and starts == ["Salir desde: Estación", "Salir desde: Boya Roquedal", "Salir desde: Boya Fosa"], "the start choice lists the station and the repaired buoys: %s" % [starts])
-	choice.select(2)
-	choice.item_selected.emit(2)
-	var saved_start = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))
-	check(main.start_post == 5 and int(saved_start.game.start_post) == 5, "choosing a start saves it")
-	main.playing = true
-	main.refresh_shop()
-	check(not choice.visible, "the start choice hides mid-day")
+	main.repaired.fill(false)  # "Salir desde" pasó a la lancha (milestone 14)
+	main.start_post = 0
 	# --- Milestone 13: casco 3D ---
 	var helmet = main.helmet
 	for size in [Vector2i(1152, 648), Vector2i(1920, 800), Vector2i(900, 900)]:
@@ -907,3 +892,42 @@ func milestone_14(main) -> void:
 	check(main.tool == 0, "no tools on foot")
 	main.upgrades.sonar.level = 0
 	main.player.walking = false
+	# A bordo de día: escalerilla, puerta, terminal, salto y lancha.
+	main.start_day()
+	main.player.position = S.to_global(Vector3(0, -0.2, 7.0))  # en el agua al pie de la escalerilla
+	main.store_catch(0, 7)
+	var coins_aboard: int = main.coins
+	check(main.aboard.near_ladder() and main.aboard.prompt().contains("Subir a bordo"), "the ladder offers boarding")
+	main.aboard.board()
+	main.aboard.finish()
+	check(main.player.walking and main.aboard.state == main.aboard.DECK and main.coins == coins_aboard + 7 + 5 * main.lvl("aquarium") and main.bag.is_empty(), "boarding delivers and puts the diver on foot")
+	main.player.local = Vector3(0, S.DECK + S.EYE, -1.5)  # junto a la puerta
+	for i in 30:
+		await process_frame
+	check(S.door.rotation.y < -1.0, "the door opens by day when the diver walks up")
+	check(main.aboard.at_door() and main.aboard.prompt().contains("terminar el día"), "holding E at the door ends the day")
+	main.player.local = Vector3(S.TERMINAL.x, S.DECK + S.EYE, S.TERMINAL.y)
+	check(main.aboard.prompt().contains("Terminal"), "the terminal offers itself")
+	main.aboard.use_terminal()
+	main.aboard.finish()
+	check(main.shop.visible and main.upgrades_page.visible and main.player.locked, "E at the terminal opens the panel")
+	main.close_terminal()
+	main.aboard.finish()
+	check(not main.shop.visible and not main.player.locked and main.player.walking, "closing the terminal gives control back")
+	main.player.local = Vector3(5.3, S.DECK + S.EYE, 0.0)
+	check(main.aboard.prompt().contains("Saltar"), "the railing offers a jump")
+	main.aboard.jump()
+	main.aboard.finish()
+	await process_frame
+	check(not main.player.walking and main.aboard.state == main.aboard.SWIM and main.under, "jumping off the side lands in the water")
+	main.repaired[2] = true
+	main.player.walking = true
+	main.aboard.state = main.aboard.DECK
+	main.player.local = Vector3(S.LANCHA.x, S.DECK + S.EYE, S.LANCHA.y)
+	main.aboard.ride(2)
+	main.aboard.finish()
+	check(main.start_post == 2 and main.player.position.distance_to(main.buoys.position_of(2)) < 6.0 and not main.player.walking, "the lancha takes the diver to a repaired buoy")
+	main.repaired[2] = false
+	main.start_post = 0
+	main.player.position = S.to_global(Vector3(4.0, 0.3, 3.0))
+	check(not main.aboard.near_ladder() and main.near_station(), "away from the ladder E still delivers")

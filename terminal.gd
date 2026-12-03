@@ -98,17 +98,6 @@ func setup(owner_node: Node) -> void:
 	main.prestige_button.reparent(legacy)
 	main.prestige_button.text = "Renacer (+25% de venta)"
 	main.start_button.custom_minimum_size.y = 42
-	var start_row := HBoxContainer.new()  # "Salir desde" a la izquierda de "Iniciar día N"
-	main.start_button.add_sibling(start_row)
-	main.start_choice = OptionButton.new()
-	main.start_choice.focus_mode = Control.FOCUS_NONE
-	main.start_choice.add_theme_font_size_override("font_size", 20)
-	main.start_choice.item_selected.connect(func(index: int) -> void:
-		main.start_post = main.start_choice.get_item_id(index)
-		main.save_game())
-	start_row.add_child(main.start_choice)
-	main.start_button.reparent(start_row)
-	main.start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func text_tab(title: String) -> RichTextLabel:
 	var view := RichTextLabel.new()
@@ -131,13 +120,7 @@ func habitat(s: Dictionary, known: bool) -> String:
 
 func refresh() -> void:
 	main.upgrades_title.text = "Terminal de buceo · %d monedas" % main.coins
-	main.start_button.text = "Volver al agua" if main.playing else "Iniciar día %d" % (main.day + 1)
-	main.start_choice.visible = not main.playing  # a mitad de día se vuelve al agua donde estabas
-	main.start_choice.clear()
-	for post in main.ZONES:
-		if post == 0 or main.repaired[post]:
-			main.start_choice.add_item("Salir desde: " + main.post_name(post), post)
-	main.start_choice.select(maxi(main.start_choice.get_item_index(main.start_post), 0))
+	main.start_button.text = "Volver" if main.playing else "Dormir · Día %d" % (main.day + 1)
 	materials.text = "Materiales: "
 	for i in main.mats.size():
 		materials.text += "[img=24x24]res://art/props/icons/mat_%d.png[/img] %s %d   " % [i, main.world.MATERIALS[i].name, main.mats[i]]
