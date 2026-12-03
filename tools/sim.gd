@@ -12,7 +12,6 @@ const Data := preload("res://data.gd")
 const CATCH_SECONDS := 2.3  # segundos de pesca por captura, calibrado con el día 1 de days.csv (~160 monedas)
 const DOCK_SECONDS := 3.0  # segundos atracado al entregar: la batería del vehículo carga x2 en la estación
 const QUALITY := 1.18  # precio medio de una captura frente a su valor: tamaño x0,75-1,3 y un 7,5% de variantes x3 (fish.gd)
-const MORNING_SECONDS := 4.0  # de abrir la puerta al agua: puerta 1 s, andar a la borda ~1,6 s y saltar 0,8 s (milestone 14)
 const BUOY_TRIP := 15.0  # metros de la boya al punto de pesca: unos 30 m ida y vuelta (se baja casi en vertical)
 const SHOPPING := ["tank", "fins", "bag", "reel", "reach", "scooter", "sub", "hunter", "aquarium"]
 
@@ -133,7 +132,7 @@ func income(zone: int) -> int:
 	var capacity: int = m.bag_capacity()
 	var value: float = average(zone, "value", 0.0) * QUALITY * m.sale_bonus() + 5.0 * m.lvl("aquarium")
 	var battery: float = m.max_vehicle_battery() if m.lvl("scooter") > 0 else 0.0
-	var clock := MORNING_SECONDS
+	var clock := 0.0
 	var caught := 0.0
 	travelled = 0.0
 	while clock < m.DAY_SECONDS:

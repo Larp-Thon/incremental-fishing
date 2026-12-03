@@ -889,7 +889,8 @@ func milestone_14(main) -> void:
 	main.player.local = Vector3(0, S.DECK + S.EYE, 2.0)
 	main.event = "storm"
 	var off_deck := false
-	for i in 300:  # 5 s de tormenta andando hacia la borda
+	var walk_start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - walk_start < 3000:  # 3 s de tormenta andando hacia la borda
 		Input.action_press("right")
 		await process_frame
 		var l: Vector3 = S.to_local(main.player.position)
@@ -915,7 +916,8 @@ func milestone_14(main) -> void:
 	main.aboard.finish()
 	check(main.player.walking and main.aboard.state == main.aboard.DECK and main.coins == coins_aboard + 7 + 5 * main.lvl("aquarium") and main.bag.is_empty(), "boarding delivers and puts the diver on foot")
 	main.player.local = Vector3(0, S.DECK + S.EYE, -1.5)  # junto a la puerta
-	for i in 30:
+	var since := Time.get_ticks_msec()
+	while S.door.rotation.y > -1.0 and Time.get_ticks_msec() - since < 2000:  # sin pantalla los fotogramas van a su aire
 		await process_frame
 	check(S.door.rotation.y < -1.0, "the door opens by day when the diver walks up")
 	check(main.aboard.at_door() and main.aboard.prompt().contains("terminar el día"), "holding E at the door ends the day")
@@ -972,6 +974,13 @@ func milestone_14(main) -> void:
 	main.aboard.finish()
 	check(main.playing and main.day == day_before + 1 and main.clock < 0.5 and not main.aboard.bare() and main.player.walking, "opening the door starts the day on foot with the helmet on")
 	check(main.get_node("HUD/Console").visible and main.aboard.darkness() < 0.0, "the day brings the HUD back")
+	main._process(1.0)
+	check(main.clock == 0.0, "the clock waits on deck until the diver is in the water")
+	main.player.local = Vector3(5.3, S.DECK + S.EYE, 0.0)
+	main.aboard.jump()
+	main.aboard.finish()
+	main._process(1.0)
+	check(main.clock == 1.0, "the clock starts when the diver jumps in")
 	# Fin del día sin la puerta: en una boya, la noche lejos o el cazador acaban dentro.
 	main.player.walking = false
 	main.aboard.state = main.aboard.SWIM

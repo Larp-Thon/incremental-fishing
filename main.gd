@@ -1307,7 +1307,7 @@ func _process(delta: float) -> void:
 		if under and place >= 0 and not place in places_seen:
 			places_seen.append(place)
 			show_toast(PLACES[place].name, Color.WHITE)
-		if not shop.visible:  # con la terminal abierta el reloj se para
+		if not shop.visible and not aboard.waiting:  # con la terminal abierta el reloj se para; y antes del primer chapuzón
 			clock += delta
 		if not night and clock >= DAY_SECONDS:
 			nightfall()

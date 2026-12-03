@@ -30,6 +30,7 @@ var fade := ColorRect.new()  # negro a pantalla completa para la lancha y la noc
 var fade_text := Label.new()
 var boats := PopupMenu.new()  # boyas a las que lleva la lancha
 var lapse := -1.0  # 0-1 durante el amanecer acelerado, -1 fuera de él
+var waiting := false  # el día ya empezó pero el reloj espera a que el buzo toque el agua (el equilibrio no cambia)
 var lapse_cam: Camera3D
 var sun_day := Vector3.ZERO  # giro del sol de día
 var sky_day := []  # colores del cielo de día: arriba, horizonte, horizonte del suelo
@@ -289,6 +290,7 @@ func jump() -> void:
 	t.tween_callback(func() -> void:
 		player.carried = false
 		state = SWIM
+		waiting = false
 		player.position = station.to_global(to)
 		player.velocity = station.global_basis * Vector3(e.x, 0.0, e.y) * 2.0)
 
@@ -341,6 +343,7 @@ func ride(zone: int) -> void:
 		main.start_post = zone
 		player.carried = false
 		state = SWIM
+		waiting = false
 		player.position = main.start_point()
 		player.velocity = Vector3.ZERO
 		main.settle_view()
@@ -370,6 +373,7 @@ func enter_for_night() -> void:
 # Al final de end_day: si el día no acabó en la puerta, la lancha (o el desmayo) lo deja sentado a la terminal.
 func night(lost: String) -> void:
 	main.start_post = 0
+	waiting = false
 	if state == NIGHT:
 		return
 	var text := lost if lost != "" else ("" if main.near_station() else "La lancha de la estación te recoge")
@@ -494,7 +498,8 @@ func open_door() -> void:
 		state = DECK
 		player.carried = false
 		player.walking = true
-		main.start_day("", true))
+		main.start_day("", true)
+		waiting = true)
 
 
 # Vuelve al agua sin animación (un día empezado directamente en el agua).
@@ -503,6 +508,7 @@ func reset() -> void:
 		tween.kill()
 	end_lapse()
 	state = SWIM
+	waiting = false
 	player.walking = false
 	player.carried = false
 	set_door_amount(0.0)
