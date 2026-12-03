@@ -583,6 +583,7 @@ func run() -> void:
 	main.day = 1
 	main.player.position = buoys.position_of(3) + Vector3(1.5, 0.5, 0)
 	check(main.near_buoy() == 3 and not main.near_post(), "a broken buoy is not a post")
+	main.contract_goal = 99  # si el encargo del día era la especie 0, las capturas de prueba lo cumplían y pagaba al cerrar
 	main.store_catch(0, 5)
 	buoy_coins = main.coins
 	main.night_over()
