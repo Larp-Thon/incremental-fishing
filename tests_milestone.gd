@@ -971,9 +971,14 @@ func milestone_14(main) -> void:
 	main.aboard.finish()
 	check(main.aboard.state == main.aboard.MORNING and main.day == day_before and not main.playing and main.cam.current, "sleeping leads to the morning without starting the day")
 	check(main.aboard.darkness() == 0.0 and main.sun.rotation.is_equal_approx(main.aboard.sun_day), "the sunrise leaves the day sky")
+	main.player.local = Vector3(0, S.DECK + S.EYE, -3.0)  # junto a la puerta, por dentro
+	Input.action_press("use")  # E sigue pulsada tras abrir: no debe contar como mantener para terminar el día
 	main.aboard.open_door()
 	main.aboard.finish()
-	check(main.playing and main.day == day_before + 1 and main.clock < 0.5 and not main.aboard.bare() and main.player.walking, "opening the door starts the day on foot with the helmet on")
+	for i in 4:
+		main._process(0.5)
+	Input.action_release("use")
+	check(main.playing and main.day == day_before + 1 and main.clock < 0.5 and not main.aboard.bare() and main.player.walking, "opening the door starts the day on foot with the helmet on, and E still held from opening it does not end the day")
 	check(main.get_node("HUD/Console").visible and main.aboard.darkness() < 0.0, "the day brings the HUD back")
 	main._process(1.0)
 	check(main.clock == 0.0, "the clock waits on deck until the diver is in the water")

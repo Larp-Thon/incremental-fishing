@@ -31,6 +31,7 @@ var fade_text := Label.new()
 var boats := PopupMenu.new()  # boyas a las que lleva la lancha
 var lapse := -1.0  # 0-1 durante el amanecer acelerado, -1 fuera de él
 var waiting := false  # el día ya empezó pero el reloj espera a que el buzo toque el agua (el equilibrio no cambia)
+var release := false  # tras abrir la puerta con E hay que soltarla: seguir pulsando no termina el día recién empezado
 var lapse_cam: Camera3D
 var sun_day := Vector3.ZERO  # giro del sol de día
 var sky_day := []  # colores del cielo de día: arriba, horizonte, horizonte del suelo
@@ -66,6 +67,8 @@ func setup(m: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	if release and not Input.is_action_pressed("use"):
+		release = false
 	if lapse >= 0.0:
 		main.ocean.t += delta * 6.0  # las olas también corren (x7)
 	# De día la puerta se abre sola al acercarse y se cierra al alejarse.
@@ -110,7 +113,7 @@ func near_ladder() -> bool:
 
 # Mantener E aquí termina el día (desde dentro o desde fuera de la caseta).
 func at_door() -> bool:
-	return state == DECK and player.walking and not busy and near(station.DOOR)
+	return state == DECK and player.walking and not busy and not release and near(station.DOOR)
 
 
 func prompt() -> String:
@@ -500,7 +503,8 @@ func open_door() -> void:
 		player.carried = false
 		player.walking = true
 		main.start_day("", true)
-		waiting = true)
+		waiting = true
+		release = true)
 
 
 # Vuelve al agua sin animación (un día empezado directamente en el agua).
