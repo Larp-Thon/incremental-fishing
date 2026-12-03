@@ -32,6 +32,7 @@ var since_exit := DRY_SECONDS  # segundos desde que nació la tanda
 var wash := 1.0  # 0 = gotas a la vista, 1 = barridas
 var submerged := true
 var under_time := 0.0
+var lift := 0.0  # m que sube el casco al quitárselo (a bordo, de noche); por encima de 0,45 ya no se ve
 var spin := Sway.new()  # balanceo: giro (euler) y posición
 var shift := Sway.new()
 
@@ -122,7 +123,8 @@ func _process(delta: float) -> void:
 	var angles := Vector3(-turn.y * LAG, -turn.x * LAG, -turn.x * LAG * 0.5 + sin(wave) * 0.008 * swim)
 	var limit := Vector3.ONE * MAX_ANGLE  # tope en el objetivo y en el resultado, como el fusil
 	rotation = spin.step(angles.clamp(-limit, limit), delta, 30.0, 9.0).clamp(-limit, limit)
-	position = shift.step(Vector3(0.0, sin(wave * 2.0) * 0.0015 * swim, 0.0), delta, 30.0, 9.0).limit_length(MAX_SHIFT)
+	position = shift.step(Vector3(0.0, sin(wave * 2.0) * 0.0015 * swim, 0.0), delta, 30.0, 9.0).limit_length(MAX_SHIFT) + Vector3.UP * lift
+	visible = lift <= 0.45
 	since_exit = minf(since_exit + delta, DRY_SECONDS)
 	if submerged:
 		under_time += delta

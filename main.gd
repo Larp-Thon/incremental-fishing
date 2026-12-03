@@ -56,6 +56,7 @@ var fauna: Node3D
 var hunter: Node3D
 var buoys: Node3D
 var aboard: Node  # a bordo de la estación: escalerilla, cubierta, caseta, lancha y noche (aboard.gd)
+var stand_button: Button  # "Levantarse" de la terminal de noche: lo crea terminal.gd junto a start_button
 var clock := 0.0  # segundos transcurridos del día; la noche empieza en DAY_SECONDS
 var night := false
 var clock_label: Label
@@ -512,7 +513,10 @@ func _ready() -> void:
 	$HUD.add_child(prestige_dialog)
 	gauge.zones = ZONES
 	gauge.zone_size = ZONE
-	start_day()
+	if automated:  # pruebas y capturas: el día ya en marcha en el agua
+		start_day()
+	else:  # la partida empieza por la mañana dentro de la caseta
+		aboard.wake(true)
 
 	# Solo para capturas automáticas: godot -- cam=x,y,z,pitch,yaw (grados) | catch | end | shop | event=storm | night
 	for a in OS.get_cmdline_user_args():
@@ -800,6 +804,8 @@ func end_day(lost := "") -> void:
 			station.show_map(repaired)
 		expedition_over = true
 	save_game()
+	if is_inside_tree():  # la noche se pasa en la caseta (sin escena, el simulador no tiene barco)
+		aboard.night(lost)
 
 
 # Registro para equilibrar con partidas reales: una línea CSV por día terminado (se abre con cualquier hoja de cálculo).
@@ -870,11 +876,12 @@ func close_terminal() -> void:
 	aboard.leave_terminal()
 
 
+# "Volver" de día y por la mañana; "Dormir · Día N" de noche.
 func start_pressed() -> void:
-	if playing:
+	if playing or aboard.state == aboard.MORNING:
 		close_terminal()
 	else:
-		start_day()
+		aboard.sleep()
 
 
 func show_upgrades() -> void:
@@ -1368,7 +1375,10 @@ func _process(delta: float) -> void:
 		env.fog_enabled = under
 		env.background_mode = Environment.BG_COLOR if under else Environment.BG_SKY
 	var t := clampf(depth / LIGHT_DEPTH, 0.0, 1.0)
-	var dark := clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0
+	var dark: float = aboard.darkness()  # en la caseta y en el amanecer manda el barco
+	if dark < 0.0:
+		dark = clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0
+	station.set_lights(dark)
 	var dim := lerpf(1.0, 0.4, dark) * (0.6 if event == "storm" else 1.0)  # noche y tormenta oscurecen
 	var zf := clampf(depth / ZONE - 0.5, 0.0, ZONES - 1.0)  # el centro de cada zona da su color puro
 	var wa: Array = ZONE_TABLE[int(zf)].water
@@ -1443,13 +1453,16 @@ func _process(delta: float) -> void:
 		hold_use += delta
 		if hold_use >= HOLD_END:
 			hold_use = 0.0
-			end_day()
+			if aboard.at_door():
+				aboard.enter_for_night()
+			else:
+				end_day()
 			return
 	else:
 		hold_use = 0.0
 	var here: String = aboard.prompt()
 	var swimming: bool = not player.walking and not player.carried
-	prompt.visible = playing and not shop.visible and (here != "" or hold_use > 0.15 or (swimming and (post or buoy > 0)))
+	prompt.visible = not shop.visible and (here != "" or (playing and (hold_use > 0.15 or (swimming and (post or buoy > 0)))))
 	if hold_use > 0.15:
 		prompt.text = "Terminando el día… %d%%" % int(hold_use / HOLD_END * 100.0)
 	elif here != "":

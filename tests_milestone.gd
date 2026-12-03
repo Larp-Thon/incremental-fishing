@@ -1,6 +1,13 @@
 extends SceneTree
 const BASE_PIECES := 3830  # piezas del mundo antes de la milestone 12 (world.piece_count)
 var failures := 0
+func _key(action: String) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	return e
+
+
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
@@ -492,6 +499,7 @@ func run() -> void:
 	check(main.day == 0 and main.coins == 0 and main.prestige_count == prestige_before and main.notes == [] and main.expedition_over and after_save.game.day == 0, "missing the quota ends the expedition and saves at once")
 	main.recount.skip()
 	check(main.summary_list.text.contains("No llegaste a la cuota") and main.next_button.text == "Nueva expedición", "recount ends with the red verdict and a new-expedition button")
+	check(main.next_button.text == "Nueva expedición" and not main.aboard.handle(_key("use")), "a failed expedition cannot leave the recount")
 	main.playing = true
 	main.day = 3
 	main.goals.cycle_earned = 0
@@ -525,6 +533,7 @@ func run() -> void:
 	main.shop.hide()
 	main.playing = true
 	main.player.locked = false
+	main.aboard.reset()  # de vuelta en el agua sin pasar por la caseta
 	main.day = 1
 	main.coins = 0
 	var bp: Vector3 = buoys.position_of(2)
@@ -561,6 +570,7 @@ func run() -> void:
 	main.shop.hide()
 	main.playing = true
 	main.player.locked = false
+	main.aboard.reset()  # de vuelta en el agua sin pasar por la caseta
 	main.day = 1
 	main.store_catch(0, 5)
 	var buoy_coins: int = main.coins
@@ -569,6 +579,7 @@ func run() -> void:
 	main.shop.hide()
 	main.playing = true
 	main.player.locked = false
+	main.aboard.reset()  # de vuelta en el agua sin pasar por la caseta
 	main.day = 1
 	main.player.position = buoys.position_of(3) + Vector3(1.5, 0.5, 0)
 	check(main.near_buoy() == 3 and not main.near_post(), "a broken buoy is not a post")
@@ -579,8 +590,10 @@ func run() -> void:
 	main.shop.hide()
 	main.playing = true
 	main.player.locked = false
+	main.aboard.reset()  # de vuelta en el agua sin pasar por la caseta
 	main.day = 1
 	main.coins = 0
+	main.player.position = buoys.position_of(3) + Vector3(1.5, 0.5, 0)  # la noche lo llevó a la caseta
 	main.mats[3] = 2
 	main._unhandled_input(press)
 	check(not main.repaired[3] and main.mats[3] == 2, "E at a broken buoy does nothing without the coins")
@@ -931,3 +944,40 @@ func milestone_14(main) -> void:
 	main.start_post = 0
 	main.player.position = S.to_global(Vector3(4.0, 0.3, 3.0))
 	check(not main.aboard.near_ladder() and main.near_station(), "away from the ladder E still delivers")
+	# Noche en la caseta: recuento en la terminal, litera, amanecer y la puerta que empieza el día.
+	main.start_day()
+	main.player.walking = true
+	main.aboard.state = main.aboard.DECK
+	main.player.local = Vector3(0, S.DECK + S.EYE, -1.6)
+	check(main.aboard.at_door(), "the cabin door ends the day")
+	main.aboard.enter_for_night()
+	main.aboard.finish()
+	check(not main.playing and main.aboard.state == main.aboard.NIGHT and S.inside(Vector2(main.player.local.x, main.player.local.z)), "holding E at the door ends the day inside")
+	check(main.shop.visible and main.summary_page.visible and main.aboard.bare() and not main.get_node("HUD/Console").visible, "the recount shows at the terminal with the helmet off")
+	main.recount.skip()
+	main.show_upgrades()
+	check(main.stand_button.visible and main.start_button.text.begins_with("Dormir"), "at night the terminal offers to stand up or sleep")
+	main.aboard.stand()
+	main.aboard.finish()
+	check(not main.shop.visible and not main.player.locked and main.player.walking, "standing up lets the diver walk the cabin at night")
+	check(absf(S.door.rotation.y) < 0.01 and S.walk_limit(Vector2(0, -2.6), false).y < -2.9, "the door stays shut at night")
+	main.player.local = Vector3(S.BUNK.x, S.DECK + S.EYE, S.BUNK.y)
+	check(main.aboard.prompt().contains("Dormir"), "the bunk offers sleep")
+	var day_before: int = main.day
+	main.aboard.sleep()
+	main.aboard.finish()
+	check(main.aboard.state == main.aboard.MORNING and main.day == day_before and not main.playing and main.cam.current, "sleeping leads to the morning without starting the day")
+	check(main.aboard.darkness() == 0.0 and main.sun.rotation.is_equal_approx(main.aboard.sun_day), "the sunrise leaves the day sky")
+	main.aboard.open_door()
+	main.aboard.finish()
+	check(main.playing and main.day == day_before + 1 and main.clock < 0.5 and not main.aboard.bare() and main.player.walking, "opening the door starts the day on foot with the helmet on")
+	check(main.get_node("HUD/Console").visible and main.aboard.darkness() < 0.0, "the day brings the HUD back")
+	# Fin del día sin la puerta: en una boya, la noche lejos o el cazador acaban dentro.
+	main.player.walking = false
+	main.aboard.state = main.aboard.SWIM
+	main.player.position = Vector3(300, -5, 300)
+	main.die("Te cazó el cazador")
+	main.aboard.finish()
+	check(main.aboard.state == main.aboard.NIGHT and S.inside(Vector2(main.player.local.x, main.player.local.z)) and main.summary_page.visible, "dying ends the night inside the cabin")
+	main.start_day()
+	check(not main.player.walking and main.player.position == main.START and main.aboard.state == main.aboard.SWIM and not main.aboard.bare(), "start_day without the door goes back to swimming")

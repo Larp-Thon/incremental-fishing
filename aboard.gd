@@ -1,7 +1,8 @@
 extends Node
 # A bordo de la estación (milestone 14): subir por la escalerilla, andar por la cubierta, la puerta de la caseta, la
-# terminal, saltar al agua y la lancha a las boyas. El buzo a pie va en el espacio de la estación (player.local) y cada
-# animación es un único Tween en curso; finish() la completa de golpe (pruebas y capturas).
+# terminal, saltar al agua y la lancha a las boyas; de noche la caseta, la litera, el amanecer visto desde fuera y la
+# puerta que empieza el día. El buzo a pie va en el espacio de la estación (player.local) y cada animación es un único
+# Tween en curso; finish() la completa de golpe (pruebas y capturas).
 
 enum { SWIM, DECK, NIGHT, MORNING }
 
@@ -9,6 +10,10 @@ const NEAR := 1.3  # m: alcance de la terminal, la puerta, la lancha y la litera
 const LADDER_REACH := 2.5  # m: desde el agua, distancia al pie de la escalerilla para subir
 const DOOR_AUTO := 2.2  # m: de día la puerta se abre sola a esta distancia
 const STEP := 0.45  # s entre pasos
+const LAPSE := 5.0  # s del amanecer acelerado
+const BARE_HUD := ["Console", "DepthGauge", "Mats", "Crosshair"]  # sin casco no hay ordenador de buceo
+const NIGHT_SKY := [Color(0.02, 0.03, 0.08), Color(0.06, 0.08, 0.16)]  # arriba, horizonte
+const DAWN_SKY := [Color(0.22, 0.3, 0.55), Color(1.0, 0.55, 0.3)]
 
 var state := SWIM
 var busy: bool:
@@ -24,6 +29,10 @@ var last_local := Vector3.ZERO
 var fade := ColorRect.new()  # negro a pantalla completa para la lancha y la noche
 var fade_text := Label.new()
 var boats := PopupMenu.new()  # boyas a las que lleva la lancha
+var lapse := -1.0  # 0-1 durante el amanecer acelerado, -1 fuera de él
+var lapse_cam: Camera3D
+var sun_day := Vector3.ZERO  # giro del sol de día
+var sky_day := []  # colores del cielo de día: arriba, horizonte, horizonte del suelo
 
 
 func setup(m: Node) -> void:
@@ -47,12 +56,17 @@ func setup(m: Node) -> void:
 		if id > 0:
 			ride(id))
 	boats.popup_hide.connect(func() -> void:
-		if not busy:
+		if not busy and main.playing:
 			unlock())
 	hud.add_child(boats)
+	sun_day = m.sun.rotation
+	var sky: ProceduralSkyMaterial = m.env.sky.sky_material
+	sky_day = [sky.sky_top_color, sky.sky_horizon_color, sky.ground_horizon_color]
 
 
 func _process(delta: float) -> void:
+	if lapse >= 0.0:
+		main.ocean.t += delta * 6.0  # las olas también corren (x7)
 	# De día la puerta se abre sola al acercarse y se cierra al alejarse.
 	if not busy and state in [SWIM, DECK]:
 		var want := 1.0 if state == DECK and spot().distance_to(station.DOOR) < DOOR_AUTO else 0.0
@@ -118,16 +132,57 @@ func prompt() -> String:
 			if edge() != Vector2.ZERO:
 				parts.append("[%s] Saltar al agua" % main.key_name("up"))
 			return "  ·  ".join(parts)
+		NIGHT:
+			if near(station.TERMINAL):
+				return "[%s] Terminal" % use
+			if near(station.BUNK):
+				return "[%s] Dormir · Día %d" % [use, main.day + 1]
+			if near(station.DOOR):
+				return "Es de noche: duerme en la litera"
+		MORNING:
+			if near(station.DOOR):
+				return "[%s] Abrir la puerta · Día %d" % [use, main.day + 1]
+			if near(station.TERMINAL):
+				return "[%s] Terminal" % use
 	return ""
+
+
+# -1 sin forzar (manda el reloj del día); 1 de noche en la caseta; sube con el amanecer; 0 por la mañana.
+func darkness() -> float:
+	if lapse >= 0.0:
+		return 1.0 - lapse
+	match state:
+		NIGHT:
+			return 1.0
+		MORNING:
+			return 0.0
+	return -1.0
+
+
+func bare() -> bool:
+	return main.helmet.lift > 0.45
+
+
+func set_hud(helmet_on: bool) -> void:
+	for n in BARE_HUD:
+		main.get_node("HUD/" + n).visible = helmet_on
+
+
+func set_door_amount(open: float) -> void:
+	door_open = open
+	station.set_door(open)
 
 
 # main la llama antes que su propia entrada; true si el evento era para el barco.
 func handle(event: InputEvent) -> bool:
-	if main.shop.visible:
-		if main.playing and main.upgrades_page.visible and (event.is_action_pressed("use") or event.is_action_pressed("terminal")):
+	if main.shop.visible:  # con el recuento a la vista no se cierra nada
+		if main.upgrades_page.visible and (event.is_action_pressed("use") or event.is_action_pressed("terminal")):
 			main.close_terminal()
 			return true
 		return false
+	if lapse >= 0.0 and (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+		finish()  # un clic o una tecla salta el amanecer
+		return true
 	if busy:
 		return not event is InputEventMouseMotion
 	match state:
@@ -146,6 +201,18 @@ func handle(event: InputEvent) -> bool:
 				jump()
 				return true
 			return event.is_action_pressed("terminal")
+		NIGHT, MORNING:
+			if event.is_action_pressed("use"):
+				if near(station.TERMINAL):
+					use_terminal()
+				elif state == NIGHT and near(station.BUNK):
+					sleep()
+				elif near(station.DOOR):
+					if state == MORNING:
+						open_door()
+					else:
+						main.show_toast("Es de noche: duerme en la litera", main.AMBER)
+				return true
 	return false
 
 
@@ -281,14 +348,165 @@ func ride(zone: int) -> void:
 	t.tween_property(fade, "modulate:a", 0.0, 0.6)
 
 
+# Mantener E en la puerta: entra, cierra, se quita el casco y se sienta a la terminal; ahí sale el recuento.
+func enter_for_night() -> void:
+	player.walking = false
+	player.carried = true
+	var t := run()
+	if not station.inside(spot()):
+		t.tween_property(player, "local", standing(station.DOOR), 0.6)
+		t.parallel().tween_property(player, "rotation", Vector3(0.0, yaw_to(0.0), 0.0), 0.6).set_trans(Tween.TRANS_SINE)
+	t.tween_property(player, "local", standing(Vector2(0.0, -3.6)), 0.6)
+	t.tween_callback(main.sfx.play.bind("door", 0.9))
+	t.tween_method(set_door_amount, door_open, 0.0, 0.4)
+	t.tween_property(main.helmet, "lift", 0.5, 0.6).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(set_hud.bind(false))
+	pose(t, station.TERMINAL_POSE, 0.6)
+	t.tween_callback(func() -> void:
+		state = NIGHT
+		main.end_day())
+
+
+# Al final de end_day: si el día no acabó en la puerta, la lancha (o el desmayo) lo deja sentado a la terminal.
+func night(lost: String) -> void:
+	main.start_post = 0
+	if state == NIGHT:
+		return
+	var text := lost if lost != "" else ("" if main.near_station() else "La lancha de la estación te recoge")
+	end_lapse()
+	state = NIGHT
+	boats.hide()
+	seat(station.TERMINAL_POSE)
+	player.carried = true
+	main.helmet.lift = 0.5
+	set_hud(false)
+	set_door_amount(0.0)
+	fade_text.text = text
+	fade.modulate.a = 1.0
+	var t := run()
+	t.tween_interval(0.8 if text != "" else 0.2)
+	t.tween_property(fade, "modulate:a", 0.0, 1.2)
+
+
+func seat(p: Dictionary) -> void:
+	player.walking = false
+	player.local = p.pos
+	player.rotation = Vector3(p.pitch, p.yaw, 0.0)
+	player.velocity = Vector3.ZERO
+	player.position = station.to_global(player.local)
+	main.settle_view()
+
+
+# "Levantarse": cierra el panel y deja andar por la caseta.
+func stand() -> void:
+	main.close_terminal()
+
+
+# A la litera, fundido, el amanecer acelerado desde fuera y la mañana dentro de la caseta.
+func sleep() -> void:
+	main.shop.hide()
+	player.locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	player.walking = false
+	player.carried = true
+	fade_text.text = ""
+	var t := run()
+	pose(t, station.BUNK_POSE, 0.8)
+	t.tween_property(fade, "modulate:a", 1.0, 0.5)
+	t.tween_callback(start_lapse)
+	t.tween_property(fade, "modulate:a", 0.0, 0.4)
+	t.tween_method(set_lapse, 0.0, 1.0, LAPSE)
+	t.tween_property(fade, "modulate:a", 1.0, 0.4)
+	t.tween_callback(func() -> void:
+		end_lapse()
+		morning())
+	t.tween_property(fade, "modulate:a", 0.0, 0.5)
+
+
+func start_lapse() -> void:
+	if not lapse_cam:
+		lapse_cam = Camera3D.new()
+		lapse_cam.fov = 60.0
+		lapse_cam.cull_mask = main.cam.cull_mask & ~main.helmet.LAYER
+		main.add_child(lapse_cam)
+	lapse_cam.global_position = station.to_global(Vector3(0.0, 2.5, -30.0))
+	lapse_cam.look_at(station.to_global(Vector3(0.0, 2.0, 0.0)))
+	lapse_cam.make_current()
+	set_lapse(0.0)
+
+
+# u 0-1: el sol sube desde 12° bajo el horizonte y el cielo pasa de noche a amanecer y a día.
+func set_lapse(u: float) -> void:
+	lapse = u
+	main.sun.rotation = Vector3(lerpf(deg_to_rad(12.0), sun_day.x, u), sun_day.y, sun_day.z)
+	var k := u * 2.0 if u < 0.5 else u * 2.0 - 1.0
+	var from: Array = NIGHT_SKY if u < 0.5 else DAWN_SKY
+	var to: Array = DAWN_SKY if u < 0.5 else sky_day
+	var sky: ProceduralSkyMaterial = main.env.sky.sky_material
+	sky.sky_top_color = from[0].lerp(to[0], k)
+	sky.sky_horizon_color = from[1].lerp(to[1], k)
+	sky.ground_horizon_color = sky.sky_horizon_color
+
+
+func end_lapse() -> void:
+	if lapse < 0.0:
+		return
+	lapse = -1.0
+	main.sun.rotation = sun_day
+	var sky: ProceduralSkyMaterial = main.env.sky.sky_material
+	sky.sky_top_color = sky_day[0]
+	sky.sky_horizon_color = sky_day[1]
+	sky.ground_horizon_color = sky_day[2]
+	main.cam.make_current()
+
+
+# Despierto en la caseta, sin casco y con la puerta cerrada: el día empieza al abrirla.
+func morning() -> void:
+	state = MORNING
+	seat(station.WAKE_POSE)
+	player.carried = false
+	player.walking = true
+	main.helmet.lift = 0.5
+	set_hud(false)
+	set_door_amount(0.0)
+	unlock()
+	main.hint("door", "Abre la puerta de la caseta con %s para empezar el día." % main.key_name("use"))
+
+
+func wake(first := false) -> void:
+	morning()
+	fade_text.text = ""
+	if not first:
+		fade.modulate.a = 1.0
+		run().tween_property(fade, "modulate:a", 0.0, 0.5)
+
+
+# Casco puesto, puerta abierta y empieza el día: el reloj corre desde aquí.
+func open_door() -> void:
+	player.walking = false
+	player.carried = true
+	var t := run()
+	t.tween_callback(set_hud.bind(true))
+	t.tween_property(main.helmet, "lift", 0.0, 0.6).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(main.sfx.play.bind("door", 1.0))
+	t.tween_method(set_door_amount, door_open, 1.0, 0.4)
+	t.tween_callback(func() -> void:
+		state = DECK
+		player.carried = false
+		player.walking = true
+		main.start_day("", true))
+
+
 # Vuelve al agua sin animación (un día empezado directamente en el agua).
 func reset() -> void:
 	if tween and tween.is_valid():
 		tween.kill()
+	end_lapse()
 	state = SWIM
 	player.walking = false
 	player.carried = false
-	door_open = 0.0
-	station.set_door(0.0)
+	set_door_amount(0.0)
+	main.helmet.lift = 0.0
+	set_hud(true)
 	fade.modulate.a = 0.0
 	boats.hide()

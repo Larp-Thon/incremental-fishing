@@ -98,6 +98,16 @@ func setup(owner_node: Node) -> void:
 	main.prestige_button.reparent(legacy)
 	main.prestige_button.text = "Renacer (+25% de venta)"
 	main.start_button.custom_minimum_size.y = 42
+	var start_row := HBoxContainer.new()  # de noche: "Levantarse" a la izquierda de "Dormir · Día N"
+	main.start_button.add_sibling(start_row)
+	main.stand_button = Button.new()
+	main.stand_button.text = "Levantarse"
+	main.stand_button.focus_mode = Control.FOCUS_NONE
+	main.stand_button.add_theme_font_size_override("font_size", 20)
+	main.stand_button.pressed.connect(func() -> void: main.aboard.stand())
+	start_row.add_child(main.stand_button)
+	main.start_button.reparent(start_row)
+	main.start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func text_tab(title: String) -> RichTextLabel:
 	var view := RichTextLabel.new()
@@ -120,7 +130,9 @@ func habitat(s: Dictionary, known: bool) -> String:
 
 func refresh() -> void:
 	main.upgrades_title.text = "Terminal de buceo · %d monedas" % main.coins
-	main.start_button.text = "Volver" if main.playing else "Dormir · Día %d" % (main.day + 1)
+	var night: bool = not main.playing and main.aboard != null and main.aboard.state == main.aboard.NIGHT
+	main.start_button.text = "Dormir · Día %d" % (main.day + 1) if night else "Volver"
+	main.stand_button.visible = night
 	materials.text = "Materiales: "
 	for i in main.mats.size():
 		materials.text += "[img=24x24]res://art/props/icons/mat_%d.png[/img] %s %d   " % [i, main.world.MATERIALS[i].name, main.mats[i]]
