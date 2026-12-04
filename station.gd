@@ -18,6 +18,7 @@ const LADDER := Vector2(0, 6.1)  # pie de la escalerilla
 const LANCHA := Vector2(3.0, 5.5)  # desde aquí se sube a la lancha
 const TERMINAL := Vector2(-2.4, -3.8)
 const BUNK := Vector2(-2.55, -6.8)
+const BOARD := Vector2(2.9, -3.7)  # de pie ante el tablón de encargos (pared de estribor, entre estanterías y laboratorio)
 const RADIO := Vector2(0.3, -6.3)  # de pie, a popa de la mesa de la carta, donde está la radio
 const TERMINAL_POSE := {pos = Vector3(-2.4, DECK + 1.3, -3.85), yaw = PI, pitch = -0.17}
 const BUNK_POSE := {pos = Vector3(-3.4, DECK + 0.95, -6.5), yaw = PI, pitch = 0.45}
@@ -50,6 +51,7 @@ var parked_kind := 0
 var floodlight := OmniLight3D.new()
 var radio_led := MeshInstance3D.new()  # piloto de la radio: parpadea con mensajes sin oír
 var radio_on := false
+var offer_sheets := Node3D.new()  # hojas del tablón de encargos
 var time := 0.0
 
 
@@ -74,6 +76,8 @@ func _ready() -> void:
 	door.position = Vector3(-0.55, DECK, -2.53)
 	add_child(door)
 	PROPS.add(door, "station_door")
+	PROPS.add(self, "contract_board", Vector3(3.84, DECK + 1.45, -3.7))
+	add_child(offer_sheets)
 	PROPS.add(self, "radio", Vector3(0.3, DECK + 0.85, -5.6))  # en el borde de popa de la mesa, el frente hacia -Z
 	var led := SphereMesh.new()
 	led.radius = 0.014
@@ -242,6 +246,31 @@ func show_notes(read: Array) -> void:
 		n.free()
 	for i in read:
 		PROPS.add(board, "note_paper", Vector3(-3.79, DECK + (1.45 if i < 4 else 1.05), -5.35 + 0.27 * (i % 4)))
+
+
+# Tablón de encargos: una hoja por oferta (la de paraje en ámbar); con una elegida, solo esa y una marca verde.
+func show_offers(offers: Array, chosen: int) -> void:
+	for n in offer_sheets.get_children():
+		n.free()
+	for i in offers.size():
+		if chosen >= 0 and i != chosen:
+			continue
+		var at := Vector3(3.79, DECK + 1.45, -3.7 + (0.0 if chosen >= 0 else 0.27 * (i - 1)))
+		var sheet := PROPS.add(offer_sheets, "note_paper", at)
+		sheet.rotation.y = PI  # la hoja mira a +X: al tablón de estribor hay que darle la vuelta
+		sheet.set_instance_shader_parameter("tint", Vector3(1.0, 0.8, 0.45) if offers[i].place >= 0 else Vector3(0.8, 0.92, 1.0))
+		if chosen >= 0:
+			var tick := MeshInstance3D.new()
+			var bar := BoxMesh.new()
+			bar.size = Vector3(0.004, 0.02, 0.12)
+			var green := StandardMaterial3D.new()
+			green.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			green.albedo_color = Color(0.3, 0.9, 0.35)
+			bar.material = green
+			tick.mesh = bar
+			tick.position = Vector3(-0.012, -0.02, 0.0)
+			tick.rotation.x = -0.6  # sello de "aceptado" cruzado sobre la hoja
+			sheet.add_child(tick)
 
 
 # Carta de los anillos: un punto por boya, ámbar si está reparada.

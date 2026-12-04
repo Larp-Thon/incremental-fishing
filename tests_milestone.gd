@@ -1093,3 +1093,16 @@ func milestone_15(main) -> void:
 	main.shop.hide()
 	for c in [main.clock_label, main.get_node("HUD/Crosshair"), main.toast]:
 		check(not R.get_global_rect().intersects(c.get_global_rect()), "la radio no tapa %s" % c.name)
+	check(S.walk_limit(S.BOARD, true).distance_to(S.BOARD) < 0.01, "se llega al tablón andando")
+	for p in [S.TERMINAL, S.BUNK, S.DOOR, S.RADIO]:
+		check(S.BOARD.distance_to(p) >= 2.6, "el tablón no pisa el aviso de %s" % p)
+	to_morning(main)
+	check(S.offer_sheets.get_child_count() == 3, "por la mañana hay tres hojas en el tablón")
+	main.aboard.open_offers()
+	check(main.aboard.offers_menu.item_count == 3 and main.aboard.offers_menu.get_item_text(2).contains(main.PLACES[sea.offers[2].place].name), "la lista enseña las tres y el paraje")
+	main.aboard.offers_menu.id_pressed.emit(2)
+	check(sea.contract.place == sea.offers[2].place and S.offer_sheets.get_child_count() == 1, "elegir fija el encargo y deja su hoja")
+	main.aboard.open_door()
+	main.aboard.finish()
+	check(sea.contract.place >= 0, "abrir la puerta respeta lo elegido")
+	check(get_nodes_in_group("fish").filter(func(f): return f.species_id == sea.contract.id and f.anchor != Vector3.INF).size() == sea.GROUP, "el encargo de paraje deja su grupo en el paraje")

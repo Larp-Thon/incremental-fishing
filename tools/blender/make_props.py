@@ -655,6 +655,16 @@ def radio():  # radio de la caseta (0,35 m): origen en la base, el frente con el
 	return p.build()
 
 
+def contract_board():  # tablón de encargos de 0,9 x 0,7 m: origen en el centro de la cara de atrás, el corcho mira a -X
+	p = Prop("contract_board", 18)
+	p.box((-0.02, 0, 0), (0.04, 0.7, 0.9), "wood_dark")
+	p.box((-0.03, -0.03, 0), (0.04, 0.58, 0.82), "cork")
+	p.box((-0.045, 0.29, 0), (0.02, 0.07, 0.5), "orange")  # cartel de cabecera
+	for z in (-0.18, -0.06, 0.06, 0.18):
+		p.box((-0.056, 0.29, z), (0.004, 0.03, 0.07), "white")
+	return p.build()
+
+
 def warehouse():  # una caja del almacén para un hueco de las estanterías (origen en la balda)
 	p = Prop("warehouse", 11)
 	p.box((0, 0.17, 0), (0.38, 0.34, 0.36), "wood")
@@ -1620,7 +1630,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, station_door, lancha, note_paper, aquarium, lab, traps, warehouse, trophy, radio, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, station_door, lancha, note_paper, aquarium, lab, traps, warehouse, trophy, radio, contract_board, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True

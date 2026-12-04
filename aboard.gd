@@ -29,6 +29,7 @@ var last_local := Vector3.ZERO
 var fade := ColorRect.new()  # negro a pantalla completa para la lancha y la noche
 var fade_text := Label.new()
 var boats := PopupMenu.new()  # boyas a las que lleva la lancha
+var offers_menu := PopupMenu.new()  # los tres encargos del tablón
 var lapse := -1.0  # 0-1 durante el amanecer acelerado, -1 fuera de él
 var waiting := false  # el día ya empezó pero el reloj espera a que el buzo toque el agua (el equilibrio no cambia)
 var release := false  # tras abrir la puerta con E hay que soltarla: seguir pulsando no termina el día recién empezado
@@ -61,6 +62,14 @@ func setup(m: Node) -> void:
 		if not busy and main.playing:
 			unlock())
 	hud.add_child(boats)
+	offers_menu.add_theme_font_size_override("font_size", 22)
+	offers_menu.id_pressed.connect(func(id: int) -> void:
+		main.sea.choose(id)
+		station.show_offers(main.sea.offers, id))
+	offers_menu.popup_hide.connect(func() -> void:
+		if not busy:
+			unlock())
+	hud.add_child(offers_menu)
 	sun_day = m.sun.rotation
 	var sky: ProceduralSkyMaterial = m.env.sky.sky_material
 	sky_day = [sky.sky_top_color, sky.sky_horizon_color, sky.ground_horizon_color]
@@ -148,6 +157,8 @@ func prompt() -> String:
 			if near(station.DOOR):
 				return "Es de noche: duerme en la litera"
 		MORNING:
+			if near(station.BOARD):
+				return "[%s] Encargos" % use if main.sea.contract.is_empty() else "Encargo: %s x%d" % [main.SPECIES[main.sea.contract.id].name, main.sea.contract.goal]
 			if near(station.DOOR):
 				return "[%s] Abrir la puerta · Día %d" % [use, main.day + 1]
 			if near(station.TERMINAL):
@@ -219,6 +230,9 @@ func handle(event: InputEvent) -> bool:
 					use_terminal()
 				elif near(station.RADIO):
 					main.radio.repeat()
+				elif state == MORNING and near(station.BOARD):
+					if main.sea.contract.is_empty():  # una vez elegido no se cambia
+						open_offers()
 				elif state == NIGHT and near(station.BUNK):
 					sleep()
 				elif near(station.DOOR):
@@ -343,6 +357,15 @@ func lancha() -> void:
 	boats.popup_centered()
 
 
+func open_offers() -> void:
+	offers_menu.clear()
+	for i in main.sea.offers.size():
+		offers_menu.add_item(main.sea.offer_text(main.sea.offers[i]), i)
+	player.locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	offers_menu.popup_centered()
+
+
 # La lancha deja al buzo nadando junto a la boya; desmayarse hoy le devuelve allí.
 func ride(zone: int) -> void:
 	player.locked = true
@@ -393,6 +416,7 @@ func night(lost: String) -> void:
 	end_lapse()
 	state = NIGHT
 	boats.hide()
+	offers_menu.hide()
 	seat(station.TERMINAL_POSE)
 	player.carried = true
 	main.helmet.lift = 0.5
@@ -532,3 +556,4 @@ func reset() -> void:
 	set_hud(true)
 	fade.modulate.a = 0.0
 	boats.hide()
+	offers_menu.hide()

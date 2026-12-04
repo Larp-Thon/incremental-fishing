@@ -583,6 +583,7 @@ func create_clock() -> void:
 func morning_news() -> void:
 	sea.draw(day + 1)
 	radio.say_parte(sea.parte())
+	station.show_offers(sea.offers, -1)
 
 
 func play_day_intro() -> void:
@@ -734,6 +735,7 @@ func start_day(forced := "", at_door := false) -> void:
 	play_day_intro()
 	if assigned != "":
 		radio.say(assigned)
+		station.show_offers(sea.offers, 0)  # ensure_contract se queda con la primera
 	if day > 1 and not goals.infinite():
 		hint("quota", "Cada 3 días la estación pide una cuota de monedas ganadas. Si no llegas, se acaba la expedición: pierdes monedas, mejoras y materiales.
 Completa el diario del Nereida para pescar sin cuota.")
