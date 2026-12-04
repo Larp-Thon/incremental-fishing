@@ -111,7 +111,7 @@ func open() -> void:
 		var s: Dictionary = main.SPECIES[id]
 		buttons[id].visible = main.night or not s.get("night", false)  # las nocturnas, solo si han salido
 		var trend := int(round(100.0 * main.prices[id] / float(s.value))) - 100
-		buttons[id].text = "%s%s · %d monedas (%+d%%)" % ["★ " if id == main.contract_id else "", s.name, main.prices[id], trend]
+		buttons[id].text = "%s%s · %d monedas (%+d%%)" % ["★ " if id == main.sea.contract.get("id", -1) else "", s.name, main.prices[id], trend]
 	panel.move_to_front()  # por encima de la barra de herramientas
 	panel.show()
 	main.player.locked = true

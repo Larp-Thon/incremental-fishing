@@ -50,8 +50,10 @@ var trophies := []  # índices de SPECIES de las legendarias capturadas alguna v
 var repaired: Array = ZONE_TABLE.map(func(_z): return false)  # boyas reparadas por zona (la 0 no tiene); se conservan al renacer
 var start_post := 0  # puesto de salida del día: 0 = estación, 1-6 = boya de esa zona
 var places_seen := []  # índices de PLACES ya visitados (su nombre sale una vez); se conservan al renacer
-var event := ""  # clave de EVENTS o "" en un día normal
-var migrant := -1  # especie con el doble de ejemplares en una migración
+var event: String:  # clave de EVENTS o "" en un día normal; lo sortea sea.gd
+	get: return sea.event
+	set(v): sea.event = v
+var tide := 0.0  # 0-1: cuánto tiñe la marea roja el agua donde está el buzo
 var fauna: Node3D
 var hunter: Node3D
 var buoys: Node3D
@@ -80,9 +82,6 @@ var recount: RefCounted  # recount.gd: recuento animado del fin del día
 var goals := preload("res://goals.gd").new()  # cuota y logros; aquí y no en _ready porque tests y simulador no tienen escena
 var sea := preload("res://sea.gd").new()  # sorteo del día: evento, encargos, mercado (también sin escena)
 var prices: Array[int] = []
-var contract_id := -1
-var contract_goal := 0
-var contract_caught := 0
 var prestige_count := 0
 var vehicle_battery := 0.0
 var vehicle_active := false
@@ -642,20 +641,35 @@ func spawn_fish(nocturnal := false) -> void:
 		for f in get_tree().get_nodes_in_group("fish"):
 			f.free()
 	for id in SPECIES.size():
-		if SPECIES[id].get("night", false) != nocturnal:
-			continue
-		var leader: Node3D = null
-		for i in SPECIES[id].count * (2 if id == migrant else 1):
-			var f: MeshInstance3D = FISH.new()
-			f.mesh = fish_meshes[id]
-			f.species_id = id
-			f.species = SPECIES[id]
-			if SPECIES[id].get("school", false):  # cardúmenes de 6: el primero guía y el resto le sigue
-				if i % 6 == 0:
-					leader = f
-				else:
-					f.leader = leader
-			add_child(f)
+		if SPECIES[id].get("night", false) == nocturnal:
+			add_fish(id, SPECIES[id].count * sea.count_factor(id))
+	if not nocturnal:
+		for e in sea.extra_fish():  # banco gigante, especie que sube con la corriente fría y grupo del encargo de paraje
+			add_fish(e.id, e.n, e.zone, anchor_at(e.place) if e.place >= 0 else Vector3.INF)
+
+
+# n peces de una especie; zone >= 0 los pone en otra zona y anchor los deja viviendo en un paraje.
+func add_fish(id: int, n: int, zone := -1, anchor := Vector3.INF) -> void:
+	var leader: Node3D = null
+	for i in n:
+		var f: MeshInstance3D = FISH.new()
+		f.mesh = fish_meshes[id]
+		f.species_id = id
+		f.species = SPECIES[id]
+		f.home_zone = zone
+		f.anchor = anchor
+		if SPECIES[id].get("school", false):  # cardúmenes de 6: el primero guía y el resto le sigue
+			if i % 6 == 0:
+				leader = f
+			else:
+				f.leader = leader
+		add_child(f)
+
+
+# Centro de un paraje, a 6 m del fondo: ahí viven los peces anclados del día.
+func anchor_at(place: int) -> Vector3:
+	var c: Vector3 = world.places[place]
+	return Vector3(c.x, world.floor_y(c.x, c.z) + 6.0, c.z)
 
 
 # forced: evento impuesto (pruebas y capturas); vacío = sorteo.
@@ -671,10 +685,8 @@ func start_day(forced := "", at_door := false) -> void:
 	clock = 0.0
 	night = false
 	hunter.hide()
-	event = forced
-	if forced == "" and day > 2 and randf() < 0.4:  # los dos primeros días son tranquilos: tutorial
-		event = EVENTS.keys().pick_random()
-	migrant = randi_range(0, 12) if event == "migration" else -1
+	if forced != "" or sea.day_drawn != day:  # por la mañana ya se sorteó (aboard.morning); pruebas y capturas, aquí
+		sea.draw(day, forced)
 	oxygen = max_oxygen()
 	air_time = 0.0
 	speed_time = 0.0
@@ -686,14 +698,7 @@ func start_day(forced := "", at_door := false) -> void:
 	hold_use = 0.0
 	day_depth = 0.0
 	day_faints = 0
-	prices.clear()
-	for s in SPECIES:
-		prices.append(int(round(float(s.value) * randf_range(0.8, 1.25))))
-		if int(s.value) > 0:
-			prices[prices.size() - 1] = maxi(1, prices[-1])
-	contract_id = randi_range(0, 12)
-	contract_goal = randi_range(2, 4)
-	contract_caught = 0
+	var assigned := sea.ensure_contract()
 	passive_caught = 0
 	vehicle_active = false
 	vehicle_battery = max_vehicle_battery()
@@ -712,12 +717,9 @@ func start_day(forced := "", at_door := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	playing = true
 	refresh_bag()
-	var news := ""
-	if event != "":
-		news = "\n%s · %s" % [EVENTS[event].name, "bancos enormes de " + SPECIES[migrant].name if migrant >= 0 else EVENTS[event].text]
 	play_day_intro()
-	if news != "":
-		show_toast(news.strip_edges(), Color.WHITE)
+	if assigned != "":
+		show_toast(assigned, Color.WHITE)
 	if day > 1 and not goals.infinite():
 		hint("quota", "Cada 3 días la estación pide una cuota de monedas ganadas. Si no llegas, se acaba la expedición: pierdes monedas, mejoras y materiales.
 Completa el diario del Nereida para pescar sin cuota.")
@@ -748,7 +750,7 @@ func end_day(lost := "") -> void:
 		if store_catch(id, passive_price):
 			passive_caught += 1
 	bank_bag()  # en la estación (o solo trampas si se perdió la captura)
-	var contract_reward := prices[contract_id] * contract_goal * 2 if contract_caught >= contract_goal else 0
+	var contract_reward := sea.reward()
 	coins += contract_reward
 	# Recuento: una fila por rareza, de menor a mayor; luego acuario y encargo.
 	var rows := []
@@ -774,7 +776,7 @@ func end_day(lost := "") -> void:
 		rows.append({label = "Acuario", detail = "5 monedas por pez y nivel", amount = fish_total * 5 * lvl("aquarium"), color = CYAN, tier = 1, fish = [], fx = -1})
 		total += rows[-1].amount
 	if contract_reward > 0:
-		rows.append({label = "Encargo cumplido", detail = "%s x%d" % [SPECIES[contract_id].name, contract_goal], amount = contract_reward, color = AMBER, tier = 3, fish = [contract_id], fx = -1})
+		rows.append({label = "Encargo cumplido", detail = "%s x%d" % [SPECIES[sea.contract.id].name, sea.contract.goal], amount = contract_reward, color = AMBER, tier = 3, fish = [sea.contract.id], fx = -1})
 		total += contract_reward
 	var header := ""
 	if lost != "":
@@ -783,7 +785,7 @@ func end_day(lost := "") -> void:
 		header += "[color=#99aabb]Trampas: %d capturas[/color]\n" % passive_caught
 	if rows.is_empty():
 		header += "No entregaste nada hoy.\n"
-	var contract_line := "" if contract_reward > 0 else "[color=#99aabb]Encargo: %s %d/%d[/color]\n" % [SPECIES[contract_id].name, contract_caught, contract_goal]
+	var contract_line := "" if contract_reward > 0 or sea.contract.is_empty() else "[color=#99aabb]Encargo: %s %d/%d[/color]\n" % [SPECIES[sea.contract.id].name, sea.contract.caught, sea.contract.goal]
 	summary_title.text = "Fin del día %d" % day
 	upgrades_page.hide()
 	summary_page.show()
@@ -1019,8 +1021,7 @@ func store_catch(species_id: int, value: int) -> bool:
 		return false
 	bag[species_id] = bag.get(species_id, 0) + 1
 	bag_cash[species_id] = bag_cash.get(species_id, 0) + value
-	if species_id == contract_id:
-		contract_caught += 1
+	sea.caught(species_id)
 	return true
 
 
@@ -1111,15 +1112,14 @@ func animate_sale_coins(earned: int, color := AMBER, most := 8) -> void:
 
 
 func refresh_bag() -> void:
-	bag_label.visible = playing and contract_id >= 0
+	bag_label.visible = playing and not sea.contract.is_empty()
 	var ids := bag.keys()
 	ids.sort()
 	var text := "Captura\n"
 	for id in ids:
 		var s: Dictionary = SPECIES[id]
 		text += "[color=#%s]%s[/color]  x%d · %d monedas\n" % [RARITY[s.rarity].to_html(false), s.name, bag[id], bag_cash.get(id, 0)]
-	var contract_line := "Encargo: %s %d/%d (+%d)" % [SPECIES[contract_id].name, contract_caught, contract_goal, prices[contract_id] * contract_goal * 2] if contract_id >= 0 and prices.size() == SPECIES.size() else "Encargo diario: disponible al iniciar el día"
-	bag_label.text = text + "\nBolsa: %d/%d\nSin entregar: %d monedas\n%s" % [bag_count(), bag_capacity(), bag_value(), contract_line]
+	bag_label.text = text + "\nBolsa: %d/%d\nSin entregar: %d monedas\n%s" % [bag_count(), bag_capacity(), bag_value(), sea.contract_text()]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1213,7 +1213,7 @@ func hurt(amount: float, cause: String) -> void:
 
 # Lo que llevas encima se pierde (sin aire, muerto o con la noche lejos de la estación).
 func lose_catch() -> void:
-	contract_caught -= bag.get(contract_id, 0)
+	sea.lose(bag)
 	bag.clear()
 	bag_cash.clear()
 	harpoon.reset()
@@ -1311,6 +1311,10 @@ func _process(delta: float) -> void:
 			show_toast(PLACES[place].name, Color.WHITE)
 		if not shop.visible and not aboard.waiting:  # con la terminal abierta el reloj se para; y antes del primer chapuzón
 			clock += delta
+		if not night and clock >= DAY_SECONDS * 0.5:
+			var news := sea.midday()
+			if news != "":
+				show_toast(news, Color.WHITE)
 		if not night and clock >= DAY_SECONDS:
 			nightfall()
 		if clock >= DAY_SECONDS + NIGHT_SECONDS:
@@ -1381,15 +1385,17 @@ func _process(delta: float) -> void:
 	if dark < 0.0:
 		dark = clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0
 	station.set_lights(dark)
-	var dim := lerpf(1.0, 0.4, dark) * (0.6 if event == "storm" else 1.0)  # noche y tormenta oscurecen
+	var dim := lerpf(1.0, sea.night_floor(), dark) * (0.6 if event == "storm" else 1.0)  # noche (menos con luna llena) y tormenta oscurecen
 	var zf := clampf(depth / ZONE - 0.5, 0.0, ZONES - 1.0)  # el centro de cada zona da su color puro
 	var wa: Array = ZONE_TABLE[int(zf)].water
 	var wb: Array = ZONE_TABLE[mini(int(zf) + 1, ZONES - 1)].water
 	zf -= int(zf)
-	var c: Color = wa[0].lerp(wb[0], zf).darkened(1.0 - dim)
+	var red_here := under and event == "red_tide" and current_zone() == sea.event_zone
+	tide = move_toward(tide, 1.0 if red_here else 0.0, delta * 0.5)  # sin saltos al cruzar el borde de la zona
+	var c: Color = wa[0].lerp(wb[0], zf).lerp(sea.TIDE_COLOR, 0.5 * tide).darkened(1.0 - dim)
 	env.background_color = c
 	env.fog_light_color = c
-	env.fog_density = lerpf(wa[2], wb[2], zf) * (1.75 if event == "storm" else 1.0)
+	env.fog_density = lerpf(wa[2], wb[2], zf) * (1.75 if event == "storm" else 1.0) * (1.0 + 0.5 * tide)
 	env.ambient_light_color = wa[1].lerp(wb[1], zf) if under else Color(0.6, 0.8, 0.9)
 	env.background_energy_multiplier = dim  # el cielo, fuera del agua
 	$Surface.mesh.material.set_shader_parameter("dim", dim)  # y el brillo de la superficie vista desde abajo
@@ -1402,7 +1408,7 @@ func _process(delta: float) -> void:
 	var blink := fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25
 	var low := playing and oxygen < LOW_OXYGEN and blink
 	var state := GREEN if over <= 0.0 else (AMBER if over < CRUSH_OVER else RED)
-	info.text = "Día %d%s  ·  %s%d monedas" % [day, " · " + str(EVENTS[event].name) if event != "" else "", goals.hud_text(), coins]
+	info.text = "Día %d%s  ·  %s%d monedas" % [day, " · " + sea.event_label() if event != "" else "", goals.hud_text(), coins]
 	oxygen_label.text = "O2 %ds" % ceili(maxf(oxygen, 0.0))
 	var left := ceili(maxf((DAY_SECONDS + NIGHT_SECONDS if night else DAY_SECONDS) - clock, 0.0))
 	clock_label.visible = playing and not menu.visible  # no se ve tras el menú de inicio ni en la pausa

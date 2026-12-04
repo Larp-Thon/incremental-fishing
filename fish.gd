@@ -17,7 +17,9 @@ var hp := 1
 var max_hp := 1
 var healed := false  # legendarias: ya recuperó resistencia desde que salió (para "A la primera")
 var heal := INF  # legendarias: segundos sin recibir impacto hasta recuperar toda la resistencia
-var home := Vector3.ZERO  # centro del sitio (arrecife, pecio, cueva) de las especies con "site"
+var home := Vector3.ZERO  # centro del sitio (arrecife, pecio, cueva) de las especies con "site", o del paraje si está anclado
+var anchor := Vector3.INF  # vive en un paraje (banco gigante, encargo de paraje) como los de sitio
+var home_zone := -1  # >= 0: vive en esa zona y no en la de su especie (corriente fría, banco)
 var generation := 0
 var shelter := Vector3.ZERO
 var refuge: MeshInstance3D
@@ -52,23 +54,23 @@ func respawn() -> void:
 	hidden = false
 	var size_factor := randf_range(0.75, 1.3)
 	catch_weight = maxf(0.1, float(species.big) * size_factor)
+	zone = home_zone if home_zone >= 0 else (species.zone if species.zone >= 0 else randi() % main.ZONES)  # zone -1: en cualquier zona
+	var luck: float = main.sea.luck(zone)  # tormenta y marea roja sacan a las variantes raras
 	var quality_roll := randf()
 	var rare_bonus: float = float(main.lvl("lab")) * 0.025
 	catch_quality = "Colosal" if size_factor > 1.2 else ("Pequeño" if size_factor < 0.85 else "Estándar")
-	var luck := 3.0 if main.event == "storm" else 1.0  # la tormenta saca a las variantes raras
 	if quality_roll < (0.025 + rare_bonus * 0.35) * luck:
 		catch_quality = "Albino"
 	elif quality_roll < (0.075 + rare_bonus) * luck:
 		catch_quality = "Dorado"
 	catch_price = int(round(float(species.value) * size_factor * (1.0 if catch_quality == "Estándar" or catch_quality == "Pequeño" or catch_quality == "Colosal" else 3.0)))
-	zone = species.zone if species.zone >= 0 else randi() % main.ZONES  # zone -1: aparece en cualquier zona
 	var big: float = float(species.big) * size_factor
 	hit_radius = 0.5 + 0.4 * big
 	# Viven cerca del fondo de su zona, en la parte del anillo cercana al buzo.
 	position = near_player_spot() + Vector3.UP * randf_range(3.0, 12.0)
 	position.y = minf(position.y, -2.0)
-	if species.has("site"):
-		home = world.sites[species.site]
+	if species.has("site") or anchor != Vector3.INF:
+		home = anchor if anchor != Vector3.INF else world.sites[species.site]
 		position = home + Vector3(randf_range(-7.0, 7.0), randf_range(-2.0, 2.0), randf_range(-7.0, 7.0))
 	if leader:
 		offset = Vector3(randf_range(-2.5, 2.5), randf_range(-1.2, 1.2), randf_range(-2.5, 2.5))
@@ -93,6 +95,11 @@ func respawn() -> void:
 
 # Punto al azar de su zona dentro de un arco alrededor del rumbo del buzo y fuera de su vista.
 # Junto a la estación el rumbo no dice nada: cualquier punto del anillo vale.
+# Vive en un sitio (arrecife, pecio, cueva) o anclado a un paraje, en vez de en toda la zona.
+func sited() -> bool:
+	return species.has("site") or anchor != Vector3.INF
+
+
 func near_player_spot() -> Vector3:
 	var p: Vector3 = main.player.position
 	var r := Vector2(p.x, p.z).length()
@@ -124,7 +131,7 @@ func _process(delta: float) -> void:
 	check -= delta
 	if check <= 0.0:
 		check = 2.0
-		if not species.has("site") and position.distance_to(main.player.position) > gap_to_zone() + SLACK:
+		if not sited() and position.distance_to(main.player.position) > gap_to_zone() + SLACK:
 			respawn()
 			return
 	var behavior: String = species.get("behavior", "wander")
@@ -155,7 +162,7 @@ func _process(delta: float) -> void:
 	var want := Vector3.ZERO  # hacia dónde quiere ir; cero = deambular
 	var flat := Vector2(position.x, position.z)
 	var d := flat.length()
-	var sited: bool = species.has("site")  # vive en un sitio (arrecife, pecio, cueva) en vez de en toda la zona
+	var sited := sited()
 	var a := atan2(position.x, -position.z)
 	var inner: float = 0.0 if zone == 0 else world.border(zone, a) + MARGIN
 	var outer: float = world.border(zone + 1, a) - (16.0 if zone == main.ZONES - 1 else MARGIN)

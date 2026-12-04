@@ -367,7 +367,7 @@ func run() -> void:
 	check(is_equal_approx(main.env.fog_density, main.ZONE_TABLE[0].water[2] * 1.75), "storm thickens the fog")
 	check(not get_nodes_in_group("fish").any(func(f): return f.species.get("night", false)), "nocturnal species only at night")
 	main.start_day("migration")
-	check(get_nodes_in_group("fish").filter(func(f): return f.species_id == main.migrant).size() == main.SPECIES[main.migrant].count * 2, "migration doubles a species")
+	check(get_nodes_in_group("fish").filter(func(f): return f.species_id == main.sea.migrant).size() == main.SPECIES[main.sea.migrant].count * 2, "migration doubles a species")
 	var reef_fish: Array = get_nodes_in_group("fish").filter(func(f): return f.species.get("site", "") == "reef")
 	check(reef_fish.size() == 8 and reef_fish.all(func(f): return f.position.distance_to(world.sites.reef) < 12.0), "reef species live in the secret reef")
 	check(main.fauna.creatures.size() == 6 and main.fauna.jellies.size() == 32, "non-catchable fauna is present")
@@ -583,7 +583,7 @@ func run() -> void:
 	main.day = 1
 	main.player.position = buoys.position_of(3) + Vector3(1.5, 0.5, 0)
 	check(main.near_buoy() == 3 and not main.near_post(), "a broken buoy is not a post")
-	main.contract_goal = 99  # si el encargo del día era la especie 0, las capturas de prueba lo cumplían y pagaba al cerrar
+	main.sea.contract.goal = 99  # si el encargo del día era la especie 0, las capturas de prueba lo cumplían y pagaba al cerrar
 	main.store_catch(0, 5)
 	buoy_coins = main.coins
 	main.night_over()
@@ -839,6 +839,7 @@ func run() -> void:
 		check(arms.turn.length() < 1.0, "after %s the turn speed has no spike (%.1f rad/s)" % [jump, arms.turn.length()])
 	main.playing = true
 	await milestone_14(main)
+	await milestone_15(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -996,3 +997,58 @@ func milestone_14(main) -> void:
 	check(main.aboard.state == main.aboard.NIGHT and S.inside(Vector2(main.player.local.x, main.player.local.z)) and main.summary_page.visible, "dying ends the night inside the cabin")
 	main.start_day()
 	check(not main.player.walking and main.player.position == main.START and main.aboard.state == main.aboard.SWIM and not main.aboard.bare(), "start_day without the door goes back to swimming")
+
+
+# Espera t segundos de fotogramas reales.
+func seconds(t: float) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < t * 1000.0:
+		await process_frame
+
+
+# Del día en marcha a la mañana siguiente en la caseta, por el camino de la milestone 14.
+func to_morning(main) -> void:
+	main.end_day()
+	main.aboard.finish()
+	main.recount.skip()
+	main.show_upgrades()
+	main.aboard.stand()
+	main.aboard.finish()
+	main.aboard.sleep()
+	main.aboard.finish()
+
+
+# --- Milestone 15: un mar más vivo ---
+func milestone_15(main) -> void:
+	var sea = main.sea
+	main.start_day()
+	var drawn: int = sea.day_drawn
+	check(not sea.contract.is_empty() and sea.contract.id == sea.offers[0].id, "sin elegir, el día empieza con la primera oferta")
+	check(main.bag_label.text.contains(main.SPECIES[sea.contract.id].name), "el panel enseña el encargo")
+	sea.draw(main.day + 1)
+	var offers: Array = sea.offers.duplicate(true)
+	main.start_day("", true)
+	check(sea.day_drawn == drawn + 1 and sea.offers == offers, "abrir la puerta no vuelve a sortear lo de la mañana")
+	main.start_day("red_tide")
+	check(sea.event == "red_tide", "un evento forzado sí sortea")
+	sea.event_zone = 0
+	check(sea.luck(0) == 3.0 and sea.luck(1) == 1.0, "la marea roja triplica las variantes solo en su zona")
+	sea.event = ""
+	main.player.position = Vector3(0, -8, 40)  # bajío, bajo el agua
+	await seconds(2.5)
+	var clear_water: Color = main.env.fog_light_color
+	sea.event = "red_tide"
+	await seconds(2.5)
+	check(main.tide > 0.9 and main.env.fog_light_color.r > clear_water.r and main.env.fog_light_color.b < clear_water.b, "la marea roja tiñe el agua de su zona")
+	main.start_day("bank")
+	var anchored: Array = get_nodes_in_group("fish").filter(func(f): return f.anchor != Vector3.INF)
+	check(anchored.size() >= sea.BANK_SIZE + 3, "el banco gigante pone sus sardinas y barracudas")
+	var home: Vector3 = main.anchor_at(sea.event_place)
+	check(anchored.all(func(f): return f.position.distance_to(home) < 13.0), "los peces del banco viven en su paraje")
+	anchored[0].respawn()
+	check(anchored[0].position.distance_to(home) < 13.0, "un pez anclado reaparece en su paraje")
+	main.start_day("cold_current")
+	check(get_nodes_in_group("fish").any(func(f): return f.species_id == sea.rising and f.zone == sea.event_zone), "la corriente fría sube una especie de la zona siguiente")
+	main.clock = main.DAY_SECONDS * 0.5 + 0.1
+	await process_frame
+	check(sea.market.size() == 2, "a mitad del día llega la segunda noticia del mercado")
