@@ -222,7 +222,57 @@ func _init() -> void:
 		for tilt in [-35.0, 0.0, 35.0]:
 			left_side = left_side and arms.stroke_target(i * 0.05, deg_to_rad(tilt)).x <= -0.08
 	check(left_side, "la mano de la brazada nunca cruza al lado derecho")
+	sea_tests()
 	fresh.free()
 	m.free()
 	print("Pruebas: %s" % ("todas pasan" if failed == 0 else "%d fallan" % failed))
 	quit(failed)
+
+
+# Milestone 15: el sorteo del día (sea.gd), sin escena.
+func sea_tests() -> void:
+	var n = load("res://main.gd").new()
+	var s = n.sea
+	check(s.reachable() == 0, "traje inicial: solo el bajío")
+	n.upgrades.suit.level = 5
+	check(s.reachable() == 1, "un tramo más: las algas")
+	n.upgrades.suit.level = 4
+	n.upgrades.stabilizer.level = 5
+	check(s.reachable() == 1, "el estabilizador también suma")
+	n.upgrades.stabilizer.level = 0
+	check(n.SPECIES[s.SARDINE].name == "Sardina" and n.SPECIES[s.BARRACUDA].name == "Barracuda", "índices del banco")
+	check(Array(s.eligible(5)) == [11] and Array(s.eligible(6)) == [25], "fosa y ruinas: pez dragón y pez hacha")
+	for level in [0, 5, 15, 30]:
+		n.upgrades.suit.level = level
+		for i in 40:
+			s.draw(5, ["", "storm", "migration", "red_tide", "bank", "cold_current", "full_moon"][i % 7])
+			var ok: bool = s.offers.all(func(o): return n.SPECIES[o.id].zone <= s.reachable() and n.SPECIES[o.id].rarity != "Legendario")
+			ok = ok and s.market.all(func(id): return n.SPECIES[id].zone <= s.reachable())
+			ok = ok and (s.migrant < 0 or n.SPECIES[s.migrant].zone <= s.reachable()) and s.event_zone <= s.reachable()
+			check(ok, "traje %d: todo sale de las zonas alcanzables" % level)
+			check(s.offers[2].pay > s.offers[0].pay and s.offers[2].place >= 0, "la de paraje paga más por pez")
+			if s.event == "bank":
+				check(n.PLACES[s.event_place].zone <= mini(2, s.reachable()) and n.PLACES[s.event_place].get("site", "") != "reef", "banco: paraje de las zonas 1-3 alcanzable, nunca el arrecife")
+			if s.event == "cold_current":
+				check(s.event_zone < n.ZONES - 1 and n.SPECIES[s.rising].zone == s.event_zone + 1, "corriente fría: nunca en las ruinas, sube una de la siguiente")
+	n.upgrades.suit.level = 30
+	s.draw(5)
+	check(n.SPECIES[s.offers[0].id].zone == 6 and n.SPECIES[s.offers[1].id].zone == 5 and n.SPECIES[s.offers[2].id].zone == 4, "traje al máximo: ruinas, fosa y paraje de las fumarolas")
+	check(s.offers[0].id != s.offers[1].id and s.offers[1].id != s.offers[2].id and s.offers[0].id != s.offers[2].id, "tres especies distintas")
+	for i in 20:
+		s.draw(2)
+		check(s.event == "", "los dos primeros días no hay evento")
+	var news: String = s.midday()
+	check(s.market.size() == 2 and s.market[0] != s.market[1] and news.contains(n.SPECIES[s.market[1]].name) and s.midday() == "", "a mitad del día, otra especie doble y una sola vez")
+	s.choose(2)
+	s.contract.caught = s.contract.goal
+	check(s.reward() == n.prices[s.contract.id] * s.contract.goal * 3, "el encargo de paraje paga el triple")
+	s.lose({s.contract.id: 2})
+	check(s.reward() == 0, "perder la bolsa descuenta del encargo")
+	var blank = load("res://main.gd").new()
+	check(blank.sea.reward() == 0 and blank.sea.contract_text() == "Encargo diario: disponible al iniciar el día", "sin sorteo no hay encargo ni error")
+	n.upgrades.suit.level = 0  # lo que deja reset_run o rebirth
+	s.draw(6)
+	check(s.offers.all(func(o): return n.SPECIES[o.id].zone == 0), "tras perder la expedición los encargos vuelven al bajío")
+	blank.free()
+	n.free()

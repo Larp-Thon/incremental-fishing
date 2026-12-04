@@ -205,10 +205,15 @@ const ACHIEVEMENTS := {
 	reborn = {name = "Renacido", desc = "Renace por primera vez", stat = "reborn", goal = 1},
 }
 
-# Eventos del día: a partir del día 3, algunos días traen uno.
+# Eventos del día: a partir del día 3, algunos días traen uno. scope: todo el mapa, una zona, un paraje o la noche
+# (sea.gd elige la zona o el paraje entre los alcanzables).
 const EVENTS := {
-	storm = {name = "Tormenta", text = "poca visibilidad, más variantes raras"},
-	migration = {name = "Migración", text = ""},
+	storm = {name = "Tormenta", text = "poca visibilidad, más variantes raras", scope = "map"},
+	migration = {name = "Migración", text = "", scope = "map"},
+	red_tide = {name = "Marea roja", text = "agua turbia y más variantes raras", scope = "zone"},
+	bank = {name = "Banco gigante", text = "sardinas a montones y barracudas detrás", scope = "place"},
+	cold_current = {name = "Corriente fría", text = "corrientes que empujan hacia el fondo y peces de más abajo", scope = "zone"},
+	full_moon = {name = "Luna llena", text = "noche clara y el doble de nocturnos", scope = "night"},
 }
 
 const UPGRADES := {

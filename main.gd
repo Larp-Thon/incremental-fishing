@@ -78,6 +78,7 @@ var delivered_cash := {}
 var hold_use := 0.0  # segundos que se lleva mantenida E en la estación
 var recount: RefCounted  # recount.gd: recuento animado del fin del día
 var goals := preload("res://goals.gd").new()  # cuota y logros; aquí y no en _ready porque tests y simulador no tienen escena
+var sea := preload("res://sea.gd").new()  # sorteo del día: evento, encargos, mercado (también sin escena)
 var prices: Array[int] = []
 var contract_id := -1
 var contract_goal := 0
@@ -348,6 +349,7 @@ func apply_settings() -> void:
 
 func _init() -> void:
 	goals.setup(self)
+	sea.setup(self)
 
 
 func game_state() -> Dictionary:
