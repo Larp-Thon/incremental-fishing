@@ -72,6 +72,7 @@ func _process(delta: float) -> void:
 	var cam: Camera3D = main.cam
 	var wet := raining()
 	rain.emitting = wet
+	rain.visible = wet  # al sumergirse, las gotas que aún caían desaparecen (si no, se verían bajo el agua)
 	rain.global_position = cam.global_position + Vector3.UP * 12.0
 	main.helmet.raining = storm_outside()  # el casco solo lo usa fuera del agua
 	var storm: bool = main.event == "storm" and main.playing

@@ -1418,7 +1418,7 @@ func _process(delta: float) -> void:
 	zf -= int(zf)
 	var red_here := under and event == "red_tide" and current_zone() == sea.event_zone
 	tide = move_toward(tide, 1.0 if red_here else 0.0, delta * 0.5)  # sin saltos al cruzar el borde de la zona
-	var c: Color = wa[0].lerp(wb[0], zf).lerp(sea.TIDE_COLOR, 0.5 * tide).darkened(1.0 - dim)
+	var c: Color = wa[0].lerp(wb[0], zf).lerp(sea.TIDE_COLOR, 0.7 * tide).darkened(1.0 - dim)
 	env.background_color = c
 	env.fog_light_color = c
 	env.fog_density = lerpf(wa[2], wb[2], zf) * (1.75 if event == "storm" else 1.0) * (1.0 + 0.5 * tide)

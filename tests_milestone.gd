@@ -1115,7 +1115,7 @@ func milestone_15(main) -> void:
 	main.player.position.y = -6.0
 	await process_frame
 	await process_frame
-	check(not W.raining() and not W.rain.emitting, "bajo el agua no llueve")
+	check(not W.raining() and not W.rain.emitting and not W.rain.visible, "bajo el agua no llueve ni se ven las gotas que ya caían")
 	main.player.position.y = 2.5
 	main.helmet.surface()
 	for i in 40:

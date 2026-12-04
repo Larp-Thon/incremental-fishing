@@ -9,8 +9,8 @@ const BARRACUDA := 6
 const BANK_SIZE := 48
 const GROUP := 7  # peces del encargo de paraje que viven en su paraje
 const NIGHT_FLOOR := 0.4  # luz que queda de noche
-const MOON_FLOOR := 0.7
-const TIDE_COLOR := Color(0.42, 0.1, 0.08)
+const MOON_FLOOR := 0.55  # con 0,7 la noche parecía de día en las capturas
+const TIDE_COLOR := Color(0.5, 0.1, 0.06)
 
 var main: Object
 var event := ""
