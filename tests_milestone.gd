@@ -1061,5 +1061,7 @@ func milestone_15(main) -> void:
 	main.start_day("storm")
 	check(is_equal_approx(H.flow_at(H.currents[0].center).length(), 5.0), "con tormenta las corrientes empujan el doble")
 	check(H.day_currents.size() == H.currents.size(), "con tormenta hay el doble de franjas")
+	sea.day_drawn = main.day + 1  # día ya sorteado y en calma: start_day no vuelve a sortear
+	sea.event = ""
 	main.start_day()
 	check(H.day_currents.is_empty() and is_equal_approx(H.flow_at(H.currents[0].center).length(), 2.5), "un día normal vuelve a lo de siempre")
