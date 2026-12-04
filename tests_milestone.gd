@@ -1052,3 +1052,14 @@ func milestone_15(main) -> void:
 	main.clock = main.DAY_SECONDS * 0.5 + 0.1
 	await process_frame
 	check(sea.market.size() == 2, "a mitad del día llega la segunda noticia del mercado")
+	# Corrientes del día: corriente fría hacia el fondo y tormenta con el doble.
+	var H = main.hazards
+	main.start_day("cold_current")
+	var cold: Array = H.day_currents.filter(func(c): return c.push.y < 0.0)
+	check(cold.size() == 3 * maxi(H.base_count.get(sea.event_zone, 0), 1), "corriente fría: el triple de franjas en su zona")
+	check(H.flow_at(cold[0].center).y < 0.0, "la corriente fría empuja hacia abajo")
+	main.start_day("storm")
+	check(is_equal_approx(H.flow_at(H.currents[0].center).length(), 5.0), "con tormenta las corrientes empujan el doble")
+	check(H.day_currents.size() == H.currents.size(), "con tormenta hay el doble de franjas")
+	main.start_day()
+	check(H.day_currents.is_empty() and is_equal_approx(H.flow_at(H.currents[0].center).length(), 2.5), "un día normal vuelve a lo de siempre")

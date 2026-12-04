@@ -687,6 +687,8 @@ func start_day(forced := "", at_door := false) -> void:
 	hunter.hide()
 	if forced != "" or sea.day_drawn != day:  # por la mañana ya se sorteó (aboard.morning); pruebas y capturas, aquí
 		sea.draw(day, forced)
+	if hazards:
+		hazards.prepare_day()
 	oxygen = max_oxygen()
 	air_time = 0.0
 	speed_time = 0.0
