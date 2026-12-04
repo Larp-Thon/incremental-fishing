@@ -587,6 +587,7 @@ func create_clock() -> void:
 # Al despertar: se sortea el día que empieza y la radio da el parte.
 func morning_news() -> void:
 	sea.draw(day + 1)
+	radio.clear()  # lo que no se oyó ayer ya no vale
 	radio.say_parte(sea.parte())
 	station.show_offers(sea.offers, -1)
 

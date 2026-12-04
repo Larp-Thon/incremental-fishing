@@ -1152,3 +1152,27 @@ func milestone_15(main) -> void:
 	check(turtle.position.distance_to(main.player.position) > before + 1.0, "la tortuga se aparta del buzo")
 	F.swoop()
 	check(F.gulls.any(func(g): return g.dive > 0.0), "al entregar baja una gaviota")
+	# Revisión final: la caja de la radio no crece de más (primer mensaje y tras uno largo) y la mañana no repite lo de ayer.
+	main.player.position = main.station.position + Vector3(0, 0.5, 6)
+	var R2 = preload("res://radio.gd").new()
+	main.get_node("HUD").add_child(R2)
+	R2.setup(main)
+	R2.say("Buenos días. Mar en calma.")
+	for i in 20:
+		await process_frame
+	check(R2.visible and R2.size.y < 100.0, "el primer mensaje no estira la caja (%.0f px)" % R2.size.y)
+	R2.clear()
+	R2.say("Buenos días. Corriente fría (Roquedal): corrientes que empujan hacia el fondo y peces de más abajo. " + "Mercado: hoy Sardina se paga el doble.")
+	for i in 10:
+		await process_frame
+	R2.clear()
+	R2.say("Mar en calma.")
+	for i in 10:
+		await process_frame
+	check(R2.size.y < 100.0, "tras un mensaje largo la caja vuelve a encoger (%.0f px)" % R2.size.y)
+	R2.free()
+	main.player.position = main.station.position + Vector3(-150, -5, 0)
+	R.clear()
+	R.say("noticia de ayer")
+	main.morning_news()
+	check(not "noticia de ayer" in R.queue, "por la mañana la radio no repite lo de ayer")

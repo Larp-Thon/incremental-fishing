@@ -42,6 +42,7 @@ func setup(m: Node) -> void:
 	box.add_child(head)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_theme_font_size_override("font_size", 16)
+	text.size = Vector2(offset_right - offset_left - 16.0, 0.0)  # escondida no se maqueta: sin ancho, el primer mensaje partiría una letra por línea
 	box.add_child(text)
 
 
@@ -78,6 +79,7 @@ func _process(delta: float) -> void:
 			hide()
 			return
 		text.text = queue[0]
+		offset_top = -130.0  # vuelve a su alto: tras un mensaje largo encoge
 		queue.remove_at(0)
 		letters = 0.0
 		main.sfx.play("radio")
