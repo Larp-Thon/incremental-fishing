@@ -1,7 +1,8 @@
 extends SceneTree
 # Rendimiento por zona, sin vsync: godot --path . --script tools/capture/perf.gd
 # Imprime ms por fotograma (media y peor), FPS, llamadas de dibujo y objetos dibujados mirando hacia fuera del anillo.
-# Además: la estación, la superficie con olas, un paraje, un hito y la caseta por dentro (a pie).
+# Además: la estación, la superficie con olas, un paraje, un hito, la caseta por dentro (a pie), la superficie con
+# tormenta (lluvia) y el banco gigante (milestone 15).
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -22,6 +23,8 @@ func run() -> void:
 	var tower: Dictionary = main.ZONE_TABLE[3].landmark
 	spots.landmark = [3, tower.angle, tower.frac]
 	spots.cabin = [0, 0.0, 0.0]  # a pie dentro de la caseta, mirando de la litera a la puerta
+	spots.storm = [0, 60.0, 0.5]  # como surface, con lluvia y relámpagos
+	spots.bank = [0, 0.0, 0.0]  # junto al banco gigante, mirándolo
 	print("zona      ms_media  ms_peor  fps  draw_calls  objetos")
 	for name in spots:
 		var p: Vector3 = world.at(spots[name][0], spots[name][1], spots[name][2])
@@ -29,6 +32,13 @@ func run() -> void:
 		if name == "surface":  # flotando, mirando las olas hacia el horizonte
 			main.player.position = Vector3(p.x, 0.8, p.z)
 		main.player.rotation_degrees = Vector3(-12, -spots[name][1] + 180.0, 0)
+		if name == "storm" or name == "bank":
+			main.start_day(name)
+			main.player.position = Vector3(p.x, 0.8, p.z)
+		if name == "bank":
+			var bank: Vector3 = main.anchor_at(main.sea.event_place)
+			main.player.position = bank + Vector3(14, 2, 0)
+			main.player.rotation = Vector3(-0.1, PI / 2.0, 0.0)
 		if name == "cabin":
 			main.aboard.state = main.aboard.DECK
 			main.player.walking = true

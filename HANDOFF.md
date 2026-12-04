@@ -6,7 +6,7 @@ Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con
 
 - **Motor**: Godot 4.7.2 (Forward+), GDScript. Sin dependencias; el único asset externo es la fuente `Jersey10.ttf` (licencia OFL), aplicada como fuente global en `project.godot`.
 - **Cómo abrirlo**: importar `project.godot` en Godot y pulsar F5. La escena principal es `main.tscn`.
-- **Git**: rama principal `main`. La milestone 8 se hizo en la rama `milestone-8`; las 9 y 10, en `milestone-9`; la 11, en `milestone-11`; la 12, en `milestone-12`; la 13, en `milestone-13`; la 14, en `milestone-14`.
+- **Git**: rama principal `main`. La milestone 8 se hizo en la rama `milestone-8`; las 9 y 10, en `milestone-9`; la 11, en `milestone-11`; la 12, en `milestone-12`; la 13, en `milestone-13`; la 14, en `milestone-14`; la 15, en `milestone-15`.
 - **Estilo visual**: low-poly facetado en la línea de *How to Fish*. Los **peces** son modelos de Blender con textura pintada (lomo oscuro, vientre claro, rayas, manchas, fotóforos) y ojos saltones. Medusas, fusil, brazos y manos del buzo, aro y carcasa del casco, lanza, estación, módulos, peanas de trofeo, scooter, minisubmarino, sonar de mano, el decorado del fondo, los sitios (pecio, cueva, Latido), las notas y los materiales también salen de Blender, con caras de color plano tomadas de una paleta compartida. Las colisiones siguen siendo cajas y cilindros. La atmósfera (niebla, luz que baja con la profundidad, brillo de peces) hace el trabajo pesado.
 - **Arte generado**: `tools/blender/make_fish.py` crea los peces y la fauna (malla, textura, icono) y `tools/blender/make_props.py` los props. Se regeneran con `blender --background --factory-startup --python tools/blender/make_fish.py -- .` (o `make_props.py`; a este se le puede añadir una carpeta tras el `.` para guardar renders grandes de cada prop) y después hay que reimportar en Godot (`--headless --path . --import`).
 - **Principio de diseño**: las mejoras amplifican lo que el jugador hace con las manos, no lo reemplazan.
@@ -28,13 +28,15 @@ Juego incremental **activo** en 3D y primera persona: eres un buzo que pesca con
 | A bordo: WASD | Andar por la cubierta y la caseta (sin herramientas; el fusil va bajado) |
 | A bordo: E | Terminal (sentarse; E o T la cierran), lancha a una boya reparada, litera (de noche: dormir), puerta (por la mañana: abrirla) |
 | A bordo: Espacio junto a la borda | Saltar al agua |
+| A bordo por la mañana: E en el tablón de encargos | Elegir uno de los tres encargos del día (sin elegir, al abrir la puerta te quedas con el primero) |
+| A bordo: E en la radio (junto a la carta) | Repetir el parte de la mañana |
 | Clic o cualquier tecla durante el amanecer | Saltarlo |
 | Clic al cazador nocturno | Aturdirlo 4 s |
 | Esc | Soltar el ratón |
 
 ## Bucle de juego actual
 
-1. **Día**: empiezas por la mañana **dentro de la caseta** de la estación, sin casco. Con E en la puerta te pones el casco, se abre la puerta y sale el título grande "Día N" con el reloj debajo, que luego sube a lo alto de la pantalla. Andas por la cubierta y saltas al agua por la borda, o coges la **lancha** del muelle a una boya reparada. El reloj arranca con el primer chapuzón (o al bajar de la lancha); el día dura **3 min** (`DAY_SECONDS`) y corre también en la superficie y a bordo.
+1. **Día**: empiezas por la mañana **dentro de la caseta** de la estación, sin casco. La **radio** da el parte del día (evento, mercado) y el **tablón** tiene tres encargos a elegir (ver "El mar de cada día"). Con E en la puerta te pones el casco, se abre la puerta y sale el título grande "Día N" con el reloj debajo, que luego sube a lo alto de la pantalla. Andas por la cubierta y saltas al agua por la borda, o coges la **lancha** del muelle a una boya reparada. El reloj arranca con el primer chapuzón (o al bajar de la lancha); el día dura **3 min** (`DAY_SECONDS`) y corre también en la superficie y a bordo.
 2. **Oxígeno**: 30 s de base por inmersión. Solo baja bajo el agua y **se recarga en la superficie** (10 s por segundo, `OXYGEN_REFILL`). Si se acaba te **desmayas**: pierdes lo que llevas, apareces en el punto de inicio y el día sigue.
 3. **Pesca**: el arpón sale unido por un sedal, y no puedes volver a disparar hasta que se recoge. El pez clavado cuenta cuando llega a tu mano.
 4. **Noche** (1 min, `NIGHT_SECONDS`): oscurece en 10 s, salen las tres especies nocturnas y aparece el **cazador nocturno** (`hunter.gd`) a 45 m a tu espalda. Te persigue cada vez más rápido (5 → 11 m/s); si te alcanza **mueres**: pierdes la captura y termina el día. Un arponazo lo aturde 4 s. Junto a la estación o a una boya reparada estás a salvo (ronda a 22 m). Sus ojos rojos se ven a través de la niebla y gruñe más seguido al acercarse.
@@ -90,7 +92,7 @@ Además hay dos peces con powerup instantáneo en cualquier zona (5 de cada uno)
 
 - **Sitios fuera de la ruta** (`world.build_sites`): el **arrecife secreto** (entrante oeste de la zona 2, tapado por una cortina de algas; perlas y el pez mandarín, que solo vive ahí), el **pecio del Nereida** (zona 3; se entra por el costado partido; dos perlas negras) y la **cueva de cristal** (entrante este de la zona 4 con techo de losas; dos cristales). Al final del cañón está **el Latido**, el origen de la señal.
 - **Diario**: 8 notas (cápsulas ámbar con un haz de luz) repartidas del bajío al Latido. Se leen al tocarlas, no reaparecen y se releen en la pestaña Diario. Cuentan la historia mínima: la expedición del Nereida bajó siguiendo un pulso que sale del fondo.
-- **Eventos del día**: desde el día 3, un 40 % de los días trae uno al azar. **Tormenta**: más niebla, menos luz y el triple de variantes doradas/albinas. **Migración**: una especie normal aparece con el doble de ejemplares. Se anuncia al empezar el día y queda en el panel inferior.
+- **Eventos del día**: ver "El mar de cada día (milestone 15)".
 - **Capturas legendarias**: una por zona, siempre un único ejemplar al día. Aguantan varios arponazos y **recuperan toda la resistencia** si pasan unos segundos sin recibir impacto. La primera captura de cada una deja un **trofeo** en la estación (se conserva al renacer).
 
 | Zona | Legendaria | Valor | Mecánica |
@@ -103,7 +105,7 @@ Además hay dos peces con powerup instantáneo en cualquier zona (5 de cada uno)
 | 6 | Leviatán | 12000 | Embiste (-10 s); 8 impactos, se recupera en 7 s |
 | 7 | Pez remo | 30000 | Huye a 8 m/s; 9 impactos, se recupera en 9 s |
 
-- **Fauna que no se pesca** (`fauna.gd`): 3 tortugas en el bajío, 2 mantas, una ballena que cruza las zonas 3-5 a media agua (canta al acercarte) y dos bancos de medusas luminosas pequeñas y cian, que no pican. No tienen colisión y el arpón las atraviesa.
+- **Fauna que no se pesca** (`fauna.gd`): 3 tortugas en el bajío, 2 mantas, una ballena que cruza las zonas 3-5 a media agua (canta al acercarte) y dos bancos de medusas luminosas pequeñas y cian, que no pican. Desde la milestone 15, también delfines y gaviotas (ver "El mar de cada día"). No tienen colisión y el arpón las atraviesa.
 
 ### Presión
 
@@ -137,9 +139,21 @@ Balsa de 12 × 14 m sobre flotadores con una **caseta** de 8 × 5,5 m (`station.
 
 Los materiales se recogen tocándolos, **reaparecen cada día** (antes eran finitos y las recetas podían bloquear el traje: la zona 1 daba 5 perlas y pedía 8) y los recogidos se conservan aunque acabe el día.
 
+### El mar de cada día (milestone 15)
+
+`sea.gd` (un `RefCounted` sin escena, como `goals.gd`) sortea el día al despertar en la caseta (`main.morning_news`: `sea.draw(day + 1)`, el parte por la radio y las hojas del tablón) y `start_day` ya no vuelve a sortear. Con argumentos de arranque (pruebas y capturas) sortea `start_day`, y un evento forzado siempre sortea de nuevo. Todo sale de las zonas que el traje aguanta enteras (`sea.reachable`, la misma regla con la que el indicador pinta la zona segura) y de sus especies normales: ni de sitio, ni nocturnas, ni legendarias por rareza.
+
+- **Eventos** (`data.EVENTS`; desde el día 3, un 40 % de los días; el panel inferior dice cuál y dónde): **tormenta** (todo el mapa: lluvia, relámpagos y trueno, cielo más oscuro, el doble de franjas de corriente empujando el doble y el triple de variantes raras), **migración** (una especie alcanzable con el doble de ejemplares), **marea roja** (una zona: agua roja y turbia y el triple de variantes raras allí), **banco gigante** (un paraje de las zonas 1-3: 48 sardinas y 3-4 barracudas que viven en él), **corriente fría** (una zona: el triple de franjas, que empujan en diagonal hacia el fondo, y una especie de la zona siguiente que sube a ella) y **luna llena** (luna en el cielo, noche más clara y el doble de nocturnos).
+- **Encargos**: tres ofertas cada mañana en el **tablón** de la caseta (pared de estribor, E por la mañana; `aboard.open_offers`): una de la zona más honda alcanzable y otra de la anterior (pagan el doble del precio del día por pez) y una **de paraje** (4-6 peces, paga el triple; 7 ejemplares de la especie viven ese día en el paraje). Una vez elegido no se cambia; sin elegir, al abrir la puerta te quedas con el primero y la radio lo dice. Ya no piden peces que el traje no alcanza.
+- **Mercado**: por la mañana una especie alcanzable se paga el doble todo el día; a mitad del día (`DAY_SECONDS / 2`) se suma otra. El precio cambia aunque no lo oigas.
+- **Radio** (`radio.gd`): parte de la mañana, noticia de mitad de día, encargo asignado y aviso de luna llena. Sale letra a letra con chasquido y pitidos, en cola, y **solo se oye en un puesto** (la estación o una boya reparada): lo que llega lejos espera. Con la terminal o el recuento abiertos se esconde. E en el aparato de la caseta repite el parte; su piloto parpadea con mensajes sin oír.
+- **Corrientes del día** (`hazards.prepare_day`, al empezar el día): las fijas no cambian; la tormenta y la corriente fría añaden franjas (cuentas blancas las frías) que se rehacen cada día.
+- **Tormenta** (`weather.gd`): lluvia alrededor de la cámara fuera del agua y fuera de la caseta, un relámpago cada 6-15 s (ilumina cielo y luz ambiental; bajo el agua, menos y solo en los primeros 10 m) con trueno a los 0,5-2 s, bucle de lluvia (a -18 dB bajo el agua), gotas en el casco que no se secan (una tanda nueva cada 3 s) y motas que derivan de lado.
+- **Fauna de superficie** (`fauna.gd`): **delfines** (3-4; de día, a más de 80 m de la estación y cerca de la superficie; nadan a tus lados a tu velocidad, también en vehículo, saltan con chapoteo y silbido, y a los 25 s se van; el siguiente grupo tarda 90 s), **gaviotas** (5 sobre la estación y 2 sobre cada boya reparada; una baja al cajón cuando entregas en la estación; graznan cerca fuera del agua) y **tortugas y mantas** que se apartan si te acercas a menos de 6 m y luego vuelven a su recorrido.
+
 ### Interfaz
 
-**En primera persona** (milestone 13): el casco es 3D, hijo de la cámara (`helmet.gd`): carcasa oscura, aro del tramo del traje teñido con su color (dorado con todos los trofeos) y tornillos (encendidos en los dos últimos tramos), y un cristal con viñeta roja de presión, vaho con poco oxígeno y un reflejo. El visor ocupa en pantalla lo mismo con cualquier FOV y ventana. Al salir del agua una lámina cubre el cristal y escurre dejando gotas que refractan lo de detrás (invertido, con el borde oscuro); las grandes resbalan a tirones con rastro, las pequeñas encogen, se secan en 8 s y el agua las barre al volver a entrar; asomarse menos de 0,3 s bajo una ola no crea gotas nuevas. Se ven los **brazos** (`arms.gd`): la mano derecha agarra el fusil o el sonar y la izquierda da brazadas según la velocidad (inclinadas al subir o bajar) o flota en reposo; se ocultan en el vehículo, la terminal, el menú y fuera del día; a bordo el fusil va bajado (`arms.lower`) y no dispara. El fusil y el sonar se **balancean** con muelles (retraso al girar, vaivén de la brazada, cabeceo del disparo, temblor con un pez tirando; como mucho 4° y 3 cm) y el casco también, menos (1,5° y 4 mm; además sube al respirar y da un golpe al salir del agua o al chocar). La cámara no se mueve más que antes y el disparo sale siempre recto hacia la mira en el mismo fotograma. Panel inferior con día, monedas, barra de oxígeno (parpadea en rojo con menos de 8 s) y presión actual / soporte. A la izquierda, indicador de profundidad por zonas con la raya del límite del traje. A la derecha, lista de captura del día. Sobre el panel inferior, la barra de herramientas (`hotbar.gd`): una ranura por objeto comprado con su tecla y estado (arpón, sonar con recarga, linterna ON/OFF, vehículo con batería).
+**En primera persona** (milestone 13): el casco es 3D, hijo de la cámara (`helmet.gd`): carcasa oscura, aro del tramo del traje teñido con su color (dorado con todos los trofeos) y tornillos (encendidos en los dos últimos tramos), y un cristal con viñeta roja de presión, vaho con poco oxígeno y un reflejo. El visor ocupa en pantalla lo mismo con cualquier FOV y ventana. Al salir del agua una lámina cubre el cristal y escurre dejando gotas que refractan lo de detrás (invertido, con el borde oscuro); las grandes resbalan a tirones con rastro, las pequeñas encogen, se secan en 8 s y el agua las barre al volver a entrar; asomarse menos de 0,3 s bajo una ola no crea gotas nuevas. Se ven los **brazos** (`arms.gd`): la mano derecha agarra el fusil o el sonar y la izquierda da brazadas según la velocidad (inclinadas al subir o bajar) o flota en reposo; se ocultan en el vehículo, la terminal, el menú y fuera del día; a bordo el fusil va bajado (`arms.lower`) y no dispara. El fusil y el sonar se **balancean** con muelles (retraso al girar, vaivén de la brazada, cabeceo del disparo, temblor con un pez tirando; como mucho 4° y 3 cm) y el casco también, menos (1,5° y 4 mm; además sube al respirar y da un golpe al salir del agua o al chocar). La cámara no se mueve más que antes y el disparo sale siempre recto hacia la mira en el mismo fotograma. Panel inferior con día, monedas, barra de oxígeno (parpadea en rojo con menos de 8 s) y presión actual / soporte. A la izquierda, indicador de profundidad por zonas con la raya del límite del traje. A la derecha, lista de captura del día. Sobre el panel inferior, la barra de herramientas (`hotbar.gd`): una ranura por objeto comprado con su tecla y estado (arpón, sonar con recarga, linterna ON/OFF, vehículo con batería). Abajo a la derecha, frente a los materiales, la **caja de la radio** (`radio.gd`, "RADIO · Estación"; se ve también sin casco). No va centrada porque la columna del centro (mira, aviso de presión, consejos, aviso de E y barra) no deja hueco sin tapar el aviso de presión.
 
 ## Archivos
 
@@ -168,22 +182,25 @@ Los materiales se recogen tocándolos, **reaparecen cada día** (antes eran fini
 | `sonar.gd` | Sonar de mano: modelo con su mano (`hand_sonar`, colgado de `arms.grip`), pantalla de especies por zona, sondas y marcas |
 | `vehicle.gd` | Scooter/minisubmarino en primera persona: casco (`scooter` o `minisub`), hélice que gira, manillar con las manos y arpón montado (`scooter_bars`) y la barra de batería |
 | `hotbar.gd` | Barra de herramientas del HUD |
-| `hazards.gd` | Medusas que pican (modelo `jelly_sting`), corrientes y señales visuales de peligro |
+| `hazards.gd` | Medusas que pican (modelo `jelly_sting`), corrientes fijas y del día (`prepare_day`: tormenta y corriente fría; `flow_at`) y señales visuales de peligro |
+| `sea.gd` | El sorteo de cada día sin escena (milestone 15): precios, evento y su zona o paraje, migración, especie que sube con la corriente fría, mercado, las tres ofertas de encargo y el encargo elegido; textos del parte |
+| `radio.gd` | Caja de la radio del HUD: cola de mensajes letra a letra, solo en un puesto (`say`, `say_parte`, `repeat`, `clear`, `hearing`) |
+| `weather.gd` | Lluvia (`GPUParticles3D` alrededor de la cámara), relámpagos (`flash`, `strike`) y luna llena |
 | `props.gd` | Carga `art/props/props.glb` una vez y reparte los modelos con su material (`mesh`, `add`) |
 | `prop.gdshader` | Props opacos: color de la paleta por cara, facetado y brillo con máscara en el alfa. Por instancia: `tint` (tiñe) y `lit` (brillo extra); el material del alga activa `sway` (vaivén) |
 | `jelly.gdshader` | Medusas translúcidas: la campana late y los tentáculos ondean según la altura del vértice |
 | `art/props/` | `props.glb` (`jelly_sting`, `jelly_glow`, `spear`, `speargun`, `station`, `station_door`, `lancha`, `note_paper`, `aquarium`, `lab`, `traps`, `warehouse`, `trophy`, `scooter`, `minisub`, `scooter_blades`, `scooter_bars`, `sonar`, las manos `hand_gun` y `hand_sonar`, los brazos `arm_upper`, `arm_fore` y `arm_fore_watch` (con el ordenador de buceo), el guante abierto `glove_open`, la carcasa `helmet_body` y los aros `helmet_0`-`helmet_6`, los sitios `wreck`, `cave`, `heart`, la nota `note`, los materiales `mat_0`-`mat_6` (índice de `world.MATERIALS`) y el decorado: `coral_a`-`d`, `clam`, `oyster`, `urchin`, `kelp`, `rock_a`-`c`, `worms_red`, `worms_cyan`, `anemone`, `vent`, `sulfur`, `crystal`, las ruinas `ruin_column`, `ruin_stump`, `ruin_block`, `ruin_arch`, `ruin_head`, `ruin_altar`, `ruin_tile`, los hitos `lighthouse`, `kelp_tower`, `rock_arch`, `worm_tower`, `smoker` y `colossus`, la boya `buoy`, más `torch`, solo para su icono), `palette.png` (256 px, hasta 256 colores), `preview.png` e `icons/` (iconos de 96 px del HUD) |
-| `tools/capture/` | Capturas con ventana: `gear.gd` (scooter, minisub, sonar, fusil) y `zones.gd` (decorado de cada zona, arrecife y cueva) `sites.gd` (pecio, cueva, Latido, nota de cerca y de lejos, y un material por zona) `hud.gd` (casco de cada tramo, dorado y en ventanas de otras formas, con la barra de herramientas y la lista de materiales completas, y gotas en el visor a 0, 0,25, 1, 3 y 6 s de salir y al volver a entrar), `station.gd` (la estación por fuera de día y de noche, la cubierta a pie, la caseta por dentro con todo al máximo, la terminal, el recuento de noche, la litera, el amanecer en cinco momentos, la mañana y la puerta abierta, y la lancha), `hands.gd` (brazada en cuatro momentos y quietos, subiendo y bajando, sonar, dos fotogramas de un giro rápido, linterna en la zona 6 y pez grande enganchado) y `map.gd` (cada hito de cerca y de lejos, un paraje por zona, una boya rota y otra reparada, la superficie en calma y con tormenta desde arriba y desde abajo, y media agua por zona contando los peces cercanos). `godot --path . --script tools/capture/zones.gd -- <carpeta>`. `perf.gd` mide el arranque y el rendimiento sin vsync por zona, en la estación, en la superficie con olas, en un paraje, en un hito y a pie dentro de la caseta (ms por fotograma, llamadas de dibujo, objetos) y lo imprime en consola |
+| `tools/capture/` | Capturas con ventana: `sea.gd` (milestone 15: tormenta, marea roja, banco, luna llena, delfines, gaviotas, radio y tablón), `gear.gd` (scooter, minisub, sonar, fusil) y `zones.gd` (decorado de cada zona, arrecife y cueva) `sites.gd` (pecio, cueva, Latido, nota de cerca y de lejos, y un material por zona) `hud.gd` (casco de cada tramo, dorado y en ventanas de otras formas, con la barra de herramientas y la lista de materiales completas, y gotas en el visor a 0, 0,25, 1, 3 y 6 s de salir y al volver a entrar), `station.gd` (la estación por fuera de día y de noche, la cubierta a pie, la caseta por dentro con todo al máximo, la terminal, el recuento de noche, la litera, el amanecer en cinco momentos, la mañana y la puerta abierta, y la lancha), `hands.gd` (brazada en cuatro momentos y quietos, subiendo y bajando, sonar, dos fotogramas de un giro rápido, linterna en la zona 6 y pez grande enganchado) y `map.gd` (cada hito de cerca y de lejos, un paraje por zona, una boya rota y otra reparada, la superficie en calma y con tormenta desde arriba y desde abajo, y media agua por zona contando los peces cercanos). `godot --path . --script tools/capture/zones.gd -- <carpeta>`. `perf.gd` mide el arranque y el rendimiento sin vsync por zona, en la estación, en la superficie con olas, en un paraje, en un hito y a pie dentro de la caseta (ms por fotograma, llamadas de dibujo, objetos) y lo imprime en consola |
 | `tools/sim.gd` | Simulador de economía (ver "Simulador") |
 | `tools/blender/make_props.py` | Generador de los props: primitivas (caja, cilindro, torno, tubo, toro, prisma, bloque irregular `lump`), mano enguantada sobre un mango (`grip_hand`, con o sin manga), piezas del brazo (`ARM_UPPER`, `ARM_FORE` = `arms.UPPER`, `FORE`) y visor del casco (`VISOR_C`, `VISOR_H` = `helmet.VISOR_CENTER`, `VISOR_HALF`), en coordenadas de Godot, y paleta de 4 tonos por color |
-| `fauna.gd` | Fauna no pescable: tortugas, mantas, ballena y medusas luminosas. Carga los modelos de `art/fauna/` (también el del cazador) y les da su movimiento de shader (`MOTION`) |
+| `fauna.gd` | Fauna no pescable: tortugas y mantas (se apartan del buzo), ballena, medusas luminosas, delfines (`pod`) y gaviotas (`refresh_gulls`, `swoop`). Carga los modelos de `art/fauna/` (también el del cazador) y les da su movimiento de shader (`MOTION`) |
 | `hunter.gd` | Cazador nocturno: aparición, persecución, aturdido por el arpón y muerte del buzo |
 | `terminal.gd` | Mejoras agrupadas, requisitos, récords, enciclopedia de especies, diario, pestaña Logros y la fila de abajo: "Volver" de día, "Levantarse" y "Dormir · Día N" de noche |
 | `tests_milestone.gd` | Comprobaciones de integración de pesca, sonar, peligros y terminal |
 | `depth_gauge.gd` | Dibujo del indicador de zonas |
 | `fish.gdshader` | Textura pintada, ondulación de nado según el color de vértice (R = flexión, G = aleteo), facetado, tinte de variantes albina/dorada y brillo con máscara en el alfa |
 | `art/fish/` | `fish.glb` (un objeto `fNN` por índice de `SPECIES`), `tex/fNN.png` (textura; alfa 0,5-1 = máscara de brillo), `icons/fNN.png` (recuento y enciclopedia) y `preview.png` (hoja de contacto) |
-| `art/fauna/` | `fauna.glb` (tortuga, manta, ballena, cazador y el punto `hunter_eye`), `tex/` y `preview.png` |
+| `art/fauna/` | `fauna.glb` (tortuga, manta, ballena, delfín, gaviota, cazador y el punto `hunter_eye`), `tex/` y `preview.png` |
 | `tools/blender/make_fish.py` | Generador de los peces en Blender 5.3: perfil del cuerpo, aletas, ojos, dientes, señuelos, calamares y pintura de la textura con numpy |
 | `water.gdshader` | Superficie del agua vista por arriba y por abajo; desplaza los vértices con las olas de `ocean.gd` (`waves`, `ocean_time`, `wave_scale`, `fade`) |
 
@@ -233,7 +250,10 @@ Curva actual (jugador perfecto, sin eventos, noche ni desmayos), con el mapa gra
 - **El reloj espera al primer chapuzón**: el diseño decía que corría desde la puerta, pero con cualquier coste por la mañana (2-8 s) el simulador retrasaba el prestigio 2 días y, sin el diario, fallaba la cuota del ciclo 8 en vez de renacer. Así el tiempo de pesca es el de antes y `tools/sim.gd` no cambia. Bajar a la terminal a mitad de día sí cuesta unos segundos de reloj que el simulador no cuenta.
 - Saltar el amanecer completa también el despertar (el fundido de vuelta). De noche el cielo solo se oscurece como antes (40 %); el amanecer parte de un cielo negro propio, tras un fundido.
 - `key_name` da el nombre de la tecla en inglés ("Space").
-- `main.gd` acepta argumentos de arranque solo para capturas automáticas (`cam=x,y,z,pitch,yaw`, `catch`, `end`, `shop`, `event=storm|migration`, `night` (empieza ya de noche)). No afectan al juego normal.
+- **El simulador no juega el mar de cada día**: ni eventos, ni mercado, ni encargos a elegir; cobra el encargo como antes.
+- **El mar de cada día sin probar jugando**: frecuencia y fuerza de los eventos, ritmo de la radio, cuánto acompañan los delfines, el rojo de la marea y la luz de la luna llena (`sea.MOON_FLOOR` 0,55 frente al 0,4 de una noche normal; con 0,7 parecía de día en las capturas). De noche el cielo sigue siendo el de día oscurecido.
+- **Arranque** (milestone 15, misma máquina): 3,9 s con la milestone y 4,0 s en `main`; la tormenta en la superficie da 0,81 ms de fotograma y el banco gigante 0,85.
+- `main.gd` acepta argumentos de arranque solo para capturas automáticas (`cam=x,y,z,pitch,yaw`, `catch`, `end`, `shop`, `event=<clave de EVENTS>`, `night` (empieza ya de noche)). No afectan al juego normal.
 - **La cueva no es una cueva de terreno**: el suelo es un mapa de alturas, así que la cueva son paredes de roca sueltas con losas sólidas por techo. Se puede nadar por encima de las losas.
 - Los peces que reaparecen junto al buzo son ejemplares nuevos (`respawn`): cambian de calidad y pierden las marcas del sonar. Para el jugador es invisible porque ocurre fuera de su vista.
 - Las especies con guarida mueven su refugio al reaparecer.
@@ -419,18 +439,19 @@ Ver "La estación (milestone 14)". Diseño y plan en `docs/superpowers/` (`2026-
 - **Terminal con animación** al sentarse y al levantarse; **fin del día** manteniendo E en la puerta con animación de entrar.
 - **Noche dentro**, litera, **amanecer acelerado** desde fuera y la puerta que empieza el día; la **lancha** sustituye a "Salir desde".
 
+### 15. Un mar más vivo (hecho)
+
+Ver "El mar de cada día (milestone 15)". Diseño y plan en `docs/superpowers/` (`2026-12-04-milestone-15`). La intención: que el juego vaya creciendo hacia un proyecto más interesante, con días distintos entre sí.
+
+- **Eventos por zona o paraje**: marea roja, banco gigante, corriente fría y luna llena, además de tormenta y migración.
+- **Radio** en la caseta y en las boyas reparadas, **tablón con tres encargos** según lo que alcanza el traje y **mercado** de mañana y mediodía.
+- **Tormenta visible** (lluvia, relámpagos, gotas en el casco, corrientes más fuertes) y **fauna** que reacciona: delfines, gaviotas, tortugas y mantas que se apartan.
+
 ## Propuestas para la siguiente iteración
 
 Ordenadas por lo que desbloquean. Las dos primeras conviene hacerlas antes de añadir mucho contenido.
 
-Las 9 (equilibrio y simulador), 10 (zonas por datos y zona 7), 11 (cuota, final y logros), 12 (mapa grande), 13 (primera persona) y 14 (la estación por dentro) están hechas; ver "Lista de mejoras". Lo que queda de la 9: jugar 10-15 días reales con el registro y comparar con el simulador, sobre todo el ritmo de pesca de las zonas hondas.
-
-### 15. Un mar más vivo
-
-- Tormenta visible: ya tiene oleaje (milestone 12); falta la lluvia en la superficie y más corriente bajo el agua.
-- Eventos nuevos, que ahora pueden ir por zonas o parajes: marea roja en una zona (peces raros y agua turbia), un banco gigante de sardinas que arrastra depredadores en un paraje, una corriente fría que empuja hacia el fondo, una noche de luna llena con más nocturnos.
-- **Radio de la estación**: una voz (texto) que anuncia el evento, el encargo y las noticias del mercado; también puede hablar desde las boyas. El tablón de encargos pasa a tener 2-3 a elegir, y puede ofrecer encargos de una zona concreta.
-- Más fauna que reacciona al buzo: delfines que siguen al scooter (en un mapa ahora mucho más grande), gaviotas en la superficie.
+Las 9 (equilibrio y simulador), 10 (zonas por datos y zona 7), 11 (cuota, final y logros), 12 (mapa grande), 13 (primera persona), 14 (la estación por dentro) y 15 (un mar más vivo) están hechas; ver "Lista de mejoras". Lo que queda de la 9: jugar 10-15 días reales con el registro y comparar con el simulador, sobre todo el ritmo de pesca de las zonas hondas.
 
 ### 16. Equipo con más decisiones
 
@@ -454,7 +475,7 @@ Solo cuando el crecimiento lo pida:
 
 - **Versión en el guardado**: hoy el JSON no lleva versión. Añadirla antes de cambiar el formato, con una función de migración, para no romper partidas de jugadores.
 - **Una sola lista de especies**: que `make_fish.py` lea las especies de un JSON exportado desde `data.gd` en vez de mantener su propia copia.
-- Seguir partiendo `main.gd` si pasa de ~1500 líneas: el refresco del HUD de `_process` (~80 líneas) a `hud.gd` y la economía (`cost`, `can_buy`, `purchase_blocker`, `buy`) a `economy.gd`.
+- Seguir partiendo `main.gd`, que ya pasa de 1500 líneas (1517 tras la 15): el refresco del HUD de `_process` (~80 líneas) a `hud.gd` y la economía (`cost`, `can_buy`, `purchase_blocker`, `buy`) a `economy.gd`.
 - **Partida automática de prueba**: un bot que nada, dispara, entrega y termina el día con input real, para detectar regresiones del flujo jugado que hoy nadie verifica. Tiene que saber navegar entre boyas.
 - **MultiMesh** para el decorado si el presupuesto de piezas o el búfer de instancias de shader no bastan (ver "Limitaciones").
 - **Pantalla de mapa** si las partidas reales muestran que el jugador se pierde en el mapa grande.
@@ -462,4 +483,4 @@ Solo cuando el crecimiento lo pida:
 
 ### Orden sugerido
 
-Partidas reales contra el simulador (y ajustar jugando la sensación de la 13 y de la estación de la 14) → contenido (15-16) → accesibilidad e idiomas (17). La 18 se va haciendo cuando algo de lo anterior la pida; la versión del guardado, antes de publicar nada.
+Partidas reales contra el simulador (y ajustar jugando la sensación de la 13, la estación de la 14 y los eventos, la radio y los delfines de la 15) → contenido (16) → accesibilidad e idiomas (17). La 18 se va haciendo cuando algo de lo anterior la pida; la versión del guardado, antes de publicar nada.
