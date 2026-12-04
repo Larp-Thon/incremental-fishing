@@ -13,6 +13,8 @@ const VISOR_HALF := Vector2(0.1985, 0.0990)
 const LAYER := 2  # capa propia: el rebote de la linterna, a 15 cm, lo quemaba en blanco (main lo deja fuera)
 const DRY_SECONDS := 8.0  # el visor se seca solo en la superficie
 const WASH_SECONDS := 0.25  # al sumergirse el agua barre las gotas
+const RAIN_HOLD := 1.5  # con lluvia las gotas no pasan de este punto de secado
+const RAIN_BATCH := 3.0  # y cada tantos segundos cae una tanda nueva
 const DUNK := 0.3  # una salida tras menos de esto bajo el agua sigue con las gotas de antes: la ola no hace parpadear el visor
 const MAX_ANGLE := 0.0262  # 1,5°: tope del balanceo en cada eje (anti-mareo)
 const MAX_SHIFT := 0.004  # m
@@ -31,6 +33,8 @@ var seed := 0.0  # tanda de gotas: cambia solo cuando nace una nueva, así las q
 var since_exit := DRY_SECONDS  # segundos desde que nació la tanda
 var wash := 1.0  # 0 = gotas a la vista, 1 = barridas
 var submerged := true
+var raining := false  # lo pone weather.gd: tormenta fuera de la caseta (bajo el agua no cuenta)
+var rain_time := 0.0
 var under_time := 0.0
 var lift := 0.0  # m que sube el casco al quitárselo (a bordo, de noche); por encima de 0,45 ya no se ve
 var spin := Sway.new()  # balanceo: giro (euler) y posición
@@ -126,6 +130,14 @@ func _process(delta: float) -> void:
 	position = shift.step(Vector3(0.0, sin(wave * 2.0) * 0.0015 * swim, 0.0), delta, 30.0, 9.0).limit_length(MAX_SHIFT) + Vector3.UP * lift
 	visible = lift <= 0.45
 	since_exit = minf(since_exit + delta, DRY_SECONDS)
+	if raining and not submerged:
+		since_exit = minf(since_exit, RAIN_HOLD)
+		rain_time += delta
+		if rain_time >= RAIN_BATCH:  # tanda nueva, sin sacudida
+			rain_time = 0.0
+			seed = randf() * 100.0
+			since_exit = 0.0
+			wash = 0.0
 	if submerged:
 		under_time += delta
 		wash = minf(wash + delta / WASH_SECONDS, 1.0)

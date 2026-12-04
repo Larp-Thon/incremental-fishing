@@ -87,8 +87,10 @@ func place_shaft(shaft: MeshInstance3D, dist: float) -> void:
 
 func _process(delta: float) -> void:
 	var under: bool = main.playing and main.under
+	var drift := Vector3.RIGHT.rotated(Vector3.UP, main.day * 2.4) * (1.5 if main.event == "storm" else 0.0)  # con tormenta derivan de lado, hacia un rumbo fijo del día
 	for p in dust:
 		p.visible = under
+		p.position += drift * delta
 		p.position.y += sin(Time.get_ticks_msec() * 0.001 + p.position.x) * delta * 0.08
 		if p.position.distance_to(player.position) > 38.0:
 			p.position = player.position + Vector3(randf_range(-24.0, 24.0), randf_range(-15.0, 15.0), randf_range(-24.0, 24.0))

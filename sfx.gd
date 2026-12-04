@@ -34,6 +34,9 @@ func _ready() -> void:
 	# Radio: chasquido con estática al empezar un mensaje y un pitido suave cada pocas letras.
 	add("radio", 0.18, func(t: float) -> float: return noise(0.5) * exp(-t * 18.0) * 0.3 + sin(TAU * 1800.0 * t) * exp(-t * 60.0) * 0.12)
 	add("beep", 0.04, func(t: float) -> float: return sin(TAU * 1100.0 * t) * sin(PI * t / 0.04) * 0.05)
+	# Tormenta: lluvia en bucle (ruido claro con un fondo grave) y trueno que retumba y se apaga.
+	add("rain", 2.0, func(t: float) -> float: return noise(0.7) * 0.07 + noise(0.04) * 0.05, true)
+	add("thunder", 2.0, func(t: float) -> float: return noise(0.02) * (0.5 + 0.5 * sin(TAU * 3.0 * t)) * exp(-t * 1.6) * 0.6 + noise(0.6) * exp(-t * 25.0) * 0.25)
 	add("pad", 3.0, func(t: float) -> float: return (sin(TAU * 220.0 * t) + sin(TAU * 440.0 * t) * 0.3) * pow(sin(PI * t / 3.0), 2.0) * 0.1)
 	# Ambiente en bucle de 4 s: las frecuencias dan ciclos enteros para que no haga clic al repetirse.
 	add("waves", 4.0, func(t: float) -> float: return (noise() * 0.12 + sin(TAU * 48.0 * t) * 0.05 + sin(TAU * 72.0 * t) * 0.035) * (0.25 + 0.75 * pow(sin(PI * (t + 0.35) / 4.0), 2.0)), true)

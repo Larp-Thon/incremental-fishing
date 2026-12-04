@@ -69,6 +69,7 @@ var lamp_on := true
 var sonar_system: Node
 var hazards: Node3D
 var radio: Control  # radio.gd: parte de la mañana, mercado y avisos
+var weather: Node3D  # weather.gd: lluvia, relámpagos y luna
 var terminal: RefCounted
 var day := 0
 var playing := false
@@ -486,6 +487,9 @@ func _ready() -> void:
 	hazards = preload("res://hazards.gd").new()
 	add_child(hazards)
 	hazards.setup(self)
+	weather = preload("res://weather.gd").new()
+	add_child(weather)
+	weather.setup(self)
 	fauna = preload("res://fauna.gd").new()
 	add_child(fauna)
 	fauna.setup(self)
@@ -1416,11 +1420,12 @@ func _process(delta: float) -> void:
 	env.fog_light_color = c
 	env.fog_density = lerpf(wa[2], wb[2], zf) * (1.75 if event == "storm" else 1.0) * (1.0 + 0.5 * tide)
 	env.ambient_light_color = wa[1].lerp(wb[1], zf) if under else Color(0.6, 0.8, 0.9)
-	env.background_energy_multiplier = dim  # el cielo, fuera del agua
+	var flash: float = weather.flash * (1.0 if not under else 0.4 * clampf(1.0 - depth / 10.0, 0.0, 1.0))  # relámpago: bajo el agua, apagado y solo los primeros 10 m
+	env.background_energy_multiplier = dim * (0.75 if event == "storm" else 1.0) + 2.0 * flash  # el cielo, fuera del agua
 	$Surface.mesh.material.set_shader_parameter("dim", dim)  # y el brillo de la superficie vista desde abajo
 	# La luz cae deprisa con la profundidad: desde la zona 4 casi solo se ve con linterna o lo que brilla.
 	var light := pow(1.0 - t, 4.0)
-	env.ambient_light_energy = maxf(0.6 * light, lerpf(wa[3], wb[3], zf)) * dim
+	env.ambient_light_energy = maxf(0.6 * light, lerpf(wa[3], wb[3], zf)) * dim + flash
 	sun.light_energy = light * dim
 
 	# Casco: oxígeno, presión y zonas.

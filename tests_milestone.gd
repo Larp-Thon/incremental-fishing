@@ -1106,3 +1106,26 @@ func milestone_15(main) -> void:
 	main.aboard.finish()
 	check(sea.contract.place >= 0, "abrir la puerta respeta lo elegido")
 	check(get_nodes_in_group("fish").filter(func(f): return f.species_id == sea.contract.id and f.anchor != Vector3.INF).size() == sea.GROUP, "el encargo de paraje deja su grupo en el paraje")
+	var W = main.weather
+	main.start_day("storm")
+	main.player.position = main.station.position + Vector3(30, 2.5, 0)  # por encima de las crestas de la tormenta
+	await process_frame
+	await process_frame
+	check(W.raining() and W.rain.emitting and main.helmet.raining, "con tormenta llueve fuera del agua")
+	main.player.position.y = -6.0
+	await process_frame
+	await process_frame
+	check(not W.raining() and not W.rain.emitting, "bajo el agua no llueve")
+	main.player.position.y = 2.5
+	main.helmet.surface()
+	for i in 40:
+		main.helmet._process(0.25)  # 10 s
+	check(main.helmet.wetness() > 0.0, "con lluvia el visor no se seca")
+	W.strike()
+	check(W.flash > 0.5, "un relámpago ilumina")
+	main.start_day("full_moon")
+	main.clock = main.DAY_SECONDS + 20.0
+	await process_frame
+	await process_frame
+	check(W.moon.visible and sea.night_floor() == sea.MOON_FLOOR, "luna llena: luna en el cielo y noche más clara")
+	check(get_nodes_in_group("fish").filter(func(f): return main.SPECIES[f.species_id].get("night", false)).size() == 2 * main.SPECIES.filter(func(s): return s.get("night", false)).reduce(func(a, s): return a + s.count, 0), "luna llena: el doble de nocturnos")
