@@ -37,6 +37,9 @@ func _ready() -> void:
 	# Tormenta: lluvia en bucle (ruido claro con un fondo grave) y trueno que retumba y se apaga.
 	add("rain", 2.0, func(t: float) -> float: return noise(0.7) * 0.07 + noise(0.04) * 0.05, true)
 	add("thunder", 2.0, func(t: float) -> float: return noise(0.02) * (0.5 + 0.5 * sin(TAU * 3.0 * t)) * exp(-t * 1.6) * 0.6 + noise(0.6) * exp(-t * 25.0) * 0.25)
+	# Fauna de la superficie: silbido de delfín que sube y baja, y graznido de gaviota.
+	add("dolphin", 0.5, func(t: float) -> float: return sin(TAU * (2400.0 + 700.0 * sin(TAU * 3.0 * t)) * t) * sin(PI * t / 0.5) * 0.08)
+	add("gull", 0.4, func(t: float) -> float: return (sin(TAU * (1300.0 - 900.0 * t) * t) + 0.4 * signf(sin(TAU * 650.0 * t))) * sin(PI * t / 0.4) * 0.08)
 	add("pad", 3.0, func(t: float) -> float: return (sin(TAU * 220.0 * t) + sin(TAU * 440.0 * t) * 0.3) * pow(sin(PI * t / 3.0), 2.0) * 0.1)
 	# Ambiente en bucle de 4 s: las frecuencias dan ciclos enteros para que no haga clic al repetirse.
 	add("waves", 4.0, func(t: float) -> float: return (noise() * 0.12 + sin(TAU * 48.0 * t) * 0.05 + sin(TAU * 72.0 * t) * 0.035) * (0.25 + 0.75 * pow(sin(PI * (t + 0.35) / 4.0), 2.0)), true)

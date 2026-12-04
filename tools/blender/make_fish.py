@@ -333,6 +333,8 @@ def make(sp):
 		turtle(f, sp)
 	elif k == "manta":
 		manta(f, sp)
+	elif k == "gull":
+		gull(f, sp)
 	return f
 
 
@@ -353,6 +355,17 @@ def manta(f, sp):
 		f.fin([(sx * 0.12, 0.5, 0.0), (sx * 0.17, 0.48, 0.0)], [(sx * 0.19, 0.64, -0.05), (sx * 0.15, 0.63, -0.02)], 0)
 		f.blob((sx * 0.17, 0.47, 0.01), 0.022, "black", (1, 1, 1), 1)
 	f.tube([(0, -0.35, 0.0), (0, -0.6, 0.0), (0, -0.9, 0.0)], [0.018, 0.01, 0.0], 3, "back")
+
+
+def gull(f, sp):  # gaviota en vuelo: cuerpo corto, cabeza blanca, pico amarillo y alas planas que baten (flap_fn)
+	f.body([(0, 0.04, 0.03, 0.04), (0.12, 0.08, 0.07, 0.08), (0.35, 0.1, 0.09, 0.1), (0.6, 0.08, 0.07, 0.08), (0.85, 0.04, 0.03, 0.05), (1.0, 0.015, 0.01, 0.03)], 0.8, 8, y0=0.45)
+	f.blob((0, 0.47, 0.05), 0.075, "belly", (0.9, 1.1, 0.9), 1)
+	f.cone((0, 0.54, 0.04), (0, 0.11, -0.02), 0.02, "accent")
+	for sx in (1, -1):
+		f.blob((sx * 0.05, 0.5, 0.075), 0.012, "black", (1, 1, 1), 1)
+		f.fin([(sx * 0.07, 0.22, 0.04), (sx * 0.07, -0.02, 0.04)], [(sx * 0.46, 0.17, 0.06), (sx * 0.48, 0.0, 0.06)], 0)  # ala gris
+		f.fin([(sx * 0.46, 0.17, 0.06), (sx * 0.48, 0.0, 0.06)], [(sx * 0.86, 0.06, 0.07), (sx * 0.8, -0.02, 0.07)], 1)  # punta negra
+	f.fin([(-0.03, -0.3, 0.02), (0.03, -0.3, 0.02)], [(0.08, -0.46, 0.02), (-0.08, -0.46, 0.02)], 0)  # cola
 
 
 def squid(f, sp):
@@ -865,6 +878,14 @@ FAUNA = {
 		colors=dict(back="#2a3a52", belly="#c6d0d8", fin="#2f4058", tail="#2a3a52", accent="#9aa6b0", glow="#ffffff"),
 		pat=[("shade", 0.38), ("grooves", "#8f9ba6"), ("mouth", 0.3, 0.42, "#18222f"), ("spots", "#d9dde0", 14, 0.012, (0.6, 1.0), (0.0, 0.2), 11), ("mottle", "#33465f", 0.08, 0.66, 5)],
 		fins=[lambda f: dorsal(f, 0.66, 0.76, 0.05, tip=0.7), lambda f: pectoral(f, 0.3, 0.42, 1.25, -0.55, 0.1), lambda f: flukes(f)]),
+	"dolphin": F(L=1.1, y0=0.62, prof=P(H=0.24, W=0.15, peak=0.36, snout=0.9, ped=0.1, nose=0.08), sides=10, eye=(0.16, 0.0, 0.02, 0.7),
+		flap_fn=lambda p: max(0.0, min(1.0, (-0.15 - p.y) / 0.45)) ** 1.5,
+		colors=dict(back="#5b6f82", belly="#dfe5ea", fin="#56697b", tail="#5b6f82", accent="#aab6c1", glow="#ffffff"),
+		pat=[("shade", 0.42)],
+		fins=[lambda f: bill(f, 0.09), lambda f: dorsal(f, 0.42, 0.58, 0.16, tip=0.8), lambda f: pectoral(f, 0.3, 0.22, 1.1, -0.5, 0.07), lambda f: flukes(f)]),
+	"gull": dict(kind="gull", top=True, flap_fn=lambda p: min(1.0, (abs(p.x) / 0.86) ** 1.3),
+		colors=dict(back="#9aa3ad", belly="#f2f2ee", fin="#a3acb6", tail="#1a1a1e", accent="#f2c230", glow="#ffffff"),
+		pat=[]),
 	"hunter": F(L=1.08, y0=0.7, prof=P(H=0.32, W=0.2, peak=0.3, snout=0.8, ped=0.12, nose=0.36, back=1.1), sides=10, eye=(0.12, 0.42, 0.035, 0.5, "glow"), eye_marker=True,
 		colors=dict(back="#0b0c11", belly="#2b2230", fin="#121218", tail="#121218", accent="#3a3440", glow="#ff2a1a"),
 		pat=[("scales", "#1a1722", 0.06), ("bars", 5, "#4a0c12", 0.12, 0.3, 0.85, 0.5, (0.45, 0.9)), ("mouth", 0.26, 0.4, "#000000")],

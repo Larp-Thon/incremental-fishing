@@ -316,6 +316,7 @@ func repair_buoy(zone: int) -> void:
 		return
 	buoys.refresh()
 	station.show_map(repaired)
+	fauna.refresh_gulls()
 	sfx.play("pickup")
 	show_toast("%s reparada
 Entrega, termina el día y carga la batería aquí" % post_name(zone), AMBER)
@@ -871,6 +872,8 @@ func deliver() -> void:
 	animate_sale_coins(earned)
 	sfx.play("coin")
 	sfx.play("catch", 1.2)
+	if near_station():
+		fauna.swoop()
 	save_game()
 
 

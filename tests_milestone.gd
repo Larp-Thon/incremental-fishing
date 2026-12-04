@@ -1129,3 +1129,26 @@ func milestone_15(main) -> void:
 	await process_frame
 	check(W.moon.visible and sea.night_floor() == sea.MOON_FLOOR, "luna llena: luna en el cielo y noche más clara")
 	check(get_nodes_in_group("fish").filter(func(f): return main.SPECIES[f.species_id].get("night", false)).size() == 2 * main.SPECIES.filter(func(s): return s.get("night", false)).reduce(func(a, s): return a + s.count, 0), "luna llena: el doble de nocturnos")
+	var F = main.fauna
+	main.start_day()
+	F.refresh_gulls()
+	check(F.gulls.size() == 5 + 2 * main.repaired.slice(1).count(true), "gaviotas sobre la estación y las boyas reparadas")
+	main.player.position = main.station.position + Vector3(120, 0.2, 0)
+	F.pod_wait = 0.0
+	for i in 20:
+		F._process(0.1)
+	check(F.pod.size() >= 3 and F.pod.size() <= 4, "aparece un grupo de delfines en la superficie")
+	for i in 50:
+		F._process(0.1)
+	check(F.pod.all(func(d): return d.position.distance_to(main.player.position) < 12.0), "los delfines acompañan a los lados")
+	for i in 300:
+		F._process(0.1)  # 30 s más
+	check(F.pod.is_empty() and F.pod_wait > 0.0, "los delfines se van y tardan en volver")
+	var turtle: Node3D = F.creatures[0].node
+	main.player.position = turtle.position + Vector3(3, 0, 0)
+	var before: float = turtle.position.distance_to(main.player.position)
+	for i in 10:
+		F._process(0.1)
+	check(turtle.position.distance_to(main.player.position) > before + 1.0, "la tortuga se aparta del buzo")
+	F.swoop()
+	check(F.gulls.any(func(g): return g.dive > 0.0), "al entregar baja una gaviota")
