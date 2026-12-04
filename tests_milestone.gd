@@ -1065,3 +1065,31 @@ func milestone_15(main) -> void:
 	sea.event = ""
 	main.start_day()
 	check(H.day_currents.is_empty() and is_equal_approx(H.flow_at(H.currents[0].center).length(), 2.5), "un día normal vuelve a lo de siempre")
+	var R = main.radio
+	var S = main.station
+	check(S.walk_limit(S.RADIO, true).distance_to(S.RADIO) < 0.01, "se llega a la radio andando")
+	for p in [S.TERMINAL, S.BUNK, S.DOOR]:
+		check(S.RADIO.distance_to(p) >= 2.6, "la radio no pisa el aviso de %s" % p)
+	to_morning(main)
+	check(sea.day_drawn == main.day + 1 and R.last_parte.size() >= 3, "al despertar la radio da el parte del día que empieza")
+	await process_frame
+	check(R.visible, "dentro de la caseta la radio se oye")
+	main.aboard.open_door()
+	main.aboard.finish()
+	main.start_day()  # de vuelta al agua
+	main.player.position = main.station.position + Vector3(-150, -5, 0)  # lejos de la estación y de las boyas
+	R.clear()
+	R.say("prueba")
+	for i in 30:
+		await process_frame
+	check(R.queue.size() == 1 and not R.visible, "lejos de un puesto la radio espera")
+	main.player.position = main.station.position + Vector3(0, 0.5, 6)
+	for i in 5:
+		await process_frame
+	check(R.visible and R.queue.is_empty(), "al llegar a un puesto suena lo pendiente")
+	main.shop.show()
+	await process_frame
+	check(not R.visible, "con la terminal abierta la radio se esconde")
+	main.shop.hide()
+	for c in [main.clock_label, main.get_node("HUD/Crosshair"), main.toast]:
+		check(not R.get_global_rect().intersects(c.get_global_rect()), "la radio no tapa %s" % c.name)

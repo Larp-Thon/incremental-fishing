@@ -129,6 +129,8 @@ func prompt() -> String:
 			var parts := PackedStringArray()
 			if near(station.TERMINAL):
 				parts.append("[%s] Terminal" % use)
+			elif near(station.RADIO):
+				parts.append("[%s] Radio · repetir el parte" % use)
 			elif at_door():
 				parts.append("Mantén [%s] terminar el día" % use)
 			elif near(station.LANCHA):
@@ -139,6 +141,8 @@ func prompt() -> String:
 		NIGHT:
 			if near(station.TERMINAL):
 				return "[%s] Terminal" % use
+			if near(station.RADIO):
+				return "[%s] Radio · repetir el parte" % use
 			if near(station.BUNK):
 				return "[%s] Dormir · Día %d" % [use, main.day + 1]
 			if near(station.DOOR):
@@ -148,6 +152,8 @@ func prompt() -> String:
 				return "[%s] Abrir la puerta · Día %d" % [use, main.day + 1]
 			if near(station.TERMINAL):
 				return "[%s] Terminal" % use
+			if near(station.RADIO):
+				return "[%s] Radio · repetir el parte" % use
 	return ""
 
 
@@ -198,6 +204,8 @@ func handle(event: InputEvent) -> bool:
 			if event.is_action_pressed("use"):
 				if near(station.TERMINAL):
 					use_terminal()
+				elif near(station.RADIO):
+					main.radio.repeat()
 				elif near(station.LANCHA) and not at_door():
 					lancha()
 				return true
@@ -209,6 +217,8 @@ func handle(event: InputEvent) -> bool:
 			if event.is_action_pressed("use"):
 				if near(station.TERMINAL):
 					use_terminal()
+				elif near(station.RADIO):
+					main.radio.repeat()
 				elif state == NIGHT and near(station.BUNK):
 					sleep()
 				elif near(station.DOOR):
@@ -478,6 +488,7 @@ func morning() -> void:
 	set_hud(false)
 	set_door_amount(0.0)
 	unlock()
+	main.morning_news()
 	main.hint("door", "Abre la puerta de la caseta con %s para empezar el día." % main.key_name("use"))
 
 

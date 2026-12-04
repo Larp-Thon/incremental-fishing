@@ -68,6 +68,7 @@ var damage_cooldown := 0.0
 var lamp_on := true
 var sonar_system: Node
 var hazards: Node3D
+var radio: Control  # radio.gd: parte de la mañana, mercado y avisos
 var terminal: RefCounted
 var day := 0
 var playing := false
@@ -503,6 +504,9 @@ func _ready() -> void:
 	var hotbar: HBoxContainer = preload("res://hotbar.gd").new()
 	$HUD.add_child(hotbar)
 	hotbar.setup(self)
+	radio = preload("res://radio.gd").new()
+	$HUD.add_child(radio)
+	radio.setup(self)
 	next_button.pressed.connect(next_pressed)
 	start_button.pressed.connect(start_pressed)
 	prestige_button.pressed.connect(confirm_prestige)
@@ -573,6 +577,12 @@ func create_clock() -> void:
 	clock_label.hide()  # _process los muestra al jugar; con el menú de inicio el árbol está en pausa
 	day_title.hide()
 	$HUD.add_child(clock_label)
+
+
+# Al despertar: se sortea el día que empieza y la radio da el parte.
+func morning_news() -> void:
+	sea.draw(day + 1)
+	radio.say_parte(sea.parte())
 
 
 func play_day_intro() -> void:
@@ -687,6 +697,8 @@ func start_day(forced := "", at_door := false) -> void:
 	hunter.hide()
 	if forced != "" or sea.day_drawn != day:  # por la mañana ya se sorteó (aboard.morning); pruebas y capturas, aquí
 		sea.draw(day, forced)
+		if radio:
+			radio.say_parte(sea.parte())
 	if hazards:
 		hazards.prepare_day()
 	oxygen = max_oxygen()
@@ -721,7 +733,7 @@ func start_day(forced := "", at_door := false) -> void:
 	refresh_bag()
 	play_day_intro()
 	if assigned != "":
-		show_toast(assigned, Color.WHITE)
+		radio.say(assigned)
 	if day > 1 and not goals.infinite():
 		hint("quota", "Cada 3 días la estación pide una cuota de monedas ganadas. Si no llegas, se acaba la expedición: pierdes monedas, mejoras y materiales.
 Completa el diario del Nereida para pescar sin cuota.")
@@ -1258,6 +1270,8 @@ func nightfall() -> void:
 	hunter.appear()
 	sfx.play("alarm", 0.5)
 	show_toast("Cae la noche\nAlgo te está cazando", RED)
+	if event == "full_moon":
+		radio.say("Luna llena: esta noche salen el doble de nocturnos.")
 	hint("night", "De noche salen especies nocturnas, pero un cazador te persigue: si te alcanza pierdes la captura.\nUn arponazo lo aturde. Junto a la estación estás a salvo.")
 
 
@@ -1316,7 +1330,7 @@ func _process(delta: float) -> void:
 		if not night and clock >= DAY_SECONDS * 0.5:
 			var news := sea.midday()
 			if news != "":
-				show_toast(news, Color.WHITE)
+				radio.say(news)
 		if not night and clock >= DAY_SECONDS:
 			nightfall()
 		if clock >= DAY_SECONDS + NIGHT_SECONDS:
@@ -1387,6 +1401,7 @@ func _process(delta: float) -> void:
 	if dark < 0.0:
 		dark = clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0
 	station.set_lights(dark)
+	station.set_radio_light(radio.queue.size() > 0)
 	var dim := lerpf(1.0, sea.night_floor(), dark) * (0.6 if event == "storm" else 1.0)  # noche (menos con luna llena) y tormenta oscurecen
 	var zf := clampf(depth / ZONE - 0.5, 0.0, ZONES - 1.0)  # el centro de cada zona da su color puro
 	var wa: Array = ZONE_TABLE[int(zf)].water

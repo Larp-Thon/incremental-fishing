@@ -635,6 +635,26 @@ def lab():  # tramo de banco de 1.2 m a lo largo de Z contra la pared de estribo
 	return p.build()
 
 
+def radio():  # radio de la caseta (0,35 m): origen en la base, el frente con el dial mira a -Z; station.gd pone el piloto encendido
+	p = Prop("radio", 17)
+	p.box((0, 0.1, 0), (0.35, 0.2, 0.14), "steel_dark")
+	p.frame((0, 0.1, 0), (0.35, 0.2, 0.14), 0.012, "black")
+	p.box((-0.07, 0.1, -0.071), (0.16, 0.14, 0.004), "black")  # altavoz con rejilla
+	for i in range(5):
+		p.box((-0.07, 0.05 + 0.025 * i, -0.075), (0.14, 0.008, 0.004), "steel")
+	D = Vector((0.085, 0.125, -0.07))  # dial iluminado con su aguja
+	p.cyl(D, D + Vector((0, 0, -0.008)), 0.048, color="black", sides=16)
+	p.cyl(D + Vector((0, 0, -0.008)), D + Vector((0, 0, -0.01)), 0.04, color="window", sides=16)
+	p.box(D + Vector((0.008, 0.01, -0.012)), (0.004, 0.06, 0.003), "red_light", (0, 0, 0.4))
+	for x in (0.045, 0.115):  # perillas
+		p.cyl((x, 0.04, -0.07), (x, 0.04, -0.09), 0.016, color="black", sides=8)
+	p.box((0.14, 0.04, -0.072), (0.02, 0.02, 0.006), "buoy_red")  # piloto apagado
+	p.tube([(-0.12, 0.2, 0), (-0.1, 0.25, 0), (0.1, 0.25, 0), (0.12, 0.2, 0)], 0.012, "black", 4)  # asa
+	p.cyl((0.15, 0.2, 0.05), (0.21, 0.52, 0.05), 0.005, color="steel", sides=4)  # antena
+	p.ball((0.21, 0.525, 0.05), 0.012, "black")
+	return p.build()
+
+
 def warehouse():  # una caja del almacén para un hueco de las estanterías (origen en la balda)
 	p = Prop("warehouse", 11)
 	p.box((0, 0.17, 0), (0.38, 0.34, 0.36), "wood")
@@ -1600,7 +1620,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, station_door, lancha, note_paper, aquarium, lab, traps, warehouse, trophy, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, station_door, lancha, note_paper, aquarium, lab, traps, warehouse, trophy, radio, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True

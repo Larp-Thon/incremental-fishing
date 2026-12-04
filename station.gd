@@ -18,6 +18,7 @@ const LADDER := Vector2(0, 6.1)  # pie de la escalerilla
 const LANCHA := Vector2(3.0, 5.5)  # desde aquí se sube a la lancha
 const TERMINAL := Vector2(-2.4, -3.8)
 const BUNK := Vector2(-2.55, -6.8)
+const RADIO := Vector2(0.3, -6.3)  # de pie, a popa de la mesa de la carta, donde está la radio
 const TERMINAL_POSE := {pos = Vector3(-2.4, DECK + 1.3, -3.85), yaw = PI, pitch = -0.17}
 const BUNK_POSE := {pos = Vector3(-3.4, DECK + 0.95, -6.5), yaw = PI, pitch = 0.45}
 const WAKE_POSE := {pos = Vector3(0, DECK + EYE, -4.0), yaw = PI, pitch = 0.0}
@@ -47,6 +48,8 @@ var map_dots := {}  # zona -> punto de su boya en la carta
 var parked: MeshInstance3D  # vehículo en su soporte
 var parked_kind := 0
 var floodlight := OmniLight3D.new()
+var radio_led := MeshInstance3D.new()  # piloto de la radio: parpadea con mensajes sin oír
+var radio_on := false
 var time := 0.0
 
 
@@ -71,6 +74,18 @@ func _ready() -> void:
 	door.position = Vector3(-0.55, DECK, -2.53)
 	add_child(door)
 	PROPS.add(door, "station_door")
+	PROPS.add(self, "radio", Vector3(0.3, DECK + 0.85, -5.6))  # en el borde de popa de la mesa, el frente hacia -Z
+	var led := SphereMesh.new()
+	led.radius = 0.014
+	led.height = 0.028
+	var led_mat := StandardMaterial3D.new()
+	led_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	led_mat.albedo_color = Color(1.0, 0.25, 0.15)
+	led.material = led_mat
+	radio_led.mesh = led
+	radio_led.position = Vector3(0.44, DECK + 0.89, -5.675)
+	radio_led.hide()
+	add_child(radio_led)
 	tank.position = Vector3(-2.6, DECK + 1.15, -7.6)
 	add_child(tank)
 	add_child(board)
@@ -92,6 +107,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	get_parent().ocean.ride(self, 6.0)
 	time += delta
+	radio_led.visible = radio_on and fmod(time, 1.0) < 0.5
 	for f: Node3D in tank.get_children():
 		var span: float = f.get_meta("span")
 		var u: float = time * f.get_meta("speed") + f.get_meta("phase")
@@ -271,5 +287,9 @@ func show_vehicle(kind: int) -> void:
 
 
 # Foco de la cubierta: fuerte de noche, tenue de día (dark 0-1).
+func set_radio_light(on: bool) -> void:
+	radio_on = on
+
+
 func set_lights(dark: float) -> void:
 	floodlight.light_energy = lerpf(0.3, 1.6, dark)
