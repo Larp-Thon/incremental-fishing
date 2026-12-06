@@ -83,4 +83,51 @@ Atajos conocidos: cerrar el juego a mitad del último día de un ciclo repite es
 
 Jugar 10-15 días reales con `days.csv` y compararlos con el simulador. Ajustar con lo que salga.
 
+## Propuestas
+
+Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)** una milestone. Antes de tocar la luz, medir con `perf.gd`; después de cada cambio, volver a medir.
+
+**Cómo está hoy**: el sol (`$Sun` en `main.tscn`) está fijo a 60° y no proyecta sombras. El cielo es un `ProceduralSkyMaterial` de colores fijos. La noche solo multiplica la energía del cielo y de la luz por `dim` (`main._process`), así que el cielo sigue azul. La luna solo sale con el evento de luna llena (`weather.gd`). El `Environment` no tiene tonemap, glow ni SSAO. El terreno es color por vértice y solo la zona 1 tiene cáusticas (`terrain.gdshader`).
+
+### Cielo, sol y noche
+- **Sol que recorre el cielo** (M): girar `$Sun` con `clock`, de este a oeste a lo largo de `DAY_SECONDS`, con atardecer naranja en los últimos ~20 s del día y el sol bajo el horizonte de noche. Los rayos de luz bajo el agua (`juice.gd`) se inclinan según su dirección. El amanecer de `aboard.gd` ya mezcla colores de cielo (`DAWN_SKY`): reutilizarlo.
+- **Cielo propio con shader** (M): sustituir el cielo procedural por un `ShaderMaterial` de cielo con degradado por hora, disco del sol, nubes low-poly o de ruido que derivan, estrellas que se encienden al anochecer y la luna. Con tormenta, nubes cerradas.
+- **Noche de verdad** (M): luna todas las noches, con fase según el día (llena con el evento) y un segundo `DirectionalLight3D` azul y débil desde ella. Cielo casi negro con estrellas y el mar oscuro con su reflejo. La estación, las boyas y la linterna pasan a ser las únicas luces cálidas.
+
+### Luz, sombras y postproceso
+- **Tonemap y glow** (S): tonemap Filmic o AgX y glow en el `Environment`. Fotóforos, medusas, balizas, el Latido y los cristales brillarían de verdad en las zonas oscuras. Es el cambio más barato con más efecto.
+- **Sombras del sol** (S-M): `shadow_enabled` en `$Sun` con distancia corta (~60-80 m) y solo cerca de la superficie y en las zonas 1-2. La estación, los peces y el decorado sombrean la arena. Se apagan con la profundidad, igual que la luz.
+- **Sombras de la linterna** (S): sombras en el `SpotLight3D` del casco. En cuevas, el pecio y las ruinas daría mucho ambiente. Medir el coste.
+- **SSAO** (S): oscurece las uniones del decorado facetado con el suelo. Hoy las piezas parecen "posadas".
+- **Niebla volumétrica bajo el agua** (L, cara): haría visible el haz de la linterna y de los faros. Probar antes en una rama con `perf.gd`.
+- **Absorción del color con la profundidad** (S): perder los rojos al bajar (en `fish.gdshader` y `prop.gdshader`, o en postproceso) para que el color de cada zona salga de la física y no solo de la niebla.
+
+### Agua y fondo
+- **Cáusticas en todas las zonas con luz** (S): no solo en el terreno de la zona 1; también sobre el decorado y los peces, y moviéndose con el sol.
+- **Textura del fondo** (M): ondas de arena, grava y roca según la pendiente, con ruido triplanar en `terrain.gdshader` (sin texturas externas, mantiene el estilo). Piedras, conchas y estrellas de mar sueltas como detalle barato.
+- **Superficie** (M): espuma en las crestas, reflejo del cielo y del sol, ventana de Snell vista desde abajo, estela del vehículo y salpicaduras al saltar y al salir.
+- **Partículas** (S): burbujas con brillo en vez de discos planos (se ven en las capturas) y nieve marina que cae despacio en las zonas hondas.
+
+### Texturas y modelos
+- **Peces** (M): reflejo plateado o iridiscente según el ángulo (fresnel) en los peces de lomo plateado, escamas sutiles en la textura pintada y algo de transparencia en las aletas.
+- **Estación y casco** (S-M): desgaste, óxido y algas en los flotadores, y gotas o reflejos en el cristal de la caseta. Ojos de los peces con brillo propio.
+- **Variación del decorado** (S): tinte y escala aleatorios por pieza dentro de cada zona (`tint` ya existe) para que no se repita tanto.
+
+### Mecánicas
+- **Algo después del diario** (L): el modo infinito no trae nada nuevo. Una zona 8 más allá del Latido, legendarias "ancestrales" o encargos encadenados por radio con historia.
+- **Tienda de prestigio** (M): en vez de un +25 % fijo, puntos de prestigio para elegir ventajas permanentes (más bolsa, oxígeno inicial, empezar con el scooter, mejores precios). Da una decisión a cada renacer.
+- **Depredadores que roban** (M): un tiburón o una barracuda que intenta llevarse el pez clavado mientras lo recoges. Tensión en la pesca sin nuevas pantallas.
+- **Frenesí de comida** (M): bancos acosados por depredadores y gaviotas que se lanzan al agua marcan desde lejos dónde hay pesca (las gaviotas ya existen).
+- **Puntería con premio** (S-M): un impacto en la cabeza o en un punto débil da mejor calidad o un golpe crítico. Premia apuntar en vez de solo acertar.
+- **Marcas propias en el mapa** (M): boyas de señal que el jugador deja para volver a un sitio (y la carta de la caseta las enseña). Es una alternativa barata a la pantalla de mapa.
+- **Noche con motivo** (S-M): materiales o peces que solo brillan de noche, para que quedarse fuera sea una apuesta con premio y no solo riesgo.
+
+### Interfaz y sensación
+- **Opciones gráficas** (S): con sombras y glow hacen falta calidad baja, media y alta, FOV, pantalla completa e invertir Y.
+- **Menú con escena de fondo** (S): la estación al amanecer detrás del menú en vez del panel liso.
+- **Primer día guiado** (M): el tutorial de hoy son textos. Un primer encargo fijo que lleve de la mano por pescar, entregar y comprar.
+- **Audio** (M): música por zona, sonido posicional de la fauna y la ballena, y el casco que amortigua el ruido al bajar.
+
+**Orden sugerido**: tonemap, glow, SSAO y sombras (casi gratis y cambian mucho) → sol que se mueve, cielo propio y noche con luna → cáusticas, fondo y superficie → mecánicas (primero la tienda de prestigio y algo para después del diario).
+
 Ideas aparcadas (solo si hacen falta): mando, traducción y opciones de accesibilidad; MultiMesh para el decorado si el búfer se queda corto; pantalla de mapa si el jugador se pierde; partir `main.gd` (se descartó en la 8 y en la 18: cada línea movida a otro archivo ganaría un `main.` delante y el ahorro sería de un 7 %).
