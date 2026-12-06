@@ -225,6 +225,7 @@ func _init() -> void:
 	sea_tests()
 	gear_tests()
 	photo_contract_tests()
+	species_art_order()
 	fresh.free()
 	m.free()
 	print("Pruebas: %s" % ("todas pasan" if failed == 0 else "%d fallan" % failed))
@@ -304,9 +305,13 @@ func gear_tests() -> void:
 	var g: Dictionary = t.game_state()
 	g.levels.net = 1
 	g.erase("tip")
-	t.save_game(g)
+	FileAccess.open(t.save_path, FileAccess.WRITE).store_string(JSON.stringify({game = g}))  # formato sin versión, de antes de la 18
 	t.load_game()
-	check(t.tip == "net", "un guardado con el arpón de red carga con la punta pesada")
+	check(t.tip == "net", "un guardado sin versión con el arpón de red carga con la punta pesada")
+	t.save_game(g)
+	check(JSON.parse_string(FileAccess.get_file_as_string(t.save_path)).version == t.SAVE_VERSION, "el guardado lleva su versión")
+	t.load_game()
+	check(t.tip == "", "con versión, un guardado sin punta no se migra")
 	g.tip = "shock"
 	t.save_game(g)
 	t.load_game()
@@ -354,3 +359,17 @@ func photo_contract_tests() -> void:
 	fs.choose(0)
 	check(fs.contract_detail() == "%s x%d" % [f.SPECIES[fs.contract.id].name, fs.contract.goal], "los demás encargos se describen como siempre")
 	f.free()
+
+
+# make_fish.py tiene su propia lista de especies (parámetros de arte), comentada "# N Nombre": tiene que seguir el orden de data.SPECIES.
+func species_art_order() -> void:
+	var lines := FileAccess.get_file_as_string("res://tools/blender/make_fish.py").split("\n")
+	var start := lines.find("SPECIES = [")
+	var entry := RegEx.create_from_string("^\\t# (\\d+) ([^(]+)")
+	var names := []
+	for line in lines.slice(start, lines.find("]", start)):
+		var hit := entry.search(line)
+		if hit and int(hit.get_string(1)) == names.size():
+			names.append(hit.get_string(2).strip_edges())
+	var species: Array = load("res://data.gd").SPECIES
+	check(start > 0 and names == species.map(func(sp): return sp.name), "make_fish.py tiene una entrada por especie en el orden de data.SPECIES (%d de %d)" % [names.size(), species.size()])

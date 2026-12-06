@@ -26,6 +26,7 @@ const BUOY_RADIUS := 4.0
 const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zona 1)
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
 const CRUSH_OVER := 2.0  # atm por encima del soporte a partir de las que salta el aviso grande
+const SAVE_VERSION := 1  # sube con cada cambio de formato del guardado y migrate() pone al día los anteriores
 # Teclas por defecto; se registran en el InputMap al arrancar y se cambian desde el menú.
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, up = KEY_SPACE, down = KEY_CTRL, use = KEY_E, vehicle = KEY_V, lamp = KEY_F, tool1 = KEY_1, tool2 = KEY_2, tool3 = KEY_3, tool4 = KEY_4, terminal = KEY_T}
 
@@ -374,7 +375,7 @@ func game_state() -> Dictionary:
 func save_game(game = null) -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({settings = settings, game = game if game != null else game_state()}))
+		f.store_string(JSON.stringify({version = SAVE_VERSION, settings = settings, game = game if game != null else game_state()}))
 
 
 # Copia una lista guardada si tiene el tamaño esperado (JSON devuelve floats).
@@ -399,6 +400,7 @@ func load_game() -> void:
 	var g = d.get("game")
 	if not g is Dictionary:
 		return
+	migrate(g, int(d.get("version", 0)))
 	coins = int(g.get("coins", 0))
 	day = maxi(0, int(g.get("day", 0)))
 	prestige_count = maxi(0, int(g.get("prestige", 0)))
@@ -429,11 +431,17 @@ func load_game() -> void:
 		for id in upgrades:
 			upgrades[id].level = clampi(int(levels.get(id, 0)), 0, upgrades[id].get("max", 999))
 	ints(g.get("mats"), mats)
-	# Sin clave (guardado de antes de la 16) quien tenía el arpón de red sigue con la punta pesada.
-	var saved_tip := str(g.get("tip", "net" if lvl("net") > 0 else ""))
+	var saved_tip := str(g.get("tip", ""))
 	tip = saved_tip if Data.TIPS.has(saved_tip) and (saved_tip == "" or lvl(saved_tip) > 0) else ""
 	if g.get("hints") is Array:
 		hints = g.hints
+
+
+# Pone al día un guardado de una versión anterior (sin "version" = 0, de antes de la milestone 18).
+func migrate(g: Dictionary, version: int) -> void:
+	if version < 1 and not g.has("tip"):  # antes de la 16: quien tenía el arpón de red sigue con la punta pesada
+		var levels = g.get("levels")
+		g.tip = "net" if levels is Dictionary and int(levels.get("net", 0)) > 0 else ""
 
 
 # Nueva partida: guarda solo "keep" como progreso y recarga la escena.
