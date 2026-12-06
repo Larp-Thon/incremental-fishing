@@ -11,7 +11,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 - **Pruebas**: `.superpowers/sdd/test.sh` corre `tests.gd` (fórmulas), `tests_milestone.gd -- smoke` (integración), `tests_play.gd` (un bot juega un día entero y empieza el siguiente con teclas y clics reales; dispara con `harpoon.fire()` porque sin ventana no se captura el ratón) y el simulador 40 días con y sin diario. Las dos pruebas de reaparición de peces fallan ~1 de cada 10 veces también en `main`: repetir antes de depurar.
 - **Simulador** (`tools/sim.gd -- 60`): juega días con las fórmulas reales como un jugador perfecto. Hoy: zona 4 el día 7, traje 25 el 16, primer prestigio el 24. No juega eventos, encargos a elegir ni el equipo de la 16.
 - **Arte**: `tools/blender/make_fish.py` (peces y fauna) y `make_props.py` (todo lo demás) con Blender 5.3: `blender --background --factory-startup --python tools/blender/make_fish.py -- .`, luego `godot --headless --path . --import`.
-- **Capturas** con ventana: `godot --path . --script tools/capture/<zones|sites|hud|station|hands|map|sea|gear>.gd -- <carpeta>`. `perf.gd` mide arranque (~4,1-4,6 s) y fotograma (~1-2 ms en una RX 6600).
+- **Capturas** con ventana: `godot --path . --script tools/capture/<zones|sites|hud|station|hands|map|sea|gear>.gd -- <carpeta>`; `light.gd -- <carpeta> <prefijo>` saca los mismos 10 encuadres de luz para comparar antes y después. `perf.gd` mide arranque (~4,1-4,6 s) y fotograma (~1-2 ms en una RX 6600).
 - `main.gd` acepta argumentos solo para pruebas y capturas (`cam=x,y,z,pitch,yaw`, `catch`, `end`, `shop`, `event=<clave>`, `night`); con ellos el día empieza ya en el agua.
 - **Exportar**: `export_presets.cfg` trae Windows y Linux; hace falta instalar las plantillas de exportación desde el editor. La versión (`application/config/version`) sale en el menú.
 
@@ -67,6 +67,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 - **Búfer de instancias de shader** (`project.godot`, 131072): cada pieza con `tint` o `lit` gasta 16 huecos y queda margen para unas 1900 más. Si se llena, las piezas salen negras; lo vigila una prueba.
 - El giro de las losas de la cueva está duplicado en `SLABS` de `make_props.py`. El brazo del sonar se calcula para la pose de `sonar.gd`: si esa pose cambia, hay que regenerar el modelo.
 - Los hitos llevan colisión de malla de dos caras; con una sola cara el buzo se quedaba clavado.
+- **Sombras**: el sol (solo mientras alumbra, `sun.light_energy > 0.05`) y la linterna del casco las proyectan. Lo que va pegado a la cámara no da sombra (brazos, herramientas, lanza, burbujas, motas, lluvia y el mar): la linterna lo tiene delante y una burbuja apagaba todo el haz. Cualquier efecto nuevo junto al buzo necesita `cast_shadow = OFF`.
 - `main.under` es la única comprobación de "bajo el agua" y `ocean.level` da la altura visible de la ola.
 
 ## Sin probar jugando
@@ -77,7 +78,7 @@ Atajos conocidos: cerrar el juego a mitad del último día de un ciclo repite es
 
 ## Historia
 
-1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada).
+1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada); después, glow, SSAO y sombras del sol y de la linterna (`capturas/m18_luz_*`).
 
 ## Siguiente
 
@@ -87,7 +88,7 @@ Jugar 10-15 días reales con `days.csv` y compararlos con el simulador. Ajustar 
 
 Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)** una milestone. Antes de tocar la luz, medir con `perf.gd`; después de cada cambio, volver a medir.
 
-**Cómo está hoy**: el sol (`$Sun` en `main.tscn`) está fijo a 60° y no proyecta sombras. El cielo es un `ProceduralSkyMaterial` de colores fijos. La noche solo multiplica la energía del cielo y de la luz por `dim` (`main._process`), así que el cielo sigue azul. La luna solo sale con el evento de luna llena (`weather.gd`). El `Environment` no tiene tonemap, glow ni SSAO. El terreno es color por vértice y solo la zona 1 tiene cáusticas (`terrain.gdshader`).
+**Cómo está hoy**: el sol (`$Sun` en `main.tscn`) está fijo a 60° (ya proyecta sombras). El cielo es un `ProceduralSkyMaterial` de colores fijos. La noche solo multiplica la energía del cielo y de la luz por `dim` (`main._process`), así que el cielo sigue azul. La luna solo sale con el evento de luna llena (`weather.gd`). El `Environment` ya tiene glow (umbral 0,6) y SSAO. El terreno es color por vértice y solo la zona 1 tiene cáusticas (`terrain.gdshader`).
 
 ### Cielo, sol y noche
 - **Sol que recorre el cielo** (M): girar `$Sun` con `clock`, de este a oeste a lo largo de `DAY_SECONDS`, con atardecer naranja en los últimos ~20 s del día y el sol bajo el horizonte de noche. Los rayos de luz bajo el agua (`juice.gd`) se inclinan según su dirección. El amanecer de `aboard.gd` ya mezcla colores de cielo (`DAWN_SKY`): reutilizarlo.
@@ -95,10 +96,8 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 - **Noche de verdad** (M): luna todas las noches, con fase según el día (llena con el evento) y un segundo `DirectionalLight3D` azul y débil desde ella. Cielo casi negro con estrellas y el mar oscuro con su reflejo. La estación, las boyas y la linterna pasan a ser las únicas luces cálidas.
 
 ### Luz, sombras y postproceso
-- **Tonemap y glow** (S): tonemap Filmic o AgX y glow en el `Environment`. Fotóforos, medusas, balizas, el Latido y los cristales brillarían de verdad en las zonas oscuras. Es el cambio más barato con más efecto.
-- **Sombras del sol** (S-M): `shadow_enabled` en `$Sun` con distancia corta (~60-80 m) y solo cerca de la superficie y en las zonas 1-2. La estación, los peces y el decorado sombrean la arena. Se apagan con la profundidad, igual que la luz.
-- **Sombras de la linterna** (S): sombras en el `SpotLight3D` del casco. En cuevas, el pecio y las ruinas daría mucho ambiente. Medir el coste.
-- **SSAO** (S): oscurece las uniones del decorado facetado con el suelo. Hoy las piezas parecen "posadas".
+- Hecho: glow, SSAO y sombras del sol y de la linterna; el fotograma no cambió de forma medible (1-3 ms con mucho ruido entre pasadas). **Tonemap descartado**: Filmic apagaba el foco de la linterna y desaturaba el mar y el cielo; el juego sigue en lineal. Si se reintenta, subir la energía de la linterna y la exposición a la vez.
+- **Más brillo en lo bioluminiscente** (S): el glow se nota poco en los gusanos y cristales porque su emisión ronda el umbral. Subir la emisión de las máscaras (`fish.gdshader`, `lit` de `prop.gdshader`) en vez de bajar el umbral, que haría brillar la arena de la zona 1.
 - **Niebla volumétrica bajo el agua** (L, cara): haría visible el haz de la linterna y de los faros. Probar antes en una rama con `perf.gd`.
 - **Absorción del color con la profundidad** (S): perder los rojos al bajar (en `fish.gdshader` y `prop.gdshader`, o en postproceso) para que el color de cada zona salga de la física y no solo de la niebla.
 
@@ -128,6 +127,6 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 - **Primer día guiado** (M): el tutorial de hoy son textos. Un primer encargo fijo que lleve de la mano por pescar, entregar y comprar.
 - **Audio** (M): música por zona, sonido posicional de la fauna y la ballena, y el casco que amortigua el ruido al bajar.
 
-**Orden sugerido**: tonemap, glow, SSAO y sombras (casi gratis y cambian mucho) → sol que se mueve, cielo propio y noche con luna → cáusticas, fondo y superficie → mecánicas (primero la tienda de prestigio y algo para después del diario).
+**Orden sugerido**: sol que se mueve, cielo propio y noche con luna → cáusticas, fondo y superficie → mecánicas (primero la tienda de prestigio y algo para después del diario).
 
 Ideas aparcadas (solo si hacen falta): mando, traducción y opciones de accesibilidad; MultiMesh para el decorado si el búfer se queda corto; pantalla de mapa si el jugador se pierde; partir `main.gd` (se descartó en la 8 y en la 18: cada línea movida a otro archivo ganaría un `main.` delante y el ahorro sería de un 7 %).
