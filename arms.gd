@@ -136,8 +136,8 @@ func _process(delta: float) -> void:
 	var down := Transform3D(Basis(Vector3.RIGHT, -0.6 * lower), Vector3(0.04, -0.12, 0.08) * lower)
 	grip.transform = down * Transform3D(Basis.from_euler(angles), shift.step(offset.limit_length(MAX_SHIFT), delta).limit_length(MAX_SHIFT))
 	# Derecha: la muñeca donde la herramienta tiene la suya.
-	var held: Node3D = main.sonar_system.device if main.tool == 1 else main.harpoon.gun
-	var wrist: Vector3 = main.sonar_system.WRIST if main.tool == 1 else main.harpoon.WRIST
+	var held: Node3D = [main.harpoon.gun, main.sonar_system.device, main.camera_system.device, main.traps_system.device][main.tool]
+	var wrist: Vector3 = [main.harpoon.WRIST, main.sonar_system.WRIST, main.camera_system.WRIST, main.traps_system.WRIST][main.tool]
 	place(upper_r, fore_r, SHOULDER_R, grip.transform * held.transform * wrist, POLE_R)
 	# Izquierda: flota en reposo (vaivén lento) y nada según la velocidad.
 	var drift := Vector3(sin(time * TAU * 0.19) * 0.012, sin(time * TAU * 0.25 + 1.0) * 0.02, 0.0)

@@ -27,7 +27,7 @@ const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zon
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
 const CRUSH_OVER := 2.0  # atm por encima del soporte a partir de las que salta el aviso grande
 # Teclas por defecto; se registran en el InputMap al arrancar y se cambian desde el menú.
-const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, up = KEY_SPACE, down = KEY_CTRL, use = KEY_E, vehicle = KEY_V, lamp = KEY_F, tool1 = KEY_1, tool2 = KEY_2, terminal = KEY_T}
+const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, up = KEY_SPACE, down = KEY_CTRL, use = KEY_E, vehicle = KEY_V, lamp = KEY_F, tool1 = KEY_1, tool2 = KEY_2, tool3 = KEY_3, tool4 = KEY_4, terminal = KEY_T}
 
 const CYAN := Color(0.35, 0.85, 1.0)
 const GREEN := Color(0.4, 0.9, 0.5)
@@ -67,6 +67,8 @@ var title_tween: Tween
 var damage_cooldown := 0.0
 var lamp_on := true
 var sonar_system: Node
+var camera_system: Node  # camera.gd
+var traps_system: Node  # traps.gd: nasas
 var hazards: Node3D
 var radio: Control  # radio.gd: parte de la mañana, mercado y avisos
 var weather: Node3D  # weather.gd: lluvia, relámpagos y luna
@@ -87,7 +89,7 @@ var prices: Array[int] = []
 var prestige_count := 0
 var vehicle_battery := 0.0
 var vehicle_active := false
-var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar
+var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar, 2 = cámara, 3 = nasa
 var tip := ""  # punta del arpón equipada: una clave de Data.TIPS
 var harpoon2: Node3D  # segunda lanza del arpón doble (harpoon.gd con twin)
 var passive_caught := 0
@@ -492,6 +494,12 @@ func _ready() -> void:
 	sonar_system = preload("res://sonar.gd").new()
 	add_child(sonar_system)
 	sonar_system.setup(self)
+	camera_system = preload("res://camera.gd").new()
+	add_child(camera_system)
+	camera_system.setup(self)
+	traps_system = preload("res://traps.gd").new()
+	add_child(traps_system)
+	traps_system.setup(self)
 	hazards = preload("res://hazards.gd").new()
 	add_child(hazards)
 	hazards.setup(self)
@@ -1189,9 +1197,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		select_tool(0)
 	if event.is_action_pressed("tool2"):
 		select_tool(1)
+	if event.is_action_pressed("tool3"):
+		select_tool(2)
+	if event.is_action_pressed("tool4"):
+		select_tool(3)
 	if event is InputEventMouseButton and event.pressed:
-		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and lvl("sonar") > 0:
-			select_tool(1 - tool)
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:  # pasa por las compradas y da la vuelta
+			var owned := owned_tools()
+			var step := 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+			select_tool(owned[(owned.find(tool) + step + owned.size()) % owned.size()])
 		elif event.button_index == MOUSE_BUTTON_LEFT and tool == 1:
 			sonar_system.open()
 	if event.is_action_pressed("vehicle"):
@@ -1203,12 +1217,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			repair_buoy(near_buoy())
 
 
-# Inventario: 0 = arpón, 1 = sonar. No se cambia con la lanza fuera ni conduciendo el vehículo.
+# Herramientas que se pueden sacar: el arpón siempre; el resto, compradas (la nasa, si queda alguna por dejar).
+func owned_tools() -> Array[int]:
+	var owned: Array[int] = [0]
+	if lvl("sonar") > 0:
+		owned.append(1)
+	if lvl("camera") > 0:
+		owned.append(2)
+	if lvl("traps") > 0 and traps_system and traps_system.carried() > 0:
+		owned.append(3)
+	return owned
+
+
+# Inventario: 0 = arpón, 1 = sonar, 2 = cámara, 3 = nasa. No se cambia con la lanza fuera ni conduciendo el vehículo.
 func select_tool(index: int) -> void:
 	if index == tool or harpoon.state != harpoon.HELD or player.walking or player.carried:
 		return
-	if index == 1 and lvl("sonar") == 0:
-		show_toast("Compra el sonar en la terminal para usarlo", AMBER)
+	if not index in owned_tools():
+		var why := ["", "Compra el sonar en la terminal para usarlo", "Compra la cámara en la terminal para usarla",
+			"No te quedan nasas para dejar" if lvl("traps") > 0 else "Compra la nasa en la terminal para usarla"]
+		show_toast(why[index], AMBER)
 		return
 	if vehicle_active:
 		show_toast("En el vehículo solo puedes usar su arpón", AMBER)
@@ -1360,6 +1388,8 @@ func _process(delta: float) -> void:
 	var drain := oxygen_drain(depth)
 	var over := pressure(depth) - support()
 	if playing:
+		if not tool in owned_tools():  # renacer o dejar la última nasa: la mano vuelve al arpón
+			tool = 0
 		damage_cooldown = maxf(0.0, damage_cooldown - delta)
 		day_depth = maxf(day_depth, depth)
 		var here := current_zone()

@@ -4,7 +4,7 @@ extends HBoxContainer
 
 var main: Node
 var slots := {}  # id -> {panel, style, label, icon}
-const ICONS := {harpoon = "speargun", sonar = "sonar", lamp = "torch", vehicle = "scooter"}  # art/props/icons/
+const ICONS := {harpoon = "speargun", sonar = "sonar", camera = "camera", traps = "traps", lamp = "torch", vehicle = "scooter"}  # art/props/icons/
 
 
 func setup(owner_node: Node) -> void:
@@ -16,7 +16,7 @@ func setup(owner_node: Node) -> void:
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 8)
-	for id in ["harpoon", "sonar", "lamp", "vehicle"]:
+	for id in ICONS:
 		var style := StyleBoxFlat.new()
 		style.set_border_width_all(2)
 		style.set_corner_radius_all(4)
@@ -62,6 +62,8 @@ func _process(_delta: float) -> void:
 	# Mientras hay balizas activas la ranura muestra cuánto les queda; si no, la recarga.
 	var left: float = maxf(main.sonar_system.remaining, main.sonar_system.wait)
 	slot("sonar", main.lvl("sonar") > 0, "[%s] Sonar%s" % [main.key_name("tool2"), " · %d s" % ceili(left) if left > 0.0 else ""], main.tool == 1, main.CYAN)
+	slot("camera", main.lvl("camera") > 0, "[%s] Cámara" % main.key_name("tool3"), main.tool == 2, main.CYAN)
+	slot("traps", main.lvl("traps") > 0, "[%s] Nasa %d/%d" % [main.key_name("tool4"), main.traps_system.carried(), main.lvl("traps")], main.tool == 3, main.CYAN)
 	slot("lamp", main.lvl("lamp") > 0, "[%s] Linterna %s" % [main.key_name("lamp"), "ON" if main.lamp_on else "OFF"], main.lamp_on, main.AMBER)
 	slots.vehicle.icon.texture = load("res://art/props/icons/%s.png" % ("minisub" if main.lvl("sub") > 0 else "scooter"))
 	var charge: float = main.vehicle_battery / main.max_vehicle_battery() * 100.0

@@ -842,6 +842,7 @@ func run() -> void:
 	await milestone_15(main)
 	await milestone_16_tips(main)
 	await milestone_16_vehicle(main)
+	await milestone_16_tools(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1380,3 +1381,52 @@ func milestone_16_vehicle(main) -> void:
 	main.upgrades.headlights.level = 0
 	main.bag.clear()
 	main.bag_cash.clear()
+
+
+func wheel(main, down := true) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
+	e.pressed = true
+	main._unhandled_input(e)
+
+
+func milestone_16_tools(main) -> void:
+	range_setup(main)
+	main.upgrades.sonar.level = 1
+	main.upgrades.camera.level = 0
+	main.upgrades.traps.level = 0
+	main.select_tool(2)
+	main.select_tool(3)
+	check(main.tool == 0 and Array(main.owned_tools()) == [0, 1], "sin cámara ni nasa solo arpón y sonar")
+	main.upgrades.camera.level = 1
+	main.upgrades.traps.level = 1
+	var seen := []
+	for i in 4:
+		wheel(main)
+		seen.append(main.tool)
+	check(seen == [1, 2, 3, 0], "la rueda pasa por las herramientas compradas y vuelve al arpón (%s)" % str(seen))
+	wheel(main, false)
+	check(main.tool == 3, "hacia arriba, la última")
+	main._unhandled_input(_key("tool3"))
+	await process_frame
+	check(main.tool == 2 and main.camera_system.device.visible and not main.sonar_system.device.visible and not main.harpoon.visible, "con la tecla 3, la cámara en la mano")
+	main._unhandled_input(_key("tool4"))
+	await process_frame
+	check(main.tool == 3 and main.traps_system.device.visible, "con la tecla 4, la nasa en la mano")
+	main.bind("tool3", KEY_7)
+	check(main.key_name("tool3") == "7", "la tecla de la cámara se puede reasignar")
+	main.bind("tool3", KEY_3)
+	main.tool = 2
+	main.upgrades.camera.level = 0
+	await process_frame
+	check(main.tool == 0, "si la herramienta de la mano deja de ser tuya, vuelve el arpón")
+	main.upgrades.camera.level = 1
+	main.upgrades.scooter.level = 1
+	main.vehicle_battery = main.max_vehicle_battery()
+	main.toggle_vehicle()
+	main.select_tool(2)
+	check(main.tool == 0, "en el vehículo no se saca la cámara")
+	main.toggle_vehicle()
+	await process_frame
+	var bar: Control = main.get_node("HUD").get_children().filter(func(c): return c.get_script() == preload("res://hotbar.gd"))[0]
+	check(bar.slots.camera.panel.visible and bar.slots.traps.panel.visible and bar.get_combined_minimum_size().x <= 1152.0, "la barra cabe con las seis ranuras (%d px)" % bar.get_combined_minimum_size().x)

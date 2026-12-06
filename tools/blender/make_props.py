@@ -859,6 +859,24 @@ def sonar():  # origen en el centro de la carcasa (sonar.gd la coloca); la panta
 	return p.build()
 
 
+def camera():  # cámara submarina en carcasa estanca; mismo mango que el sonar (camera.gd usa hand_sonar y su WRIST)
+	p = Prop("camera", 19)
+	p.box((0, 0, 0), (0.2, 0.12, 0.09), "sub_yellow")
+	p.frame((0, 0, 0), (0.2, 0.12, 0.09), 0.01, "sub_yellow_dark")
+	p.box((0, 0, 0.046), (0.15, 0.085, 0.004), "lcd")  # pantalla trasera, hacia la cámara
+	p.cyl((0, 0.005, -0.045), (0, 0.005, -0.1), 0.05, 0.046, "black", 14)  # puerto del objetivo hacia delante
+	p.cyl((0, 0.005, -0.1), (0, 0.005, -0.106), 0.042, color="sonar_bg", sides=14)
+	p.ring((0, 0.005, -0.104), 0.046, 0.004, "steel", (0, 0, 1), 14, 3)
+	p.cyl((0.1, 0.03, 0), (0.17, 0.12, 0), 0.008, color="steel", sides=4)  # brazo del flash
+	p.box((0.17, 0.14, -0.01), (0.05, 0.04, 0.035), "black")
+	p.box((0.17, 0.14, -0.029), (0.04, 0.03, 0.004), "headlight")
+	p.box((-0.07, 0.068, 0), (0.03, 0.016, 0.03), "red_light")  # disparador
+	top, bottom = Vector((0, -0.06, 0.0)), Vector((0, -0.2, 0.035))  # mango tipo pistola, como el del sonar
+	p.cyl(top, bottom, 0.022, color="grip", sides=8)
+	p.cyl(bottom, bottom + (bottom - top).normalized() * 0.012, 0.026, color="black", sides=8)
+	return p.build()
+
+
 def hand_sonar():  # mano derecha en el mango del sonar, en coordenadas del sonar; el antebrazo lo pone arms.gd
 	p = Prop("hand_sonar", 16)
 	top, bottom = Vector((0, -0.06, 0.0)), Vector((0, -0.2, 0.035))
@@ -1599,7 +1617,8 @@ VIEWS = {  # dirección hacia la cámara en coordenadas de Godot
 
 
 # Iconos: vista y qué vértices encuadrar (en coordenadas de Blender: y = -z de Godot); el brazo del buzo queda fuera.
-ICONS = {"speargun": ((1.0, 0.25, 0.15), lambda c: c.y > -0.3), "sonar": ((-0.25, 0.2, 1.0), lambda c: c.z > -0.1)}
+ICONS = {"speargun": ((1.0, 0.25, 0.15), lambda c: c.y > -0.3), "sonar": ((-0.25, 0.2, 1.0), lambda c: c.z > -0.1),
+	"camera": ((-0.6, 0.3, -0.8), lambda c: c.z > -0.1)}
 
 
 def shot(obj, cam, path, size, icon=False):
@@ -1630,7 +1649,7 @@ def main():
 	cam = MF.setup_render()
 	img = palette()
 	mat = MF.material_for(img)
-	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, station_door, lancha, note_paper, aquarium, lab, traps, warehouse, trophy, radio, contract_board, scooter, minisub, scooter_blades, scooter_bars, sonar, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
+	objs = [f() for f in (jelly_sting, jelly_glow, spear, speargun, station, station_door, lancha, note_paper, aquarium, lab, traps, warehouse, trophy, radio, contract_board, scooter, minisub, scooter_blades, scooter_bars, sonar, camera, hand_gun, hand_sonar, arm_upper, lambda: arm_fore(False), lambda: arm_fore(True), glove_open, *DECOR, wreck, cave, heart, note, torch, *LANDMARKS, buoy, helmet_body, *[lambda t=t: helmet(t) for t in range(7)])] + materials()
 	for o in objs:
 		o.data.materials.append(mat)
 		o.hide_render = True
@@ -1656,7 +1675,7 @@ def main():
 	icons = os.path.join(OUT, "icons")  # iconos de la barra de herramientas y de los materiales
 	os.makedirs(icons, exist_ok=True)
 	for o in objs:
-		if o.name in ("speargun", "sonar", "torch", "scooter", "minisub") or o.name.startswith("mat_"):
+		if o.name in ("speargun", "sonar", "camera", "traps", "torch", "scooter", "minisub") or o.name.startswith("mat_"):
 			shot(o, cam, os.path.join(icons, o.name + ".png"), (96, 96), True)
 	im = bpy.data.images.new("sheet", cols * cw, rows * ch, alpha=False)
 	im.pixels = sheet.ravel()
