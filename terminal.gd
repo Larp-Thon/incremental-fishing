@@ -178,7 +178,7 @@ func refresh() -> void:
 		tip_buttons[id].set_pressed_no_signal(main.tip == id)
 	records_view.text = "[b]Récords personales · se conservan al renacer[/b]\n\n"
 	var found := 0
-	var species := ""
+	var species := []  # trozos de la enciclopedia: texto BBCode o la foto (Texture2D) de la especie
 	for id in main.SPECIES.size():
 		var s: Dictionary = main.SPECIES[id]
 		var record: Dictionary = main.records.get(str(id), {})
@@ -188,13 +188,25 @@ func refresh() -> void:
 			records_view.text += "%s: %s\n\n" % [s.name if known else "???",
 				"%.2f kg · mejor venta %d monedas · %d capturas" % [record.get("weight", 0), record.get("value", 0), record.get("count", 0)] if known else "Sin capturas"]
 		var icon := "res://art/fish/icons/f%02d.png" % id
+		var photo: Texture2D = main.camera_system.photo_texture(id) if main.camera_system else null
 		if known:
-			species += "[img=64x32]%s[/img] " % icon
-			species += "[color=#%s]%s[/color] · %s%s\n%s\n%s\n\n" % [main.RARITY[s.rarity].to_html(false), s.name, s.rarity, " · captura legendaria" if s.get("legend", false) else "", habitat(s, true), s.desc]
+			species.append("[img=64x32]%s[/img] [color=#%s]%s[/color] · %s%s\n%s\n%s\n" % [icon, main.RARITY[s.rarity].to_html(false), s.name, s.rarity, " · captura legendaria" if s.get("legend", false) else "", habitat(s, true), s.desc])
+		elif photo:  # fotografiada sin pescar: nombre y foto, pero no cuenta como descubierta
+			species.append("[img=64x32]%s[/img] [color=#%s]%s[/color] · Fotografiada · aún sin pescar\n%s\n" % [icon, main.RARITY[s.rarity].to_html(false), s.name, habitat(s, false)])
 		else:
-			species += "[img=64x32 color=#0b1520]%s[/img] " % icon  # silueta: se ve la forma, no el pez
-			species += "[color=#778899]??? · %s\n%s[/color]\n\n" % [habitat(s, false), "Captura legendaria: aún sin pescar" if s.get("legend", false) else "Aún sin pescar"]
-	species_view.text = "[b]Enciclopedia · %d/%d especies descubiertas[/b]\n\n%s" % [found, main.SPECIES.size(), species]
+			species.append("[img=64x32 color=#0b1520]%s[/img] [color=#778899]??? · %s\n%s[/color]\n" % [icon, habitat(s, false), "Captura legendaria: aún sin pescar" if s.get("legend", false) else "Aún sin pescar"])  # silueta
+		if photo:
+			species.append(photo)
+			species.append("\n")
+		species.append("\n")
+	# Las fotos están en user:// (no son recursos importados): van como imagen, no con [img] de ruta.
+	species_view.clear()
+	species_view.append_text("[b]Enciclopedia · %d/%d especies descubiertas[/b]\n\n" % [found, main.SPECIES.size()])
+	for part in species:
+		if part is Texture2D:
+			species_view.add_image(part, 192, 108)
+		else:
+			species_view.append_text(part)
 	achievements_view.text = main.goals.text()
 	journal_view.text = "[b]Diario del Nereida · %d/%d notas[/b]\n\n" % [main.notes.size(), main.NOTES.size()]
 	for i in main.NOTES.size():

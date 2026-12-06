@@ -45,6 +45,7 @@ var upgrades: Dictionary = Data.UPGRADES.duplicate(true)  # copia por partida: l
 const RECIPES := Data.RECIPES
 const MAX_PRESTIGE_SUIT := 25  # traje que pide el prestigio (hasta la fosa); los tramos de más allá son opcionales
 var records := {}
+var photos := {}  # str(especie) -> estrellas de su mejor foto; se conservan al renacer, como los récords
 var notes := []  # índices de NOTES ya leídas
 var trophies := []  # índices de SPECIES de las legendarias capturadas alguna vez
 var repaired: Array = ZONE_TABLE.map(func(_z): return false)  # boyas reparadas por zona (la 0 no tiene); se conservan al renacer
@@ -110,6 +111,7 @@ var under := false  # bajo la ola: única fuente para oxígeno, niebla, sonido, 
 # Con argumentos de arranque (capturas automáticas) se usa otro archivo y no se carga salvo con "load".
 var automated := not OS.get_cmdline_user_args().is_empty()
 var save_path := "user://save_auto.json" if automated else "user://save.json"
+var photo_dir := "user://photos_auto/" if automated else "user://photos/"  # la mejor foto de cada especie (camera.gd)
 var log_path := "user://days_auto.csv" if automated else "user://days.csv"  # una línea por día jugado (log_day)
 var day_depth := 0.0  # profundidad máxima del día, para el registro
 var day_faints := 0
@@ -364,7 +366,7 @@ func game_state() -> Dictionary:
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post, tip = tip}
+	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post, tip = tip, photos = photos}
 	state.merge(goals.save_state())
 	return state
 
@@ -402,6 +404,12 @@ func load_game() -> void:
 	prestige_count = maxi(0, int(g.get("prestige", 0)))
 	if g.get("records") is Dictionary:
 		records = g.records
+	photos = {}
+	if g.get("photos") is Dictionary:
+		for k in g.photos:
+			var stars := int(g.photos[k])
+			if int(k) >= 0 and int(k) < SPECIES.size() and stars >= 1 and stars <= 3:
+				photos[str(int(k))] = stars
 	if g.get("notes") is Array:
 		notes = g.notes.map(func(v): return int(v))
 	if g.get("trophies") is Array:
@@ -1201,6 +1209,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			select_tool(owned[(owned.find(tool) + step + owned.size()) % owned.size()])
 		elif event.button_index == MOUSE_BUTTON_LEFT and tool == 1:
 			sonar_system.open()
+		elif event.button_index == MOUSE_BUTTON_LEFT and tool == 2:
+			camera_system.shoot()
 		elif event.button_index == MOUSE_BUTTON_LEFT and tool == 3:
 			var why: String = traps_system.place()
 			if why != "":

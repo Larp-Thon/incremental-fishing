@@ -310,8 +310,12 @@ func gear_tests() -> void:
 	t.save_game(g)
 	t.load_game()
 	check(t.tip == "", "una punta no comprada no se equipa al cargar")
+	g.photos = {"3": 2, "999": 3, "4": 7}
+	t.save_game(g)
+	t.load_game()
+	check(t.photos == {"3": 2}, "al cargar solo valen fotos de especies que existen con 1-3 estrellas")
 	t.tip = "net"
 	t.reset_run()
-	check(t.tip == "", "renacer vuelve a la punta normal")
+	check(t.tip == "" and t.photos.has("3"), "renacer vuelve a la punta normal y conserva las fotos")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tip.json"))
 	t.free()

@@ -383,7 +383,7 @@ func run() -> void:
 	saved = JSON.parse_string(FileAccess.get_file_as_string(main.save_path))
 	check(saved.game.notes.size() == 1 and saved.game.trophies.size() == 1, "notes and trophies persist")
 	main.show_upgrades()
-	check(main.terminal.species_view.text.contains("Mero gigante") and main.terminal.species_view.text.contains("???"), "encyclopedia reveals only caught species")
+	check(main.terminal.species_view.get_parsed_text().contains("Mero gigante") and main.terminal.species_view.get_parsed_text().contains("???"), "encyclopedia reveals only caught species")
 	check(main.terminal.journal_view.text.contains(main.NOTES[0].title) and main.terminal.journal_view.text.contains("sin encontrar"), "journal lists found notes")
 	main.coins = 0
 	main.show_upgrades()
@@ -844,6 +844,7 @@ func run() -> void:
 	await milestone_16_vehicle(main)
 	await milestone_16_tools(main)
 	await milestone_16_traps(main)
+	await milestone_16_camera(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1496,3 +1497,60 @@ func milestone_16_traps(main) -> void:
 	check(main.delivered.is_empty(), "las trampas ya no regalan peces al final del día")
 	to_morning(main)
 	main.upgrades.traps.level = 0
+
+
+func milestone_16_camera(main) -> void:
+	range_setup(main)
+	main.upgrades.camera.level = 1
+	main.tool = 2
+	main.photos.clear()
+	var C = main.camera_system
+	var cam: Camera3D = main.cam
+	var eye: Vector3 = cam.global_position
+	var look: Vector3 = -cam.global_basis.z
+	var f = target_fish(main, 0, 6.0)
+	f.global_position = eye + look * 5.0
+	check(C.target() == f and C.stars_for(f) == 3, "un pez cerca y centrado: 3 estrellas")
+	f.global_position = eye + look.rotated(Vector3.UP, deg_to_rad(6.0)) * 10.0
+	check(C.target() == f and C.stars_for(f) == 2, "a 10 m y 6°: 2 estrellas")
+	f.global_position = eye + look * 15.0
+	check(C.target() == f and C.stars_for(f) == 1, "a 15 m: 1 estrella")
+	f.global_position = eye + look * 25.0
+	check(C.target() == null, "a 25 m no sale")
+	f.global_position = eye - look * 5.0
+	check(C.target() == null, "detrás no sale")
+	var g = target_fish(main, 0, 6.0)
+	f.global_position = eye + look.rotated(Vector3.UP, deg_to_rad(5.0)) * 8.0
+	g.global_position = eye + look.rotated(Vector3.UP, deg_to_rad(-2.0)) * 8.0
+	check(C.target() == g, "de dos peces, el más centrado")
+	g.global_position = eye + look * 5.0
+	f.global_position = eye + look * 4.0 + cam.global_basis.x * 2.5
+	f.fear = 0.0
+	C.wait = 0.0
+	await C.shoot()
+	check(main.photos.get(str(g.species_id), 0) == 3 and FileAccess.file_exists(main.photo_dir + "f%02d.png" % g.species_id), "la foto se guarda con sus estrellas")
+	check(C.photo_texture(g.species_id) != null, "la foto se carga como textura")
+	check(f.fear > 0.0, "el flash asusta a los peces de alrededor")
+	check(C.wait > 0.0, "la cámara tiene que recargar")
+	g.global_position = eye + look * 10.0
+	C.wait = 0.0
+	await C.shoot()
+	check(main.photos[str(g.species_id)] == 3, "una foto peor no sustituye a la guardada")
+	# Enciclopedia: una especie fotografiada sin pescar.
+	var id: int = range(main.SPECIES.size()).filter(func(i): return main.SPECIES[i].get("dark", false))[0]
+	var record = main.records.get(str(id))
+	main.records.erase(str(id))
+	main.terminal.refresh()
+	var before: String = main.terminal.species_view.get_parsed_text().get_slice("\n", 0)
+	main.photos[str(id)] = 2
+	await C.save_photo(id)
+	main.terminal.refresh()
+	var text: String = main.terminal.species_view.get_parsed_text()
+	check(text.contains(main.SPECIES[id].name + " · Fotografiada · aún sin pescar") and text.get_slice("\n", 0) == before, "la enciclopedia enseña la foto sin contarla como descubierta")
+	if record != null:
+		main.records[str(id)] = record
+	check(main.game_state().photos.has(str(id)), "las fotos van en la partida")
+	for file in DirAccess.get_files_at(main.photo_dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(main.photo_dir + file))
+	main.photos.clear()
+	main.tool = 0
