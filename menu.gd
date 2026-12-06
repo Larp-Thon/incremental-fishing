@@ -31,6 +31,11 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	var version := Label.new()
+	version.text = "v" + str(ProjectSettings.get_setting("application/config/version"))
+	version.modulate.a = 0.5
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(version)
 	button(box, play, "Jugar", close)
 	slider(box, "Sensibilidad del ratón", "sens", 0.001, 0.008)
 	slider(box, "Volumen", "volume", 0.0, 1.0)

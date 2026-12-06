@@ -8,7 +8,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 
 - Godot 4.7.2 (Forward+), GDScript, sin dependencias (fuente `Jersey10.ttf`, OFL). Escena única `main.tscn`.
 - Una rama por milestone (`milestone-N`) que luego pasa a `main`. Diseños de las milestones 8-16 en `docs/superpowers/` (histórico, no hace falta leerlos).
-- **Pruebas**: `.superpowers/sdd/test.sh` corre `tests.gd` (fórmulas), `tests_milestone.gd -- smoke` (integración), `tests_play.gd` (partida con input real) y el simulador 40 días con y sin diario. Las dos pruebas de reaparición de peces fallan ~1 de cada 10 veces también en `main`: repetir antes de depurar.
+- **Pruebas**: `.superpowers/sdd/test.sh` corre `tests.gd` (fórmulas), `tests_milestone.gd -- smoke` (integración), `tests_play.gd` (un bot juega un día entero y empieza el siguiente con teclas y clics reales; dispara con `harpoon.fire()` porque sin ventana no se captura el ratón) y el simulador 40 días con y sin diario. Las dos pruebas de reaparición de peces fallan ~1 de cada 10 veces también en `main`: repetir antes de depurar.
 - **Simulador** (`tools/sim.gd -- 60`): juega días con las fórmulas reales como un jugador perfecto. Hoy: zona 4 el día 7, traje 25 el 16, primer prestigio el 24. No juega eventos, encargos a elegir ni el equipo de la 16.
 - **Arte**: `tools/blender/make_fish.py` (peces y fauna) y `make_props.py` (todo lo demás) con Blender 5.3: `blender --background --factory-startup --python tools/blender/make_fish.py -- .`, luego `godot --headless --path . --import`.
 - **Capturas** con ventana: `godot --path . --script tools/capture/<zones|sites|hud|station|hands|map|sea|gear>.gd -- <carpeta>`. `perf.gd` mide arranque (~4,1-4,6 s) y fotograma (~1-2 ms en una RX 6600).
@@ -44,9 +44,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 | Archivo | Qué hace |
 |---|---|
 | `data.gd` | Todas las tablas: zonas (`ZONE_TABLE`), especies, rarezas, parajes, notas, eventos, mejoras, recetas y logros. **El contenido nuevo va aquí** |
-| `main.gd` | Estado y reglas: día y noche, oxígeno, presión, entrega, guardado (`game_state`, `load_game`, `migrate`) e input. Expone las tablas de `data.gd` con el mismo nombre |
-| `economy.gd` | Precios y compra de mejoras (`cost`, `can_buy`, `purchase_blocker`, `buy`) |
-| `hud.gd` | Refresco del HUD en cada fotograma |
+| `main.gd` | Estado y reglas (~1600 líneas): día y noche, oxígeno, presión, entrega, tienda (`cost`, `can_buy`, `pay`), HUD de `_process`, guardado (`game_state`, `load_game`, `migrate`) e input. Expone las tablas de `data.gd` con el mismo nombre |
 | `goals.gd` | Cuota, contadores, logros y colecciones (funciona sin escena) |
 | `sea.gd` | Sorteo de cada día: precios, evento, mercado, encargos y parte (sin escena) |
 | `world.gd` | Terreno en anillos (`zone_at`, `floor_y`, `border`), sitios, notas, parajes, hitos, decorado por datos y materiales |
@@ -79,10 +77,10 @@ Atajos conocidos: cerrar el juego a mitad del último día de un ciclo repite es
 
 ## Historia
 
-1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, `hud.gd` y `economy.gd`, partida con input real y exportación.
+1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada).
 
 ## Siguiente
 
 Jugar 10-15 días reales con `days.csv` y compararlos con el simulador. Ajustar con lo que salga.
 
-Ideas aparcadas (solo si hacen falta): mando, traducción y opciones de accesibilidad; MultiMesh para el decorado si el búfer se queda corto; pantalla de mapa si el jugador se pierde.
+Ideas aparcadas (solo si hacen falta): mando, traducción y opciones de accesibilidad; MultiMesh para el decorado si el búfer se queda corto; pantalla de mapa si el jugador se pierde; partir `main.gd` (se descartó en la 8 y en la 18: cada línea movida a otro archivo ganaría un `main.` delante y el ahorro sería de un 7 %).
