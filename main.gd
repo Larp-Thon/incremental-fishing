@@ -581,6 +581,9 @@ func _ready() -> void:
 			menu.open()
 	if not automated:
 		menu.boot()
+	# Brazos, fusil, sonar, cámara, nasa y vehículo no dan sombra: la linterna del casco los tiene delante.
+	for g in player.find_children("*", "GeometryInstance3D", true, false) + harpoon.find_children("*", "GeometryInstance3D", true, false) + harpoon2.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	refresh_shop()
 	goals.check()
 
@@ -655,6 +658,7 @@ func create_gear_visuals() -> void:
 	lamp_light.spot_angle_attenuation = 1.6  # borde suave
 	lamp_light.position = Vector3(0.0, 0.15, 0.0)
 	lamp_light.light_cull_mask &= ~helmet.LAYER  # el foco nace dentro del casco: alumbraba la carcasa por dentro
+	lamp_light.shadow_enabled = true
 	var spill := OmniLight3D.new()  # rebote corto para ver la mano y el arpón
 	spill.light_color = lamp_light.light_color
 	spill.light_energy = 0.6
@@ -1521,6 +1525,7 @@ func _process(delta: float) -> void:
 	var light := pow(1.0 - t, 4.0)
 	env.ambient_light_energy = maxf(0.6 * light, lerpf(wa[3], wb[3], zf)) * dim + flash
 	sun.light_energy = light * dim
+	sun.shadow_enabled = sun.light_energy > 0.05  # en lo hondo y de noche el sol ya no alumbra: sin sombras que calcular
 
 	# Casco: oxígeno, presión y zonas.
 	var blink := fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25

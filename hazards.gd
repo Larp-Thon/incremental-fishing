@@ -57,6 +57,7 @@ func strip(zone: int, cold: bool, parent: Node) -> Dictionary:
 	for i in 12:
 		var bead := MeshInstance3D.new()
 		bead.mesh = cold_mesh if cold else bead_mesh
+		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bead.position = current.center + current.push.normalized() * (-8 + i * 1.4) / current.push.normalized().dot(dir)
 		bead.set_meta("current", current)
 		parent.add_child(bead)

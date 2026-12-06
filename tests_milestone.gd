@@ -659,6 +659,9 @@ func run() -> void:
 	helmet.set_look(3, Color.RED)
 	check(helmet.model.mesh == main.world.PROPS.mesh("helmet_3") and helmet.model.get_instance_shader_parameter("tint") == Vector3(1, 0, 0), "the helmet shows its suit tier and color")
 	check(helmet.model.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "the helmet casts no shadow")
+	var viewmodel: Array = main.player.find_children("*", "GeometryInstance3D", true, false) + main.harpoon.find_children("*", "GeometryInstance3D", true, false)
+	check(viewmodel.size() > 5 and viewmodel.all(func(g): return g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) and main.ocean.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "arms, tools and the sea cast no shadows (the lamp sits right behind them)")
+	check(main.lamp_light.shadow_enabled, "the helmet lamp casts shadows")
 	var trophies_prev: Array = main.trophies.duplicate()
 	main.upgrades.suit.level = 15
 	for i in main.SPECIES.size():

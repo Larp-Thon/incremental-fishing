@@ -31,6 +31,7 @@ func setup(m: Node) -> void:
 	fall.particle_flag_align_y = true
 	rain.process_material = fall
 	rain.draw_pass_1 = drop
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rain.amount = DROPS
 	rain.lifetime = 1.0
 	rain.local_coords = false  # las gotas caen en el mundo aunque la cámara se mueva

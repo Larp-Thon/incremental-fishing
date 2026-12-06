@@ -34,6 +34,7 @@ func _ready() -> void:
 	for i in DUST_COUNT:
 		var p := MeshInstance3D.new()
 		p.mesh = mote
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.position = Vector3(randf_range(-28.0, 28.0), randf_range(-118.0, -1.0), randf_range(-250.0, 20.0))
 		add_child(p)
 		dust.append(p)
@@ -49,6 +50,7 @@ func _ready() -> void:
 	for i in BUBBLE_COUNT:
 		var b := MeshInstance3D.new()
 		b.mesh = bubble_mesh
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # salen del casco, delante de la linterna
 		b.visible = false
 		add_child(b)
 		bubbles.append(b)

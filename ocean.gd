@@ -71,8 +71,10 @@ func _ready() -> void:
 	plane.subdivide_depth = CELLS - 1
 	plane.material = mesh.material
 	mesh = plane
+	cast_shadow = SHADOW_CASTING_SETTING_OFF  # con sombras del sol, el mar dejaría a oscuras todo lo que hay debajo
 	var far := MeshInstance3D.new()  # cuatro franjas alrededor del hueco de la malla densa
 	far.mesh = ring(SIZE * 0.5, FAR)
+	far.cast_shadow = SHADOW_CASTING_SETTING_OFF
 	far.material_override = plane.material
 	add_child(far)
 	var packed := PackedVector4Array()
