@@ -92,7 +92,6 @@ var vehicle_active := false
 var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar, 2 = cámara, 3 = nasa
 var tip := ""  # punta del arpón equipada: una clave de Data.TIPS
 var harpoon2: Node3D  # segunda lanza del arpón doble (harpoon.gd con twin)
-var passive_caught := 0
 var vehicle_mesh: Node3D
 var lamp_light: SpotLight3D
 var mats: Array = ZONE_TABLE.map(func(_z): return 0)  # materiales sin gastar, por zona (world.MATERIALS)
@@ -743,7 +742,6 @@ func start_day(forced := "", at_door := false) -> void:
 	day_depth = 0.0
 	day_faints = 0
 	var assigned := sea.ensure_contract()
-	passive_caught = 0
 	vehicle_active = false
 	vehicle_battery = max_vehicle_battery()
 	vehicle_mesh.visible = false
@@ -790,13 +788,8 @@ func end_day(lost := "") -> void:
 	toast.modulate.a = 0.0
 	player.locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	# Las trampas añaden unas pocas capturas comunes sin reemplazar la pesca manual.
-	for i in mini(lvl("traps"), 2):
-		var id := randi_range(0, 3)
-		var passive_price := int(round(float(prices[id]) * sale_bonus()))
-		if store_catch(id, passive_price):
-			passive_caught += 1
-	bank_bag()  # en la estación (o solo trampas si se perdió la captura)
+	var lost_traps: int = traps_system.end_day()  # las nasas que siguen puestas vuelven vacías
+	bank_bag()  # en la estación (vacía si se perdió la captura)
 	var contract_reward := sea.reward()
 	coins += contract_reward
 	# Recuento: una fila por rareza, de menor a mayor; luego acuario y encargo.
@@ -828,8 +821,8 @@ func end_day(lost := "") -> void:
 	var header := ""
 	if lost != "":
 		header += "[color=#%s]%s: perdiste lo que llevabas encima.[/color]\n" % [RED.to_html(false), lost]
-	if passive_caught > 0:
-		header += "[color=#99aabb]Trampas: %d capturas[/color]\n" % passive_caught
+	if lost_traps > 0:
+		header += "[color=#99aabb]Nasas: volvieron vacías (%d %s perdidos)[/color]\n" % [lost_traps, "pez" if lost_traps == 1 else "peces"]
 	if rows.is_empty():
 		header += "No entregaste nada hoy.\n"
 	var contract_line := "" if contract_reward > 0 or sea.contract.is_empty() else "[color=#99aabb]Encargo: %s %d/%d[/color]\n" % [SPECIES[sea.contract.id].name, sea.contract.caught, sea.contract.goal]
@@ -1208,10 +1201,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			select_tool(owned[(owned.find(tool) + step + owned.size()) % owned.size()])
 		elif event.button_index == MOUSE_BUTTON_LEFT and tool == 1:
 			sonar_system.open()
+		elif event.button_index == MOUSE_BUTTON_LEFT and tool == 3:
+			var why: String = traps_system.place()
+			if why != "":
+				show_toast(why, AMBER)
 	if event.is_action_pressed("vehicle"):
 		toggle_vehicle()
 	if event.is_action_pressed("use"):
-		if near_post():
+		if traps_system.near() >= 0:  # dejarla junto a un puesto es a propósito: E la recoge
+			traps_system.collect(traps_system.near())
+		elif near_post():
 			deliver()
 		elif near_buoy() > 0:
 			repair_buoy(near_buoy())
@@ -1564,11 +1563,14 @@ func _process(delta: float) -> void:
 		hold_use = 0.0
 	var here: String = aboard.prompt()
 	var swimming: bool = not player.walking and not player.carried
-	prompt.visible = not shop.visible and (here != "" or (playing and (hold_use > 0.15 or (swimming and (post or buoy > 0)))))
+	var nasa: String = traps_system.prompt() if swimming else ""
+	prompt.visible = not shop.visible and (here != "" or (playing and (hold_use > 0.15 or nasa != "" or (swimming and (post or buoy > 0)))))
 	if hold_use > 0.15:
 		prompt.text = "Terminando el día… %d%%" % int(hold_use / HOLD_END * 100.0)
 	elif here != "":
 		prompt.text = here
+	elif nasa != "":
+		prompt.text = nasa
 	elif post:
 		prompt.text = "[%s] %s" % [key_name("use"), "Entregar %d peces" % bag_count() if bag_count() > 0 else "Nada que entregar"]
 		if not near_station():

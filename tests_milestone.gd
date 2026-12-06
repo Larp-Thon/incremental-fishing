@@ -843,6 +843,7 @@ func run() -> void:
 	await milestone_16_tips(main)
 	await milestone_16_vehicle(main)
 	await milestone_16_tools(main)
+	await milestone_16_traps(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1430,3 +1431,68 @@ func milestone_16_tools(main) -> void:
 	await process_frame
 	var bar: Control = main.get_node("HUD").get_children().filter(func(c): return c.get_script() == preload("res://hotbar.gd"))[0]
 	check(bar.slots.camera.panel.visible and bar.slots.traps.panel.visible and bar.get_combined_minimum_size().x <= 1152.0, "la barra cabe con las seis ranuras (%d px)" % bar.get_combined_minimum_size().x)
+
+
+func milestone_16_traps(main) -> void:
+	var T = main.traps_system
+	range_setup(main)
+	main.upgrades.traps.level = 2
+	main.tool = 3
+	check(T.place() != "" and T.placed.is_empty(), "lejos del fondo la nasa no se deja")
+	var p: Vector3 = main.player.position
+	main.player.position.y = main.world.floor_y(p.x, p.z) + 2.0
+	await process_frame
+	main.sea.contract = {id = 1, goal = 5, pay = 2, place = -1, caught = 0}
+	main.store_catch(1, 4)
+	main.store_catch(1, 4)
+	main.store_catch(2, 6)
+	check(main.prices[1] <= main.prices[2], "la sardina es la más barata")
+	check(T.place() == "" and T.placed.size() == 1 and T.placed[0].bait == 1, "la nasa se ceba con el pez más barato")
+	check(main.bag[1] == 1 and main.bag_cash[1] == 4 and main.sea.contract.caught == 1, "el cebo sale de la bolsa y del encargo")
+	T._process(T.BAIT_SECONDS + 0.5)
+	check(T.placed[0].fish.size() == 1, "con cebo, un pez a los 20 s")
+	for i in 10:
+		T.placed[0].timer = 100.0
+		T._process(0.0)
+	check(T.placed[0].fish.size() == T.CAPACITY, "no caben más de 4")
+	check(T.placed[0].fish.all(func(id): return id in main.sea.eligible(T.placed[0].zone)), "pesca especies de su zona")
+	main.bag.clear()
+	main.bag_cash.clear()
+	main.player.position.x += 8.0
+	check(T.place() == "" and T.placed[1].bait == -1 and T.carried() == 0, "sin peces en la bolsa, sin cebo")
+	T._process(20.0)
+	check(T.placed[1].fish.is_empty(), "sin cebo, a los 20 s aún no hay nada")
+	await process_frame
+	check(main.tool == 0, "al dejar la última nasa la mano vuelve al arpón")
+	main.player.position.x -= 8.0
+	check(T.near() == 0, "junto a la primera nasa")
+	T.collect(0)
+	check(main.bag_count() == 4 and T.placed.size() == 1 and T.carried() == 1, "recogerla mete sus peces en la bolsa y la nasa vuelve")
+	T.placed[0].fish = [0, 0, 0, 0]
+	main.bag.clear()
+	main.bag_cash.clear()
+	for i in main.bag_capacity() - 1:
+		main.store_catch(2, 1)
+	T.collect(0)
+	check(main.bag_count() == main.bag_capacity() and T.placed.size() == 1 and T.placed[0].fish.size() == 3, "con la bolsa llena, lo que no cabe se queda en la nasa")
+	# E junto a una nasa en un puesto: recoge, no entrega.
+	main.player.position = main.station.position + Vector3(-8, -0.5, -3)  # en el costado, lejos de la escalerilla
+	T.placed[0].node.position = main.player.position
+	T.placed[0].fish = [0]
+	main.bag.clear()
+	main.bag_cash.clear()
+	check(main.near_post(), "en la estación")
+	main._unhandled_input(_key("use"))
+	check(T.placed.is_empty() and main.bag_count() == 1, "E junto a la nasa la recoge antes que entregar")
+	main.player.position = Vector3(0, main.world.floor_y(0, 30) + 2.0, 30)
+	main.tool = 3
+	T.place()
+	T.placed[0].fish = [0, 0, 0]
+	check(T.end_day() == 3 and T.placed.is_empty(), "al acabar el día la nasa vuelve vacía")
+	main.start_day()
+	main.bag.clear()
+	main.bag_cash.clear()
+	main.end_day()
+	check(main.delivered.is_empty(), "las trampas ya no regalan peces al final del día")
+	to_morning(main)
+	main.upgrades.traps.level = 0
