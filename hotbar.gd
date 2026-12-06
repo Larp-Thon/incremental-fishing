@@ -64,7 +64,11 @@ func _process(_delta: float) -> void:
 	slot("sonar", main.lvl("sonar") > 0, "[%s] Sonar%s" % [main.key_name("tool2"), " · %d s" % ceili(left) if left > 0.0 else ""], main.tool == 1, main.CYAN)
 	slot("camera", main.lvl("camera") > 0, "[%s] Cámara" % main.key_name("tool3"), main.tool == 2, main.CYAN)
 	slot("traps", main.lvl("traps") > 0, "[%s] Nasa %d/%d" % [main.key_name("tool4"), main.traps_system.carried(), main.lvl("traps")], main.tool == 3, main.CYAN)
-	slot("lamp", main.lvl("lamp") > 0, "[%s] Linterna %s" % [main.key_name("lamp"), "ON" if main.lamp_on else "OFF"], main.lamp_on, main.AMBER)
+	if main.vehicle_active and main.lvl("headlights") > 0:  # en el vehículo, F enciende los faros
+		var beams: bool = main.vehicle_mesh.beams_on
+		slot("lamp", true, "[%s] Faros %s" % [main.key_name("lamp"), "ON" if beams else "OFF"], beams, main.AMBER)
+	else:
+		slot("lamp", main.lvl("lamp") > 0, "[%s] Linterna %s" % [main.key_name("lamp"), "ON" if main.lamp_on else "OFF"], main.lamp_on, main.AMBER)
 	slots.vehicle.icon.texture = load("res://art/props/icons/%s.png" % ("minisub" if main.lvl("sub") > 0 else "scooter"))
 	var charge: float = main.vehicle_battery / main.max_vehicle_battery() * 100.0
 	slot("vehicle", main.lvl("scooter") > 0, "[%s] %s %d%%" % [main.key_name("vehicle"), "Sub" if main.lvl("sub") > 0 else "Scooter", charge], main.vehicle_active, main.GREEN if charge > 25.0 else main.RED)

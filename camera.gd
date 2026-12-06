@@ -37,9 +37,14 @@ func setup(owner_node: Node) -> void:
 	hud.add_child(finder)
 
 
-# Medio lado del encuadre en píxeles del HUD: el cono de CONE grados con el campo de visión de la cámara.
+# Medio alto del encuadre en píxeles para una vista de "height" de alto: el cono de CONE grados con el campo de
+# visión de la cámara. El visor lo dibuja y la foto se recorta a él.
+func frame_half(height: float) -> float:
+	return tan(deg_to_rad(CONE)) / tan(deg_to_rad(main.cam.fov * 0.5)) * height * 0.5
+
+
 func draw_finder() -> void:
-	var half := tan(deg_to_rad(CONE)) / tan(deg_to_rad(main.cam.fov * 0.5)) * finder.size.y * 0.5
+	var half := frame_half(finder.size.y)
 	var c := finder.size * 0.5
 	var box := Vector2(half * 1.6, half)
 	var arm := half * 0.35
@@ -104,26 +109,29 @@ func shoot() -> void:
 		await save_photo(id)
 
 
-# La vista sin HUD, casco ni brazos, recortada al centro (el encuadre). Sin pantalla (pruebas), una imagen de relleno.
+# La vista sin HUD, casco ni brazos, recortada al encuadre del visor. Sin pantalla (pruebas), una imagen de relleno.
 func save_photo(id: int) -> void:
 	var img: Image = null
 	if DisplayServer.get_name() != "headless":
 		var hud: CanvasLayer = main.get_node("HUD")
-		var arms_shown: bool = main.arms.visible
+		var hidden: Array[Node3D] = [main.helmet, main.arms]  # los dos se reponen la visibilidad en su _process: se paran
+		var shown := hidden.map(func(n: Node3D) -> bool: return n.visible)
 		hud.visible = false
-		main.helmet.visible = false
-		main.arms.visible = false
+		for n in hidden:
+			n.set_process(false)
+			n.visible = false
 		await RenderingServer.frame_post_draw
 		img = main.get_viewport().get_texture().get_image()
 		hud.visible = true
-		main.helmet.visible = true
-		main.arms.visible = arms_shown
+		for i in hidden.size():
+			hidden[i].visible = shown[i]
+			hidden[i].set_process(true)
 	if img == null or img.is_empty():
 		img = Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGB8)
 		img.fill(Color(0.1, 0.3, 0.4))
 	else:
-		var w := int(img.get_width() * 0.6)
-		var h := w * SIZE.y / SIZE.x
+		var h := mini(int(2.0 * frame_half(img.get_height())), img.get_height())  # lo que enmarca el visor
+		var w := mini(h * SIZE.x / SIZE.y, img.get_width())
 		img = img.get_region(Rect2i((img.get_width() - w) / 2, (img.get_height() - h) / 2, w, h))
 		img.resize(SIZE.x, SIZE.y)
 	DirAccess.make_dir_recursive_absolute(main.photo_dir)

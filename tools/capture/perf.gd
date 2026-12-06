@@ -2,7 +2,7 @@ extends SceneTree
 # Rendimiento por zona, sin vsync: godot --path . --script tools/capture/perf.gd
 # Imprime ms por fotograma (media y peor), FPS, llamadas de dibujo y objetos dibujados mirando hacia fuera del anillo.
 # Además: la estación, la superficie con olas, un paraje, un hito, la caseta por dentro (a pie), la superficie con
-# tormenta (lluvia) y el banco gigante (milestone 15).
+# tormenta (lluvia), el banco gigante (milestone 15) y el scooter con faros en la zona 7 (milestone 16).
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -25,6 +25,7 @@ func run() -> void:
 	spots.cabin = [0, 0.0, 0.0]  # a pie dentro de la caseta, mirando de la litera a la puerta
 	spots.storm = [0, 60.0, 0.5]  # como surface, con lluvia y relámpagos
 	spots.bank = [0, 0.0, 0.0]  # junto al banco gigante, mirándolo
+	spots.beams = [6, 23.0, 0.5]  # zona 7 en el scooter con faros y arpón doble (milestone 16)
 	print("zona      ms_media  ms_peor  fps  draw_calls  objetos")
 	for name in spots:
 		var p: Vector3 = world.at(spots[name][0], spots[name][1], spots[name][2])
@@ -39,6 +40,14 @@ func run() -> void:
 			var bank: Vector3 = main.anchor_at(main.sea.event_place)
 			main.player.position = bank + Vector3(14, 2, 0)
 			main.player.rotation = Vector3(-0.1, PI / 2.0, 0.0)
+		if name == "beams":
+			main.start_day()
+			main.player.position = p + Vector3.UP * 3.5
+			for id in ["scooter", "headlights", "twin"]:
+				main.upgrades[id].level = 1
+			main.vehicle_battery = main.max_vehicle_battery()
+			main.toggle_vehicle()
+			main.vehicle_mesh.set_beams(true)
 		if name == "cabin":
 			main.aboard.state = main.aboard.DECK
 			main.player.walking = true

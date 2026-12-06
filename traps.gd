@@ -23,7 +23,7 @@ func setup(owner_node: Node) -> void:
 	device.visible = false
 	main.arms.grip.add_child(device)
 	PROPS.add(device, "hand_sonar")
-	var held: Node3D = PROPS.add(device, "traps", Vector3(0.0, -0.37, 0.02))  # la boca arriba, en el puño
+	var held: Node3D = PROPS.add(device, "traps", Vector3(0.0, -0.12, 0.02))  # colgando del puño, a la vista sobre la barra
 	held.scale = Vector3.ONE * 0.32
 
 

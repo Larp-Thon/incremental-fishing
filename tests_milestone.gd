@@ -1312,6 +1312,8 @@ func milestone_16_vehicle(main) -> void:
 	main._unhandled_input(_key("lamp"))
 	check(V.beams_on and main.lamp_on == lamp_was, "F en el vehículo enciende los faros sin tocar la linterna")
 	await process_frame
+	var lamp_slot: Label = main.get_node("HUD").get_children().filter(func(n): return n.has_method("slot"))[0].slots.lamp.label
+	check(lamp_slot.text.ends_with("Faros ON"), "en el vehículo con faros la ranura de F dice Faros")
 	var ahead: Vector3 = main.player.global_position - main.player.global_basis.z * 10.0
 	check(main.lit_by_lamp(ahead), "los faros alumbran delante")
 	var ids := range(main.SPECIES.size())
