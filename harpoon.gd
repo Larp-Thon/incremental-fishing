@@ -21,6 +21,10 @@ var hooked: Node3D
 var hooked_all: Array[Node3D] = []  # todos los clavados (la red ancha clava varios); hooked es el primero
 var spear_mesh: MeshInstance3D
 var painted := "-"  # punta con la que se tiñó la lanza
+var twin := false  # la segunda lanza del arpón doble: solo en el vehículo con la mejora; dispara con la primera
+var side := Vector3.ZERO  # desplazamiento de su fusil montado
+var partner: Node3D  # en la primera, la segunda
+var shot_hits: Array = []  # peces alcanzados en este disparo (compartida por las dos: no dan al mismo pez)
 var rope := MeshInstance3D.new()
 var rope_mat := StandardMaterial3D.new()
 var gun := Node3D.new()
@@ -77,6 +81,7 @@ func strike(fish: Node3D) -> void:
 			if other != fish and not other.hooked and not other.hidden and not other.species.get("legend", false) \
 					and other.global_position.distance_to(fish.global_position) < SPREAD_RADIUS:
 				hits.append(other)
+	shot_hits.append_array(hits)
 	for f in hits:
 		if f.take_harpoon_hit(strength()):
 			hooked_all.append(f)
@@ -92,6 +97,20 @@ func strike(fish: Node3D) -> void:
 
 # El disparo sale en este mismo fotograma hacia donde mira el buzo, se balancee lo que se balancee el fusil.
 func fire() -> void:
+	shot_hits.clear()
+	launch()
+	if partner and partner.visible and partner.state == HELD:
+		partner.launch()
+
+
+# La segunda lanza vuelve al momento al guardar el vehículo; lo que traía clavado se cobra.
+func recall() -> void:
+	for f in hooked_all:
+		main.catch_fish(f)
+	reset()
+
+
+func launch() -> void:
 	state = OUT
 	dir = -player.global_basis.z
 	traveled = 0.0
@@ -101,8 +120,8 @@ func fire() -> void:
 
 func _process(delta: float) -> void:
 	# En el vehículo la lanza va en el fusil montado; con otra herramienta en la mano, o sin brazos (terminal, menú), no se ve.
-	var hand: Vector3 = main.vehicle_mesh.MOUNT if main.vehicle_active else HAND
-	visible = main.tool == 0 and (main.vehicle_active or arms.visible)
+	var hand: Vector3 = main.vehicle_mesh.MOUNT + side if main.vehicle_active else HAND
+	visible = main.tool == 0 and (main.vehicle_active or arms.visible) and (not twin or (main.vehicle_active and main.lvl("twin") > 0))
 	gun.visible = visible and not main.vehicle_active
 	# La lanza cargada y el sedal salen del fusil, que se balancea en la mano (en el vehículo, del montado).
 	var held: Transform3D = player.global_transform.translated_local(hand) if main.vehicle_active else gun.global_transform
@@ -116,7 +135,7 @@ func _process(delta: float) -> void:
 	match state:
 		HELD:
 			global_transform = Transform3D(held.basis, rest)
-			if visible and not player.locked and not player.walking and not player.carried and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+			if visible and not twin and (not partner or not partner.visible or partner.state == HELD) and not player.locked and not player.walking and not player.carried and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
 					and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				fire()
 		OUT:
@@ -135,7 +154,7 @@ func _process(delta: float) -> void:
 				if hit_fish:
 					break
 				var p: Vector3 = fish.global_position
-				if not fish.hooked and not fish.hidden and Geometry3D.get_closest_point_to_segment(p, tip_from, tip_to).distance_to(p) < fish.hit_radius:
+				if not fish.hooked and not fish.hidden and not fish in shot_hits and Geometry3D.get_closest_point_to_segment(p, tip_from, tip_to).distance_to(p) < fish.hit_radius:
 					hit_fish = true
 					strike(fish)
 					break

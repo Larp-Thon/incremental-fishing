@@ -22,6 +22,7 @@ func _ready() -> void:
 	add("ping", 0.8, func(t: float) -> float: return sin(TAU * 1200.0 * t) * exp(-t * 5.0) * 0.3)
 	add("whale", 2.6, func(t: float) -> float: return sin(TAU * (120.0 - 14.0 * t) * t + 3.0 * sin(TAU * 4.0 * t)) * pow(sin(PI * t / 2.6), 2.0) * 0.35)
 	add("zap", 0.25, func(t: float) -> float: return (noise() * 0.6 + signf(sin(TAU * 220.0 * t)) * 0.4) * exp(-t * 14.0) * 0.3)
+	add("click", 0.05, func(t: float) -> float: return sin(TAU * 2400.0 * t) * exp(-t * 90.0) * 0.25)
 	add("thud", 0.25, func(t: float) -> float: return sin(TAU * (95.0 - 120.0 * t) * t) * exp(-t * 16.0) * 0.6 + noise() * exp(-t * 40.0) * 0.25)
 	add("growl", 0.8, func(t: float) -> float: return (signf(sin(TAU * 55.0 * t)) * 0.5 + noise()) * pow(sin(PI * t / 0.8), 2.0) * 0.35)
 	add("breath", 1.9, regulator)

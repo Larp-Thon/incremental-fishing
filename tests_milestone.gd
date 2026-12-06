@@ -841,6 +841,7 @@ func run() -> void:
 	await milestone_14(main)
 	await milestone_15(main)
 	await milestone_16_tips(main)
+	await milestone_16_vehicle(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1189,13 +1190,18 @@ func range_setup(main) -> void:
 	main.player.rotation = Vector3.ZERO
 	main.player.velocity = Vector3.ZERO
 	main.tool = 0
-	for f in get_nodes_in_group("fish"):
-		if not f.hooked:
-			f.position = Vector3(300, -60, 300)
+	park_fish()
 	main.bag.clear()
 	main.bag_cash.clear()
 	main.harpoon.reset()
 	main.harpoon._process(0.016)
+
+
+# Aparta los peces del tiro (vuelven solos junto al buzo a los 2 s de frames reales: llamarla tras esperar).
+func park_fish() -> void:
+	for f in get_nodes_in_group("fish"):
+		if not f.hooked:
+			f.position = Vector3(300, -60, 300)
 
 
 # Un pez de prueba en el eje del disparo (a "ahead" m) y desplazado "side" m a la derecha.
@@ -1286,5 +1292,91 @@ func milestone_16_tips(main) -> void:
 	main.terminal.tip_buttons["net"].pressed.emit()
 	check(main.tip == "net", "elegir en la terminal equipa la punta")
 	main.equip("")
+	main.bag.clear()
+	main.bag_cash.clear()
+
+
+func milestone_16_vehicle(main) -> void:
+	range_setup(main)
+	main.upgrades.scooter.level = 1
+	main.upgrades.headlights.level = 1
+	main.vehicle_battery = main.max_vehicle_battery()
+	var lamp_was: bool = main.lamp_on
+	main.toggle_vehicle()
+	var V = main.vehicle_mesh
+	check(main.vehicle_active and not V.beams_on, "los faros empiezan apagados al subir")
+	main._unhandled_input(_key("lamp"))
+	check(V.beams_on and main.lamp_on == lamp_was, "F en el vehículo enciende los faros sin tocar la linterna")
+	await process_frame
+	var ahead: Vector3 = main.player.global_position - main.player.global_basis.z * 10.0
+	check(main.lit_by_lamp(ahead), "los faros alumbran delante")
+	var ids := range(main.SPECIES.size())
+	var dark_id: int = ids.filter(func(i): return main.SPECIES[i].get("dark", false))[0]
+	main.add_fish(dark_id, 1)
+	await process_frame
+	var shy = get_nodes_in_group("fish").filter(func(x): return x.species_id == dark_id)[-1]
+	shy.position = main.player.global_position - main.player.global_basis.z * 5.0
+	shy.fear = 0.0
+	shy._process(0.016)
+	check(shy.fear > 0.0 or shy.hidden, "un pez que evita la luz huye de los faros")
+	shy.position = Vector3(300, -60, 300)
+	main.vehicle_battery = main.max_vehicle_battery()
+	var before: float = main.vehicle_battery
+	await seconds(2.0)
+	var used: float = before - main.vehicle_battery
+	check(used > 2.2 and used < 2.8, "con faros la batería se gasta un 25 % más (%.2f s en 2 s)" % used)
+	main._unhandled_input(_key("lamp"))
+	before = main.vehicle_battery
+	await seconds(2.0)
+	used = before - main.vehicle_battery
+	check(used > 1.8 and used < 2.2, "sin faros, al ritmo de siempre (%.2f s en 2 s)" % used)
+	# Arpón doble.
+	park_fish()
+	var one = main.harpoon
+	var two = main.harpoon2
+	one._process(0.016)
+	two._process(0.016)
+	check(not two.visible, "sin la mejora no hay segunda lanza")
+	main.upgrades.twin.level = 1
+	one._process(0.016)
+	two._process(0.016)
+	check(two.visible and two.global_position.distance_to(one.global_position) > 0.4, "con el arpón doble hay una segunda lanza al lado")
+	var forward: Vector3 = -main.player.global_basis.z
+	var a = target_fish(main, 0, 6.0)
+	var b = target_fish(main, 0, 6.0)
+	a.position = one.global_position + forward * 6.0
+	b.position = two.global_position + forward * 6.0
+	var bag_before: int = main.bag_count()
+	one.fire()
+	for i in 600:
+		one._process(0.016)
+		two._process(0.016)
+		if one.state == one.HELD and two.state == two.HELD:
+			break
+	check(main.bag_count() == bag_before + 2, "un clic con el arpón doble clava dos peces")
+	var mero: int = ids.filter(func(i): return main.SPECIES[i].get("legend", false) and main.SPECIES[i].zone == 0)[0]
+	var big = target_fish(main, mero, 6.0)
+	big.position = (one.global_position + two.global_position) * 0.5 + forward * 6.0
+	one.fire()
+	for i in 600:
+		one._process(0.016)
+		two._process(0.016)
+		if one.state == one.HELD and two.state == two.HELD:
+			break
+	check(big.hp == big.max_hp - 1, "las dos lanzas no dan al mismo pez en un disparo")
+	big.position = Vector3(300, -60, 300)
+	b = target_fish(main, 0, 6.0)
+	b.position = two.global_position + forward * 6.0
+	bag_before = main.bag_count()
+	one.fire()
+	for i in 60:
+		two._process(0.016)
+		if not two.hooked_all.is_empty():
+			break
+	main.toggle_vehicle()
+	check(not main.vehicle_active and main.bag_count() == bag_before + 1 and two.state == two.HELD, "guardar el vehículo con la segunda lanza fuera no pierde su pez")
+	one.reset()
+	main.upgrades.twin.level = 0
+	main.upgrades.headlights.level = 0
 	main.bag.clear()
 	main.bag_cash.clear()

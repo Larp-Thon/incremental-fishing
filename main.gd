@@ -89,6 +89,7 @@ var vehicle_battery := 0.0
 var vehicle_active := false
 var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar
 var tip := ""  # punta del arpón equipada: una clave de Data.TIPS
+var harpoon2: Node3D  # segunda lanza del arpón doble (harpoon.gd con twin)
 var passive_caught := 0
 var vehicle_mesh: Node3D
 var lamp_light: SpotLight3D
@@ -614,10 +615,12 @@ func play_day_intro() -> void:
 
 # Si un punto queda dentro del haz de la linterna encendida.
 func lit_by_lamp(pos: Vector3) -> bool:
-	if not (lamp_light and lamp_light.is_visible_in_tree()):
-		return false
-	var to := pos - lamp_light.global_position
-	return to.length() < lamp_light.spot_range and -lamp_light.global_basis.z.dot(to.normalized()) > cos(deg_to_rad(lamp_light.spot_angle + 8.0))
+	for light in [lamp_light] + (vehicle_mesh.headlights if vehicle_mesh else []):  # linterna y faros
+		if light and light.is_visible_in_tree():
+			var to: Vector3 = pos - light.global_position
+			if to.length() < light.spot_range and -light.global_basis.z.dot(to.normalized()) > cos(deg_to_rad(light.spot_angle + 8.0)):
+				return true
+	return false
 
 
 func create_gear_visuals() -> void:
@@ -649,6 +652,12 @@ func create_gear_visuals() -> void:
 	vehicle_mesh.visible = false
 	player.add_child(vehicle_mesh)
 	vehicle_mesh.set_sub(lvl("sub") > 0)
+	harpoon2 = preload("res://harpoon.gd").new()
+	harpoon2.twin = true
+	harpoon2.side = vehicle_mesh.TWIN_OFFSET
+	harpoon2.shot_hits = harpoon.shot_hits
+	add_child(harpoon2)
+	harpoon.partner = harpoon2
 
 
 # Los peces a menos de "radius" metros huyen del buzo unos segundos.
@@ -733,6 +742,7 @@ func start_day(forced := "", at_door := false) -> void:
 	refresh_bag()
 	spawn_fish()
 	harpoon.reset()
+	harpoon2.reset()
 	if not at_door:
 		aboard.reset()
 		player.position = start_point()
@@ -764,6 +774,7 @@ func end_day(lost := "") -> void:
 	vehicle_active = false
 	vehicle_mesh.hide()
 	harpoon.reset()  # un pez que aún venía por el sedal no cuenta
+	harpoon2.reset()
 	air_time = 0.0
 	speed_time = 0.0
 	if toast_tween:
@@ -1169,7 +1180,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not playing or player.locked:  # la pantalla del sonar bloquea el resto del equipo
 		return
 	if event.is_action_pressed("lamp"):
-		lamp_on = not lamp_on
+		if vehicle_active and lvl("headlights") > 0:  # en el vehículo, F son los faros
+			vehicle_mesh.set_beams(not vehicle_mesh.beams_on)
+			sfx.play("click")
+		else:
+			lamp_on = not lamp_on
 	if event.is_action_pressed("tool1"):
 		select_tool(0)
 	if event.is_action_pressed("tool2"):
@@ -1212,10 +1227,12 @@ func toggle_vehicle() -> void:
 	if vehicle_active:
 		vehicle_active = false
 		vehicle_mesh.visible = false
+		harpoon2.recall()
 		show_toast("Vehículo guardado · batería %.0f%%" % (vehicle_battery / max_vehicle_battery() * 100.0), CYAN)
 	elif vehicle_battery > 1.0:
 		vehicle_active = true
 		vehicle_mesh.visible = true
+		vehicle_mesh.set_beams(false)
 		tool = 0  # las dos manos van al manillar: se dispara el arpón montado
 		show_toast("Minisubmarino activo" if lvl("sub") > 0 else "Scooter activo", CYAN)
 	else:
@@ -1256,6 +1273,7 @@ func lose_catch() -> void:
 	bag.clear()
 	bag_cash.clear()
 	harpoon.reset()
+	harpoon2.reset()
 	refresh_bag()
 
 
@@ -1364,10 +1382,11 @@ func _process(delta: float) -> void:
 			night_over()
 			return
 		if vehicle_active:
-			vehicle_battery = maxf(vehicle_battery - delta, 0.0)
+			vehicle_battery = maxf(vehicle_battery - delta * (1.25 if vehicle_mesh.beams_on else 1.0), 0.0)
 			if vehicle_battery <= 0.0:
 				vehicle_active = false
 				vehicle_mesh.visible = false
+				harpoon2.recall()
 				show_toast("Batería agotada · el vehículo se apagó", AMBER)
 		elif near_post() and lvl("scooter") > 0:  # la batería solo se carga atracado en un puesto
 			vehicle_battery = minf(vehicle_battery + delta * 2.0, max_vehicle_battery())
