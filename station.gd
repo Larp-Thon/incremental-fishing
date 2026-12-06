@@ -248,17 +248,23 @@ func show_notes(read: Array) -> void:
 		PROPS.add(board, "note_paper", Vector3(-3.79, DECK + (1.45 if i < 4 else 1.05), -5.35 + 0.27 * (i % 4)))
 
 
-# Tablón de encargos: una hoja por oferta (la de paraje en ámbar); con una elegida, solo esa y una marca verde.
+# Tablón de encargos: una hoja por oferta (la de paraje en ámbar, la de foto en verde); con una elegida, solo esa y una marca verde.
 func show_offers(offers: Array, chosen: int) -> void:
 	for n in offer_sheets.get_children():
 		n.free()
 	for i in offers.size():
 		if chosen >= 0 and i != chosen:
 			continue
-		var at := Vector3(3.79, DECK + 1.45, -3.7 + (0.0 if chosen >= 0 else 0.27 * (i - 1)))
+		var gap := 0.27 if offers.size() <= 3 else 0.21  # cuatro hojas (con el encargo de foto) caben más juntas
+		var at := Vector3(3.79, DECK + 1.45, -3.7 + (0.0 if chosen >= 0 else gap * (i - (offers.size() - 1) / 2.0)))
 		var sheet := PROPS.add(offer_sheets, "note_paper", at)
 		sheet.rotation.y = PI  # la hoja mira a +X: al tablón de estribor hay que darle la vuelta
-		sheet.set_instance_shader_parameter("tint", Vector3(1.0, 0.8, 0.45) if offers[i].place >= 0 else Vector3(0.8, 0.92, 1.0))
+		var tint := Vector3(0.8, 0.92, 1.0)
+		if offers[i].get("photo", false):
+			tint = Vector3(0.65, 1.0, 0.7)
+		elif offers[i].place >= 0:
+			tint = Vector3(1.0, 0.8, 0.45)
+		sheet.set_instance_shader_parameter("tint", tint)
 		if chosen >= 0:
 			var tick := MeshInstance3D.new()
 			var bar := BoxMesh.new()

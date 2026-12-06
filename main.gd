@@ -824,7 +824,7 @@ func end_day(lost := "") -> void:
 		rows.append({label = "Acuario", detail = "5 monedas por pez y nivel", amount = fish_total * 5 * lvl("aquarium"), color = CYAN, tier = 1, fish = [], fx = -1})
 		total += rows[-1].amount
 	if contract_reward > 0:
-		rows.append({label = "Encargo cumplido", detail = "%s x%d" % [SPECIES[sea.contract.id].name, sea.contract.goal], amount = contract_reward, color = AMBER, tier = 3, fish = [sea.contract.id], fx = -1})
+		rows.append({label = "Encargo de foto cumplido" if sea.contract.get("photo", false) else "Encargo cumplido", detail = sea.contract_detail(), amount = contract_reward, color = AMBER, tier = 3, fish = [sea.contract.id], fx = -1})
 		total += contract_reward
 	var header := ""
 	if lost != "":
@@ -833,7 +833,7 @@ func end_day(lost := "") -> void:
 		header += "[color=#99aabb]Nasas: volvieron vacías (%d %s perdidos)[/color]\n" % [lost_traps, "pez" if lost_traps == 1 else "peces"]
 	if rows.is_empty():
 		header += "No entregaste nada hoy.\n"
-	var contract_line := "" if contract_reward > 0 or sea.contract.is_empty() else "[color=#99aabb]Encargo: %s %d/%d[/color]\n" % [SPECIES[sea.contract.id].name, sea.contract.caught, sea.contract.goal]
+	var contract_line := "" if contract_reward > 0 or sea.contract.is_empty() else "[color=#99aabb]Encargo: %s %d/%d[/color]\n" % [sea.contract_detail() if sea.contract.get("photo", false) else SPECIES[sea.contract.id].name, sea.contract.caught, sea.contract.goal]
 	summary_title.text = "Fin del día %d" % day
 	upgrades_page.hide()
 	summary_page.show()

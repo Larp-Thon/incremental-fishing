@@ -845,6 +845,7 @@ func run() -> void:
 	await milestone_16_tools(main)
 	await milestone_16_traps(main)
 	await milestone_16_camera(main)
+	await milestone_16_photo_contract(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1552,5 +1553,47 @@ func milestone_16_camera(main) -> void:
 	check(main.game_state().photos.has(str(id)), "las fotos van en la partida")
 	for file in DirAccess.get_files_at(main.photo_dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(main.photo_dir + file))
+	main.photos.clear()
+	main.tool = 0
+
+
+func milestone_16_photo_contract(main) -> void:
+	var sea = main.sea
+	main.end_day()
+	main.aboard.finish()
+	main.recount.skip()
+	main.show_upgrades()
+	main.upgrades.camera.level = 1  # después del fin de día: si cierra un ciclo fallido, renacer quita las mejoras
+	main.aboard.stand()
+	main.aboard.finish()
+	main.aboard.sleep()
+	main.aboard.finish()
+	check(main.station.offer_sheets.get_child_count() == 4, "con la cámara, cuatro hojas en el tablón")
+	main.aboard.open_offers()
+	check(main.aboard.offers_menu.item_count == 4 and main.aboard.offers_menu.get_item_text(3).begins_with("Foto de"), "la cuarta hoja es el encargo de foto")
+	main.aboard.offers_menu.id_pressed.emit(3)
+	main.aboard.open_door()
+	main.aboard.finish()
+	check(sea.contract.get("photo", false) and sea.contract_text().begins_with("Encargo: foto de"), "se elige el encargo de foto")
+	main.player.position = Vector3(0, -6, 30)
+	main.player.rotation = Vector3.ZERO
+	main.player.velocity = Vector3.ZERO
+	park_fish()
+	main.harpoon.reset()
+	main.harpoon._process(0.016)
+	var f = target_fish(main, 0, 6.0)
+	sea.contract.id = f.species_id  # la especie del encargo puede no estar nadando: se fotografía una que sí
+	var cam: Camera3D = main.cam
+	f.global_position = cam.global_position - cam.global_basis.z * 5.0
+	main.photos[str(f.species_id)] = 3  # ya tenía la mejor foto: el encargo cuenta igual
+	main.tool = 2
+	main.camera_system.wait = 0.0
+	await main.camera_system.shoot()
+	check(sea.reward() == sea.contract.coins, "fotografiar su especie con 3 estrellas cumple el encargo")
+	var before := int(main.goals.stats.get("contracts", 0))
+	main.end_day()
+	main.recount.skip()
+	check(main.summary_list.text.contains("Encargo de foto cumplido") and main.summary_list.text.contains("Foto de " + main.SPECIES[f.species_id].name), "el recuento cobra el encargo de foto")
+	check(int(main.goals.stats.get("contracts", 0)) == before + 1, "cuenta como encargo cumplido")
 	main.photos.clear()
 	main.tool = 0

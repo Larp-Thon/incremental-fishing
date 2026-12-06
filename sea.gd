@@ -20,7 +20,7 @@ var migrant := -1
 var rising := -1  # especie de la zona siguiente que sube con la corriente fría
 var predators := 0  # barracudas del banco
 var market: Array[int] = []  # especies que hoy se pagan doble: la de la mañana y la de mitad del día
-var offers: Array[Dictionary] = []  # {id, goal, pay, place}
+var offers: Array[Dictionary] = []  # {id, goal, pay, place}; con la cámara, una cuarta {.., photo = true, coins}
 var contract := {}  # vacío = sin elegir; si no, la oferta elegida más "caught"
 var day_drawn := 0
 var midday_done := false
@@ -113,6 +113,8 @@ func draw(for_day: int, forced := "") -> void:
 	market.clear()
 	market.append(pick(all_eligible(), [a, b, offers[2].id]))
 	prices[market[0]] *= 2
+	if main.lvl("camera") > 0:
+		offers.append(photo_offer(top))
 	contract = {}
 	midday_done = false
 	day_drawn = for_day
@@ -132,6 +134,25 @@ func midday() -> String:
 	return "Noticias del mercado: desde ahora %s se paga el doble." % Data.SPECIES[id].name
 
 
+# Encargo de foto: la mitad de las veces una legendaria alcanzable; si no, cualquier especie de las zonas que el
+# traje alcanza (también de sitio y nocturnas), salvo las especiales. Paga como cuatro del pez más caro de su zona.
+func photo_offer(top: int) -> Dictionary:
+	var legends: Array[int] = []
+	var any: Array[int] = []
+	for id in Data.SPECIES.size():
+		var s: Dictionary = Data.SPECIES[id]
+		if s.zone < 0 or s.zone > top or s.has("power"):
+			continue
+		any.append(id)
+		if s.get("legend", false):
+			legends.append(id)
+	var id: int = (legends if not legends.is_empty() and randf() < 0.5 else any).pick_random()
+	var best := 0
+	for e in eligible(Data.SPECIES[id].zone):
+		best = maxi(best, main.prices[e])
+	return {id = id, goal = 1, pay = 0, place = -1, photo = true, coins = 4 * best}
+
+
 func choose(i: int) -> void:
 	contract = offers[i].duplicate()
 	contract.caught = 0
@@ -146,28 +167,47 @@ func ensure_contract() -> String:
 
 
 func caught(id: int) -> void:
-	if not contract.is_empty() and id == contract.id:
+	if not contract.is_empty() and not contract.get("photo", false) and id == contract.id:
 		contract.caught += 1
 
 
 func lose(bag: Dictionary) -> void:
-	if not contract.is_empty():
+	if not contract.is_empty() and not contract.get("photo", false):
 		contract.caught -= int(bag.get(contract.id, 0))
+
+
+# Con un encargo de foto de esa especie, una foto de 2 estrellas o más lo cumple.
+func photographed(id: int, stars: int) -> void:
+	if contract.get("photo", false) and id == contract.id and stars >= 2:
+		contract.caught = 1
 
 
 func reward() -> int:
 	if contract.is_empty() or contract.caught < contract.goal or main.prices.size() != Data.SPECIES.size():
 		return 0
+	if contract.get("photo", false):
+		return contract.coins
 	return main.prices[contract.id] * contract.goal * contract.pay
+
+
+# "Barracuda x3" o "Foto de Pez vela".
+func contract_detail() -> String:
+	if contract.get("photo", false):
+		return "Foto de " + Data.SPECIES[contract.id].name
+	return "%s x%d" % [Data.SPECIES[contract.id].name, contract.goal]
 
 
 func contract_text() -> String:
 	if contract.is_empty() or main.prices.size() != Data.SPECIES.size():
 		return "Encargo diario: disponible al iniciar el día"
+	if contract.get("photo", false):
+		return "Encargo: foto de %s (+%d)" % [Data.SPECIES[contract.id].name, contract.coins]
 	return "Encargo: %s %d/%d (+%d)" % [Data.SPECIES[contract.id].name, contract.caught, contract.goal, main.prices[contract.id] * contract.goal * contract.pay]
 
 
 func offer_text(o: Dictionary) -> String:
+	if o.get("photo", false):
+		return "Foto de %s · %d monedas" % [Data.SPECIES[o.id].name, o.coins]
 	var text := "%s x%d · %d monedas" % [Data.SPECIES[o.id].name, o.goal, main.prices[o.id] * o.goal * o.pay]
 	return text + (" · " + Data.PLACES[o.place].name if o.place >= 0 else "")
 
@@ -221,5 +261,5 @@ func parte() -> PackedStringArray:
 		lines.append("Buenos días. %s: %s." % [event_label(), Data.EVENTS[event].text])
 	if not market.is_empty():
 		lines.append("Mercado: hoy %s se paga el doble." % Data.SPECIES[market[0]].name)
-	lines.append("Tienes tres encargos en el tablón.")
+	lines.append("Tienes %s encargos en el tablón." % ("cuatro" if offers.size() == 4 else "tres"))
 	return lines

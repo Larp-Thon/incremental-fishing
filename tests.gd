@@ -224,6 +224,7 @@ func _init() -> void:
 	check(left_side, "la mano de la brazada nunca cruza al lado derecho")
 	sea_tests()
 	gear_tests()
+	photo_contract_tests()
 	fresh.free()
 	m.free()
 	print("Pruebas: %s" % ("todas pasan" if failed == 0 else "%d fallan" % failed))
@@ -319,3 +320,36 @@ func gear_tests() -> void:
 	check(t.tip == "" and t.photos.has("3"), "renacer vuelve a la punta normal y conserva las fotos")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tip.json"))
 	t.free()
+
+
+func photo_contract_tests() -> void:
+	var f = load("res://main.gd").new()
+	var fs = f.sea
+	for i in 30:
+		fs.draw(5)
+		check(fs.offers.size() == 3, "sin cámara, tres ofertas")
+	f.upgrades.camera.level = 1
+	for level in [0, 10, 30]:
+		f.upgrades.suit.level = level
+		for i in 40:
+			fs.draw(5)
+			var o: Dictionary = fs.offers[3]
+			check(fs.offers.size() == 4 and o.photo and f.SPECIES[o.id].zone >= 0 and f.SPECIES[o.id].zone <= fs.reachable() and not f.SPECIES[o.id].has("power"), "la cuarta oferta es de foto y alcanzable")
+			var best := 0
+			for e in fs.eligible(f.SPECIES[o.id].zone):
+				best = maxi(best, f.prices[e])
+			check(o.coins == 4 * best, "paga como una oferta de su zona")
+	fs.choose(3)
+	fs.caught(fs.contract.id)
+	fs.lose({fs.contract.id: 3})
+	check(fs.reward() == 0 and fs.contract.caught == 0, "pescarla o perderla no toca un encargo de foto")
+	fs.photographed(fs.contract.id, 1)
+	check(fs.reward() == 0, "una estrella no basta")
+	fs.photographed(fs.contract.id + 1, 3)
+	check(fs.reward() == 0, "otra especie no cuenta")
+	fs.photographed(fs.contract.id, 2)
+	check(fs.reward() == fs.contract.coins and fs.contract_detail().begins_with("Foto de"), "dos estrellas cumplen el encargo")
+	check(fs.contract_text() == "Encargo: foto de %s (+%d)" % [f.SPECIES[fs.contract.id].name, fs.contract.coins] and fs.offer_text(fs.contract) == "Foto de %s · %d monedas" % [f.SPECIES[fs.contract.id].name, fs.contract.coins], "textos del encargo de foto")
+	fs.choose(0)
+	check(fs.contract_detail() == "%s x%d" % [f.SPECIES[fs.contract.id].name, fs.contract.goal], "los demás encargos se describen como siempre")
+	f.free()

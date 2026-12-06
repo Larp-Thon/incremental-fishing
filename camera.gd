@@ -95,7 +95,10 @@ func shoot() -> void:
 		return
 	var id: int = fish.species_id
 	var stars := stars_for(fish)
-	main.show_toast("Foto: %s %s" % [main.SPECIES[id].name, "★".repeat(stars)], main.CYAN)
+	var done: bool = main.sea.reward() > 0
+	main.sea.photographed(id, stars)
+	var now_done: bool = not done and main.sea.reward() > 0
+	main.show_toast("Foto: %s %s%s" % [main.SPECIES[id].name, "★".repeat(stars), " · encargo cumplido" if now_done else ""], main.GREEN if now_done else main.CYAN)
 	if stars > int(main.photos.get(str(id), 0)):
 		main.photos[str(id)] = stars
 		await save_photo(id)
