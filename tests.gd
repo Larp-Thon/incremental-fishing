@@ -223,6 +223,7 @@ func _init() -> void:
 			left_side = left_side and arms.stroke_target(i * 0.05, deg_to_rad(tilt)).x <= -0.08
 	check(left_side, "la mano de la brazada nunca cruza al lado derecho")
 	sea_tests()
+	gear_tests()
 	fresh.free()
 	m.free()
 	print("Pruebas: %s" % ("todas pasan" if failed == 0 else "%d fallan" % failed))
@@ -276,3 +277,24 @@ func sea_tests() -> void:
 	check(s.offers.all(func(o): return n.SPECIES[o.id].zone == 0), "tras perder la expedición los encargos vuelven al bajío")
 	blank.free()
 	n.free()
+
+
+# Milestone 16: equipo con más decisiones, sin escena.
+func gear_tests() -> void:
+	var v = load("res://main.gd").new()
+	v.coins = 100000
+	v.mats.fill(5)
+	for id in ["battery", "hold", "headlights", "twin"]:
+		check(not v.can_buy(id) and v.purchase_blocker(id) == "Necesitas el scooter", "%s pide el scooter" % id)
+	v.upgrades.scooter.level = 1
+	check(v.can_buy("twin") and v.recipe_material("traps") == 1 and v.recipe_material("shock") == 3, "con scooter se compran; la nasa pide espina")
+	check(v.cost("battery") == 700 and v.cost("headlights") == 1500 and v.cost("camera") == 250, "precios de la milestone 16")
+	v.upgrades.battery.level = 2
+	check(is_equal_approx(v.max_vehicle_battery(), 45.0), "batería: 25 + 2·10")
+	v.upgrades.scout.level = 1
+	check(is_equal_approx(v.max_vehicle_battery(), 58.5), "el Explorador multiplica la batería mejorada")
+	v.upgrades.hold.level = 2
+	check(v.bag_capacity() == 5, "a nado el compartimento no cuenta")
+	v.vehicle_active = true
+	check(v.bag_capacity() == 15, "conduciendo, +5 por nivel")
+	v.free()

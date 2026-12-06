@@ -181,6 +181,8 @@ func can_buy(id: String) -> bool:
 		return false
 	if id == "sub" and (prestige_count < 1 or lvl("scooter") == 0):
 		return false
+	if id in Data.VEHICLE_GEAR and lvl("scooter") == 0:
+		return false
 	if (id == "hunter" and lvl("scout") > 0) or (id == "scout" and lvl("hunter") > 0):
 		return false
 	return true
@@ -206,7 +208,7 @@ func swim_speed() -> float:
 
 
 func max_vehicle_battery() -> float:
-	var base := 50.0 if lvl("sub") > 0 else 25.0
+	var base := (50.0 if lvl("sub") > 0 else 25.0) + 10.0 * lvl("battery")
 	return base * (1.3 if lvl("scout") > 0 else 1.0)
 
 
@@ -240,7 +242,7 @@ func bag_count() -> int:
 
 
 func bag_capacity() -> int:
-	return 5 + 5 * lvl("bag")
+	return 5 + 5 * lvl("bag") + (5 * lvl("hold") if vehicle_active else 0)  # el compartimento solo cuenta conduciendo
 
 
 # Junto a la estación: solo para la terminal (entregar y el resto valen en cualquier puesto).
@@ -1309,6 +1311,8 @@ func purchase_blocker(id: String) -> String:
 		return "Se desbloquea al renacer"
 	if id == "sub" and lvl("scooter") == 0:
 		return "Primero compra el scooter"
+	if id in Data.VEHICLE_GEAR and lvl("scooter") == 0:
+		return "Necesitas el scooter"
 	var material := recipe_material(id)
 	if material >= 0 and mats[material] < 1:
 		return "Falta 1 " + str(world.MATERIALS[material].name)

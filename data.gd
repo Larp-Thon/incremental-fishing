@@ -224,15 +224,23 @@ const UPGRADES := {
 	bag = {name = "Almacén de captura", desc = "+5 peces de capacidad", base = 35, growth = 1.75, level = 0, max = 10},
 	scooter = {name = "Scooter submarino", desc = "Velocidad x1,7 · batería 25 s", base = 600, growth = 1.0, level = 0, max = 1},
 	sub = {name = "Minisubmarino", desc = "Velocidad x2,2 · batería 50 s · se desbloquea al renacer", base = 4500, growth = 1.0, level = 0, max = 1},
+	battery = {name = "Batería del vehículo", desc = "+10 s de batería", base = 700, growth = 1.8, level = 0, max = 3},
+	hold = {name = "Compartimento", desc = "+5 peces de bolsa mientras conduces", base = 900, growth = 1.8, level = 0, max = 2},
+	headlights = {name = "Faros", desc = "Focos anchos en el vehículo (F) · gastan un 25 % más de batería", base = 1500, growth = 1.0, level = 0, max = 1},
+	twin = {name = "Arpón doble", desc = "El arpón montado dispara dos lanzas · cada una clava su pez", base = 2500, growth = 1.0, level = 0, max = 1},
 	lamp = {name = "Linterna", desc = "Ilumina el entorno cercano", base = 90, growth = 1.8, level = 0, max = 3},
 	sonar = {name = "Sonar", desc = "Herramienta de mano: elige una especie y lanza sondas · 1 objetivo y +5 s de marca por nivel", base = 160, growth = 1.8, level = 0, max = 3},
-	net = {name = "Arpón de red", desc = "Cada impacto cuenta como 2 arponazos", base = 280, growth = 1.0, level = 0, max = 1},
+	net = {name = "Punta pesada", desc = "Cada impacto cuenta como 2 · recoge un 25 % más despacio", base = 280, growth = 1.0, level = 0, max = 1},
+	spread = {name = "Punta de red ancha", desc = "Da a hasta 3 peces de un banco · -30 % alcance · no sirve con legendarias", base = 350, growth = 1.0, level = 0, max = 1},
+	shock = {name = "Punta eléctrica", desc = "Aturde 3 s a los peces y 10 s al cazador", base = 700, growth = 1.0, level = 0, max = 1},
+	camera = {name = "Cámara submarina", desc = "Herramienta de mano: fotografía peces para la enciclopedia y los encargos de foto", base = 250, growth = 1.0, level = 0, max = 1},
 	hunter = {name = "Especialidad: Cazador", desc = "+20% valor de venta · excluye Explorador", base = 500, growth = 1.0, level = 0, max = 1},
 	scout = {name = "Especialidad: Explorador", desc = "+30% batería y oxígeno · excluye Cazador", base = 500, growth = 1.0, level = 0, max = 1},
 	aquarium = {name = "Acuario", desc = "La estación paga 5 monedas por captura y nivel", base = 260, growth = 1.8, level = 0, max = 3},
 	lab = {name = "Laboratorio", desc = "Mejora la probabilidad de variantes raras", base = 400, growth = 1.8, level = 0, max = 3},
-	traps = {name = "Trampas de pesca", desc = "Añade hasta 2 capturas comunes al terminar el día", base = 320, growth = 1.8, level = 0, max = 2},
+	traps = {name = "Nasa con cebo", desc = "Una nasa para dejar en el fondo; con un pez de cebo se llena antes", base = 320, growth = 1.8, level = 0, max = 2},
 	stabilizer = {name = "Estabilizador abisal", desc = "+0,2 atm de soporte por nivel", base = 1200, growth = 1.6, level = 0, max = 5},
 	suit = {name = "Traje de presión", desc = "", base = 30, growth = 3.0, level = 0, max = (ZONES - 1) * 5},
 }
-const RECIPES := {bag = 1, scooter = 0, sub = 2, lamp = 0, sonar = 1, net = 2, aquarium = 0, lab = 3, traps = 4, stabilizer = 5}
+const RECIPES := {bag = 1, scooter = 0, sub = 2, lamp = 0, sonar = 1, net = 2, spread = 1, shock = 3, camera = 0, aquarium = 0, lab = 3, traps = 1, stabilizer = 5, headlights = 3, twin = 2}
+const VEHICLE_GEAR := ["battery", "hold", "headlights", "twin"]  # piden el scooter

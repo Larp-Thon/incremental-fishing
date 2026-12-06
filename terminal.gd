@@ -1,9 +1,9 @@
 extends RefCounted
 const GROUPS := {
 	"Buceo": ["tank", "fins", "suit", "stabilizer"],
-	"Pesca": ["reach", "reel", "net", "sonar", "lamp"],
-	"Vehículos": ["scooter", "sub"],
-	"Estación": ["bag", "aquarium", "lab", "traps"],
+	"Pesca": ["reach", "reel", "net", "spread", "shock", "sonar", "lamp", "camera", "traps"],
+	"Vehículos": ["scooter", "sub", "battery", "hold", "headlights", "twin"],
+	"Estación": ["bag", "aquarium", "lab"],
 	"Especialidad": ["hunter", "scout"]
 }
 var main: Node
