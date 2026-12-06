@@ -82,7 +82,7 @@ func run() -> void:
 	fishes.sort_custom(func(a, b): return a.scale.z > b.scale.z)
 	var fish = fishes[0]
 	fish.hooked = true
-	main.harpoon.hooked = fish
+	main.harpoon.hooked_all = [fish] as Array[Node3D]
 	main.harpoon.state = main.harpoon.BACK
 	main.harpoon.global_position = main.player.global_position + Vector3(0.6, -0.3, -5.0)
 	await shot("hands_hooked", 6)

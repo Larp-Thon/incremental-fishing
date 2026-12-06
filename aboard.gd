@@ -158,7 +158,7 @@ func prompt() -> String:
 				return "Es de noche: duerme en la litera"
 		MORNING:
 			if near(station.BOARD):
-				return "[%s] Encargos" % use if main.sea.contract.is_empty() else "Encargo: %s x%d" % [main.SPECIES[main.sea.contract.id].name, main.sea.contract.goal]
+				return "[%s] Encargos" % use if main.sea.contract.is_empty() else "Encargo: " + main.sea.contract_detail()
 			if near(station.DOOR):
 				return "[%s] Abrir la puerta · Día %d" % [use, main.day + 1]
 			if near(station.TERMINAL):
@@ -280,6 +280,7 @@ func standing(p: Vector2) -> Vector3:
 func board() -> void:
 	main.deliver()
 	main.harpoon.reset()
+	main.harpoon2.reset()
 	main.tool = 0
 	if main.vehicle_active:
 		main.vehicle_active = false

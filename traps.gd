@@ -62,6 +62,8 @@ func place() -> String:
 	main.marker.get_parent().add_child(marker)
 	placed.append({node = node, zone = main.world.zone_at(node.position), bait = bait, timer = 0.0, fish = [] as Array[int], light = light, marker = marker})
 	main.show_toast("Cebo: %s" % main.SPECIES[bait].name if bait >= 0 else "Nasa sin cebo: se llenará despacio", main.CYAN)
+	main.hint("traps", "La nasa se llena sola con peces de su zona; con cebo, antes.
+Vuelve a por ella con E antes de que acabe el día: si no, vuelve vacía.")
 	main.sfx.play("thud")
 	return ""
 

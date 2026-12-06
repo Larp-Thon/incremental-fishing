@@ -6,7 +6,8 @@ extends Node
 const PROPS := preload("res://props.gd")
 const WRIST := preload("res://sonar.gd").WRIST
 const RANGE := 20.0
-const CONE := 12.0  # grados alrededor de la mira
+const CONE := 12.0  # grados de la mira al borde de arriba del visor (y a las estrellas: ver stars_for)
+const WIDE := 1.6  # el visor es tan ancho como 1,6 veces su alto
 const COOLDOWN := 1.5
 const SIZE := Vector2i(256, 144)
 
@@ -46,7 +47,7 @@ func frame_half(height: float) -> float:
 func draw_finder() -> void:
 	var half := frame_half(finder.size.y)
 	var c := finder.size * 0.5
-	var box := Vector2(half * 1.6, half)
+	var box := Vector2(half * WIDE, half)
 	var arm := half * 0.35
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:
@@ -63,12 +64,12 @@ func angle_to(fish: Node3D) -> float:
 func target() -> Node3D:
 	var eye: Vector3 = main.cam.global_position
 	var best: Node3D = null
-	var best_angle := CONE
+	var best_angle := 180.0
 	for f in get_tree().get_nodes_in_group("fish"):
 		if not f.visible or f.hidden or f.hooked or eye.distance_to(f.global_position) > RANGE:
 			continue
 		var a := angle_to(f)
-		if a >= best_angle:
+		if a >= best_angle or not in_frame(f.global_position):
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(eye, f.global_position, 0xFFFFFFFF, [main.player.get_rid()])
 		if not main.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
@@ -76,6 +77,13 @@ func target() -> Node3D:
 		best = f
 		best_angle = a
 	return best
+
+
+# Dentro del visor: el rectángulo de las esquinas (CONE grados de alto y WIDE veces eso de ancho), delante.
+func in_frame(pos: Vector3) -> bool:
+	var local: Vector3 = main.cam.global_transform.affine_inverse() * pos
+	var t := tan(deg_to_rad(CONE))
+	return local.z < 0.0 and absf(local.x / -local.z) <= t * WIDE and absf(local.y / -local.z) <= t
 
 
 func stars_for(fish: Node3D) -> int:

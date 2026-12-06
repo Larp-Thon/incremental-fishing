@@ -846,6 +846,7 @@ func run() -> void:
 	await milestone_16_traps(main)
 	await milestone_16_camera(main)
 	await milestone_16_photo_contract(main)
+	await milestone_16_review(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1330,7 +1331,7 @@ func milestone_16_vehicle(main) -> void:
 	var before: float = main.vehicle_battery
 	await seconds(2.0)
 	var used: float = before - main.vehicle_battery
-	check(used > 2.2 and used < 2.8, "con faros la batería se gasta un 25 % más (%.2f s en 2 s)" % used)
+	check(used > 2.2 and used < 2.8, "con faros la batería se gasta un 25 %% más (%.2f s en 2 s)" % used)
 	main._unhandled_input(_key("lamp"))
 	before = main.vehicle_battery
 	await seconds(2.0)
@@ -1574,6 +1575,8 @@ func milestone_16_photo_contract(main) -> void:
 	main.aboard.open_offers()
 	check(main.aboard.offers_menu.item_count == 4 and main.aboard.offers_menu.get_item_text(3).begins_with("Foto de"), "la cuarta hoja es el encargo de foto")
 	main.aboard.offers_menu.id_pressed.emit(3)
+	main.player.local = main.aboard.standing(main.station.BOARD)
+	check(main.aboard.prompt() == "Encargo: Foto de " + main.SPECIES[sea.contract.id].name, "junto al tablón, el encargo de foto se describe como foto")
 	main.aboard.open_door()
 	main.aboard.finish()
 	check(sea.contract.get("photo", false) and sea.contract_text().begins_with("Encargo: foto de"), "se elige el encargo de foto")
@@ -1599,3 +1602,62 @@ func milestone_16_photo_contract(main) -> void:
 	check(int(main.goals.stats.get("contracts", 0)) == before + 1, "cuenta como encargo cumplido")
 	main.photos.clear()
 	main.tool = 0
+
+
+# Arreglos de la revisión final de la milestone 16.
+func milestone_16_review(main) -> void:
+	range_setup(main)
+	main.coins = 100000
+	main.mats.fill(5)
+	# Comprar una punta la equipa.
+	main.buy("spread")
+	check(main.tip == "spread", "comprar una punta la equipa")
+	main.equip("")
+	# El clic que deja la última nasa no pasa la mano al arpón mientras sigue pulsado (dispararía).
+	main.upgrades.traps.level = 1
+	main.hints.erase("traps")
+	var p: Vector3 = main.player.position
+	main.player.position.y = main.world.floor_y(p.x, p.z) + 2.0
+	main.select_tool(3)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	main._unhandled_input(press)
+	check(main.traps_system.placed.size() == 1, "el clic deja la nasa")
+	check("traps" in main.hints, "la primera nasa explica que hay que volver a por ella")
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	main._process(0.016)
+	check(main.tool == 3, "con el clic aún pulsado la mano no pasa al arpón")
+	var release := press.duplicate()
+	release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	main._process(0.016)
+	check(main.tool == 0, "al soltar, la mano vuelve al arpón")
+	main.traps_system.end_day()
+	# El visor enmarca lo que la cámara puede fotografiar: un pez en el borde de las esquinas también sale.
+	park_fish()
+	main.upgrades.camera.level = 1
+	main.select_tool(2)
+	var cam: Camera3D = main.cam
+	var f = target_fish(main, 0, 6.0)
+	f.global_position = cam.global_position + (-cam.global_basis.z).rotated(cam.global_basis.y, deg_to_rad(16.0)) * 8.0
+	check(main.camera_system.target() == f, "un pez dentro del visor, cerca de su borde, sale en la foto")
+	f.global_position = cam.global_position + (-cam.global_basis.z).rotated(cam.global_basis.y, deg_to_rad(25.0)) * 8.0
+	check(main.camera_system.target() == null, "fuera del visor no sale")
+	main.select_tool(0)
+	# Subir al vehículo enseña la capacidad con el compartimento.
+	main.upgrades.scooter.level = 1
+	main.upgrades.hold.level = 1
+	main.upgrades.twin.level = 1
+	main.vehicle_battery = main.max_vehicle_battery()
+	main.toggle_vehicle()
+	check(main.bag_label.text.contains("Bolsa: 0/%d" % main.bag_capacity()) and main.bag_capacity() == main.lvl("bag") * 5 + 10, "al subir al vehículo la bolsa enseña el compartimento")
+	# Subir a bordo desde el vehículo recoge también la segunda lanza.
+	main.harpoon2.state = main.harpoon2.OUT
+	main.aboard.board()
+	main.aboard.finish()
+	check(main.harpoon2.state == main.harpoon2.HELD, "subir a bordo recoge la segunda lanza")
+	for id in ["traps", "camera", "scooter", "hold", "twin", "spread"]:
+		main.upgrades[id].level = 0

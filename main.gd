@@ -974,6 +974,9 @@ func buy(id: String) -> void:
 			lamp_light.visible = true
 		if id == "sub":
 			vehicle_mesh.set_sub(true)
+		if Data.TIPS.has(id):  # una punta comprada se pone ya; se cambia en la fila "Punta" de Pesca
+			equip(id)
+			show_toast("Punta %s equipada · se cambia en la terminal, pestaña Pesca" % Data.TIPS[id], CYAN)
 		sfx.play("coin")
 		refresh_shop()
 		save_game()
@@ -1265,12 +1268,14 @@ func toggle_vehicle() -> void:
 		vehicle_active = false
 		vehicle_mesh.visible = false
 		harpoon2.recall()
+		refresh_bag()  # el compartimento solo cuenta conduciendo
 		show_toast("Vehículo guardado · batería %.0f%%" % (vehicle_battery / max_vehicle_battery() * 100.0), CYAN)
 	elif vehicle_battery > 1.0:
 		vehicle_active = true
 		vehicle_mesh.visible = true
 		vehicle_mesh.set_beams(false)
 		tool = 0  # las dos manos van al manillar: se dispara el arpón montado
+		refresh_bag()
 		show_toast("Minisubmarino activo" if lvl("sub") > 0 else "Scooter activo", CYAN)
 	else:
 		show_toast("Batería agotada · recarga en la estación", AMBER)
@@ -1397,7 +1402,8 @@ func _process(delta: float) -> void:
 	var drain := oxygen_drain(depth)
 	var over := pressure(depth) - support()
 	if playing:
-		if not tool in owned_tools():  # renacer o dejar la última nasa: la mano vuelve al arpón
+		# Renacer o dejar la última nasa: la mano vuelve al arpón, pero no con el clic aún pulsado (dispararía).
+		if not tool in owned_tools() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			tool = 0
 		damage_cooldown = maxf(0.0, damage_cooldown - delta)
 		day_depth = maxf(day_depth, depth)
@@ -1426,6 +1432,7 @@ func _process(delta: float) -> void:
 				vehicle_active = false
 				vehicle_mesh.visible = false
 				harpoon2.recall()
+				refresh_bag()
 				show_toast("Batería agotada · el vehículo se apagó", AMBER)
 		elif near_post() and lvl("scooter") > 0:  # la batería solo se carga atracado en un puesto
 			vehicle_battery = minf(vehicle_battery + delta * 2.0, max_vehicle_battery())

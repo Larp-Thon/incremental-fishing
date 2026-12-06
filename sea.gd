@@ -201,7 +201,7 @@ func contract_text() -> String:
 	if contract.is_empty() or main.prices.size() != Data.SPECIES.size():
 		return "Encargo diario: disponible al iniciar el día"
 	if contract.get("photo", false):
-		return "Encargo: foto de %s (+%d)" % [Data.SPECIES[contract.id].name, contract.coins]
+		return "Encargo: foto de %s%s (+%d)" % [Data.SPECIES[contract.id].name, " · hecha" if contract.caught >= 1 else "", contract.coins]
 	return "Encargo: %s %d/%d (+%d)" % [Data.SPECIES[contract.id].name, contract.caught, contract.goal, main.prices[contract.id] * contract.goal * contract.pay]
 
 
