@@ -6,8 +6,10 @@ const GROUPS := {
 	"Estación": ["bag", "aquarium", "lab"],
 	"Especialidad": ["hunter", "scout"]
 }
+const TIPS := preload("res://data.gd").TIPS
 var main: Node
 var cards := {}
+var tip_buttons := {}  # clave de TIPS -> Button de la fila "Punta:" (pestaña Pesca)
 var tabs: TabContainer
 var records_view: RichTextLabel
 var species_view: RichTextLabel
@@ -44,6 +46,23 @@ func setup(owner_node: Node) -> void:
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_theme_constant_override("separation", 8)
 		scroll.add_child(list)
+		if group == "Pesca":
+			var tips := HBoxContainer.new()
+			tips.add_theme_constant_override("separation", 8)
+			list.add_child(tips)
+			var label := Label.new()
+			label.text = "Punta:"
+			label.add_theme_font_size_override("font_size", 20)
+			tips.add_child(label)
+			for id in TIPS:
+				var b := Button.new()
+				b.text = TIPS[id]
+				b.toggle_mode = true
+				b.focus_mode = Control.FOCUS_NONE
+				b.add_theme_font_size_override("font_size", 18)
+				b.pressed.connect(main.equip.bind(id))
+				tips.add_child(b)
+				tip_buttons[id] = b
 		if group == "Especialidad":
 			var note := Label.new()
 			note.text = "Elige una rama. La otra quedará bloqueada hasta el próximo prestigio."
@@ -154,6 +173,9 @@ func refresh() -> void:
 		if material >= 0 and not main.maxed(id):
 			card.detail.text += "\nCoste adicional: 1 [img=22x22]res://art/props/icons/mat_%d.png[/img] %s" % [material, main.world.MATERIALS[material].name]
 	main.prestige_button.disabled = not main.can_prestige()
+	for id in tip_buttons:
+		tip_buttons[id].disabled = id != "" and main.lvl(id) == 0
+		tip_buttons[id].set_pressed_no_signal(main.tip == id)
 	records_view.text = "[b]Récords personales · se conservan al renacer[/b]\n\n"
 	var found := 0
 	var species := ""

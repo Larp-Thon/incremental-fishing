@@ -6,6 +6,7 @@ extends Node3D
 const KILL_RADIUS := 2.0
 const HIT_RADIUS := 2.4
 const STUN_SECONDS := 4.0
+const SHOCK_STUN := 10.0  # con la punta eléctrica
 const SAFE_DISTANCE := 22.0  # a cuánto de la estación espera mientras el buzo está a salvo
 
 var main: Node
@@ -55,7 +56,7 @@ func appear() -> void:
 func harpooned(from: Vector3, to: Vector3) -> bool:
 	if not visible or Geometry3D.get_closest_point_to_segment(position, from, to).distance_to(position) > HIT_RADIUS:
 		return false
-	stun = STUN_SECONDS
+	stun = SHOCK_STUN if main.tip == "shock" else STUN_SECONDS
 	main.goals.best("best_stuns", main.goals.add("night_stuns"))
 	main.sfx.play("hurt", 0.5)
 	main.show_toast("¡Lo aturdiste! Tienes %d s" % STUN_SECONDS, main.AMBER)

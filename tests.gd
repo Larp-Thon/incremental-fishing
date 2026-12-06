@@ -298,3 +298,20 @@ func gear_tests() -> void:
 	v.vehicle_active = true
 	check(v.bag_capacity() == 15, "conduciendo, +5 por nivel")
 	v.free()
+	var t = load("res://main.gd").new()
+	t.save_path = "user://test_tip.json"
+	var g: Dictionary = t.game_state()
+	g.levels.net = 1
+	g.erase("tip")
+	t.save_game(g)
+	t.load_game()
+	check(t.tip == "net", "un guardado con el arpón de red carga con la punta pesada")
+	g.tip = "shock"
+	t.save_game(g)
+	t.load_game()
+	check(t.tip == "", "una punta no comprada no se equipa al cargar")
+	t.tip = "net"
+	t.reset_run()
+	check(t.tip == "", "renacer vuelve a la punta normal")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_tip.json"))
+	t.free()

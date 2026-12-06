@@ -243,4 +243,6 @@ const UPGRADES := {
 	suit = {name = "Traje de presión", desc = "", base = 30, growth = 3.0, level = 0, max = (ZONES - 1) * 5},
 }
 const RECIPES := {bag = 1, scooter = 0, sub = 2, lamp = 0, sonar = 1, net = 2, spread = 1, shock = 3, camera = 0, aquarium = 0, lab = 3, traps = 1, stabilizer = 5, headlights = 3, twin = 2}
+# Puntas de arpón: la equipada es main.tip ("" = normal); se guarda y se elige en la terminal.
+const TIPS := {"": "Normal", "net": "Pesada", "spread": "Red ancha", "shock": "Eléctrica"}
 const VEHICLE_GEAR := ["battery", "hold", "headlights", "twin"]  # piden el scooter

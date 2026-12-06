@@ -7,6 +7,7 @@ const SPREAD := 70.0  # metros de arco alrededor del rumbo del buzo donde reapar
 var species: Dictionary  # entrada de main.SPECIES
 var species_id := 0
 var hooked := false  # clavado en el arpón: deja de nadar
+var stunned := 0.0  # segundos aturdido por la punta eléctrica: quieto y sin recuperar resistencia
 var hit_radius := 0.9
 var turn := 0.0
 var zone := 0
@@ -44,6 +45,7 @@ func _ready() -> void:
 func respawn() -> void:
 	generation += 1
 	healed = false
+	stunned = 0.0
 	visible = true
 	conceal_time = 0.0
 	attack_time = 0.0
@@ -126,6 +128,10 @@ func _process(delta: float) -> void:
 		return
 	if hooked:
 		rotation.y += sin(Time.get_ticks_msec() * 0.04) * 10.0 * delta  # forcejea en el sedal
+		return
+	if stunned > 0.0:  # parpadea mientras dura
+		stunned -= delta
+		set_instance_shader_parameter("glow", float(species.glow) + (2.0 if stunned > 0.0 and fmod(stunned, 0.2) < 0.1 else 0.0))
 		return
 	# Las zonas son enormes: la población sigue al buzo para que no se quede en el otro lado del anillo.
 	check -= delta
@@ -228,6 +234,10 @@ func blocked(step: Vector3) -> Vector3:
 		step = slid if slid.length() > step.length() * 0.3 else Vector3.UP * step.length()
 		turn = -turn if i == 0 else turn
 	return Vector3.ZERO
+
+
+func stun(seconds: float) -> void:
+	stunned = seconds
 
 
 func take_harpoon_hit(strength := 1) -> bool:

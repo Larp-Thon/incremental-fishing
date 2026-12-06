@@ -9,11 +9,18 @@ enum { HELD, OUT, BACK }
 const HAND := Vector3(0.27, -0.2, -0.75)  # posición del fusil respecto a la cámara
 const TIP := Vector3(0, 0, -1.2)
 const WRIST := Vector3(0.012, -0.1566, 0.2414)  # muñeca de hand_gun en coordenadas del fusil (make_props.py)
+const SHOCK_SECONDS := 3.0  # aturdimiento de la punta eléctrica
+const SPREAD_RADIUS := 2.5  # la red ancha da a los peces a esta distancia del alcanzado
+const SPREAD_EXTRA := 2
+const TINTS := {"": [Vector3.ONE, 0.0], "net": [Vector3(0.35, 0.37, 0.4), 0.0], "spread": [Vector3(1.0, 0.75, 0.3), 0.0], "shock": [Vector3(0.45, 0.95, 1.0), 0.8]}
 
 var state := HELD
 var dir := Vector3.FORWARD
 var traveled := 0.0
 var hooked: Node3D
+var hooked_all: Array[Node3D] = []  # todos los clavados (la red ancha clava varios); hooked es el primero
+var spear_mesh: MeshInstance3D
+var painted := "-"  # punta con la que se tiñó la lanza
 var rope := MeshInstance3D.new()
 var rope_mat := StandardMaterial3D.new()
 var gun := Node3D.new()
@@ -25,7 +32,7 @@ var tick := 0.0  # segundos hasta el siguiente clic del carrete
 
 
 func _ready() -> void:
-	PROPS.add(self, "spear")
+	spear_mesh = PROPS.add(self, "spear")
 	gun.position = HAND
 	PROPS.add(gun, "speargun")
 	PROPS.add(gun, "hand_gun")
@@ -42,6 +49,45 @@ func _ready() -> void:
 func reset() -> void:
 	state = HELD
 	hooked = null
+	hooked_all.clear()
+
+
+func strength() -> int:
+	return 2 if main.tip == "net" else 1
+
+
+func reel_back() -> float:  # solo la vuelta de la lanza
+	return 0.75 if main.tip == "net" else 1.0
+
+
+func max_reach() -> float:
+	return main.reach() * (0.7 if main.tip == "spread" else 1.0)
+
+
+# Da a "fish" con la punta equipada; los que se clavan van a hooked_all.
+func strike(fish: Node3D) -> void:
+	if main.tip == "spread" and fish.species.get("legend", false):
+		main.show_toast("La red ancha no sirve con las legendarias", main.AMBER)
+		return
+	var hits: Array[Node3D] = [fish]
+	if main.tip == "spread":
+		for other in get_tree().get_nodes_in_group("fish"):
+			if hits.size() > SPREAD_EXTRA:
+				break
+			if other != fish and not other.hooked and not other.hidden and not other.species.get("legend", false) \
+					and other.global_position.distance_to(fish.global_position) < SPREAD_RADIUS:
+				hits.append(other)
+	for f in hits:
+		if f.take_harpoon_hit(strength()):
+			hooked_all.append(f)
+		else:
+			if f == fish:
+				main.show_toast("¡Se resiste! Quedan %d impactos" % f.hp, Color(1.0, 0.65, 0.35))
+			if main.tip == "shock":
+				f.stun(SHOCK_SECONDS)
+	if main.tip == "shock":
+		main.sfx.play("zap")
+	hooked = hooked_all[0] if not hooked_all.is_empty() else null
 
 
 # El disparo sale en este mismo fotograma hacia donde mira el buzo, se balancee lo que se balancee el fusil.
@@ -63,6 +109,10 @@ func _process(delta: float) -> void:
 	var rest: Vector3 = held * Vector3(0, 0.045, 0.2)  # cola de la lanza cargada
 	var reel: float = 1.0 + 0.25 * main.lvl("reel")
 	gun.position = HAND + Vector3(0, 0.02, 0.1) * player.kick  # retroceso (el cabeceo lo pone arms.gd)
+	if painted != main.tip:
+		painted = main.tip
+		spear_mesh.set_instance_shader_parameter("tint", TINTS[painted][0])
+		spear_mesh.set_instance_shader_parameter("lit", TINTS[painted][1])
 	match state:
 		HELD:
 			global_transform = Transform3D(held.basis, rest)
@@ -87,12 +137,9 @@ func _process(delta: float) -> void:
 				var p: Vector3 = fish.global_position
 				if not fish.hooked and not fish.hidden and Geometry3D.get_closest_point_to_segment(p, tip_from, tip_to).distance_to(p) < fish.hit_radius:
 					hit_fish = true
-					if fish.take_harpoon_hit(1 + main.lvl("net")):
-						hooked = fish
-					else:
-						main.show_toast("¡Se resiste! Quedan %d impactos" % fish.hp, Color(1.0, 0.65, 0.35))
+					strike(fish)
 					break
-			if hit_fish or traveled >= main.reach() or not wall.is_empty():
+			if hit_fish or traveled >= max_reach() or not wall.is_empty():
 				state = BACK
 				main.scare(tip_to, 9.0)  # acierte o falle, los peces de alrededor huyen
 		BACK:
@@ -101,17 +148,18 @@ func _process(delta: float) -> void:
 				drag += 0.3 * hooked.scale.z
 				player.shake = maxf(player.shake, 0.3 * hooked.scale.z)
 			# Más la velocidad del buzo: si no, con aletas o vehículo se aleja más rápido de lo que vuelve la lanza.
-			global_position = global_position.move_toward(rest, (14.0 * reel / drag + player.velocity.length()) * delta)
-			if hooked:
-				hooked.global_position = global_transform * Vector3(0, 0, -0.9)
+			global_position = global_position.move_toward(rest, (14.0 * reel * reel_back() / drag + player.velocity.length()) * delta)
+			for i in hooked_all.size():  # en fila a lo largo de la lanza
+				hooked_all[i].global_position = global_transform * Vector3(0, 0, -0.9 - 0.5 * i)
 			tick -= delta
 			if tick <= 0.0:
 				tick = 0.09
 				main.sfx.play("tick", 1.4 if hooked else 1.0)
 			if global_position.distance_to(rest) < 0.05:
-				if hooked:
-					main.catch_fish(hooked)
-					hooked = null
+				for f in hooked_all:
+					main.catch_fish(f)
+				hooked_all.clear()
+				hooked = null
 				state = HELD
 
 	# Sedal: de la boca del fusil a la cola de la lanza. Con un pez tirando se tensa: más grueso y anaranjado.

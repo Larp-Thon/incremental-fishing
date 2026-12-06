@@ -88,6 +88,7 @@ var prestige_count := 0
 var vehicle_battery := 0.0
 var vehicle_active := false
 var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar
+var tip := ""  # punta del arpón equipada: una clave de Data.TIPS
 var passive_caught := 0
 var vehicle_mesh: Node3D
 var lamp_light: SpotLight3D
@@ -361,7 +362,7 @@ func game_state() -> Dictionary:
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post}
+	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post, tip = tip}
 	state.merge(goals.save_state())
 	return state
 
@@ -418,6 +419,9 @@ func load_game() -> void:
 		for id in upgrades:
 			upgrades[id].level = clampi(int(levels.get(id, 0)), 0, upgrades[id].get("max", 999))
 	ints(g.get("mats"), mats)
+	# Sin clave (guardado de antes de la 16) quien tenía el arpón de red sigue con la punta pesada.
+	var saved_tip := str(g.get("tip", "net" if lvl("net") > 0 else ""))
+	tip = saved_tip if Data.TIPS.has(saved_tip) and (saved_tip == "" or lvl(saved_tip) > 0) else ""
 	if g.get("hints") is Array:
 		hints = g.hints
 
@@ -921,6 +925,14 @@ func show_upgrades() -> void:
 	refresh_shop()
 
 
+# Equipa una punta comprada ("" = la normal).
+func equip(id: String) -> void:
+	if id == "" or lvl(id) > 0:
+		tip = id
+	if terminal:
+		terminal.refresh()
+
+
 # Cobra la mejora (monedas y material) y sube su nivel, sin comprobar nada: buy() lo hace antes. tools/sim.gd la usa sin escena.
 func pay(id: String) -> void:
 	coins -= cost(id)
@@ -1083,6 +1095,7 @@ func reset_run() -> void:
 	for id in upgrades:
 		upgrades[id].level = 0
 	mats.fill(0)
+	tip = ""
 
 
 # Premio de la enciclopedia completa: la linterna toma el color del Latido.

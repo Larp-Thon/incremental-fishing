@@ -840,6 +840,7 @@ func run() -> void:
 	main.playing = true
 	await milestone_14(main)
 	await milestone_15(main)
+	await milestone_16_tips(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1176,3 +1177,114 @@ func milestone_15(main) -> void:
 	R.say("noticia de ayer")
 	main.morning_news()
 	check(not "noticia de ayer" in R.queue, "por la mañana la radio no repite lo de ayer")
+
+
+# --- Milestone 16: equipo con más decisiones ---
+# Prepara un tiro limpio: buzo quieto en el bajío mirando a -Z, lanza cargada y peces apartados.
+func range_setup(main) -> void:
+	main.start_day()
+	main.vehicle_active = false
+	main.vehicle_mesh.visible = false
+	main.player.position = Vector3(0, -6, 30)
+	main.player.rotation = Vector3.ZERO
+	main.player.velocity = Vector3.ZERO
+	main.tool = 0
+	for f in get_nodes_in_group("fish"):
+		if not f.hooked:
+			f.position = Vector3(300, -60, 300)
+	main.bag.clear()
+	main.bag_cash.clear()
+	main.harpoon.reset()
+	main.harpoon._process(0.016)
+
+
+# Un pez de prueba en el eje del disparo (a "ahead" m) y desplazado "side" m a la derecha.
+func target_fish(main, id: int, ahead: float, side := 0.0) -> Node3D:
+	var f: Node3D = get_nodes_in_group("fish").filter(func(x): return x.species_id == id and not x.hooked and x.position.x > 200.0)[0]
+	var spear = main.harpoon
+	f.position = spear.global_position - main.player.global_basis.z * ahead + main.player.global_basis.x * side
+	f.hp = f.max_hp
+	f.hidden = false
+	f.visible = true
+	f.fear = 0.0
+	return f
+
+
+func shoot(spear) -> void:
+	spear.fire()
+	for i in 600:
+		spear._process(0.016)
+		if spear.state == spear.HELD:
+			return
+
+
+func milestone_16_tips(main) -> void:
+	var spear = main.harpoon
+	range_setup(main)
+	check(spear.strength() == 1 and spear.reel_back() == 1.0, "punta normal: 1 impacto")
+	main.upgrades.net.level = 1
+	main.equip("net")
+	check(main.tip == "net" and spear.strength() == 2 and spear.reel_back() == 0.75, "punta pesada: 2 impactos y recoge más despacio")
+	var ids := range(main.SPECIES.size())
+	var mero: int = ids.filter(func(i): return main.SPECIES[i].get("legend", false) and main.SPECIES[i].zone == 0)[0]
+	main.add_fish(mero, 1)
+	await process_frame
+	var big = target_fish(main, mero, 6.0)
+	shoot(spear)
+	check(big.hp == big.max_hp - 2, "la pesada quita 2 de resistencia")
+	big.position = Vector3(300, -60, 300)
+	# Eléctrica: aturde, el pez no se mueve y la legendaria no se recupera.
+	main.upgrades.shock.level = 1
+	main.equip("shock")
+	big = target_fish(main, mero, 6.0)
+	shoot(spear)
+	check(big.stunned > 0.0 and big.hp == big.max_hp - 1, "la eléctrica aturde al pez y hace 1 impacto")
+	big.hp = 1
+	big.heal = 0.1
+	big.stun(3.0)
+	var at: Vector3 = big.position
+	for i in 4:
+		big._process(0.25)
+	check(big.position == at and big.hp == 1, "aturdida, la legendaria no nada ni recupera resistencia")
+	big.stunned = 0.0
+	big._process(0.25)
+	check(big.hp == big.max_hp, "pasado el aturdimiento sí se recupera")
+	big.position = Vector3(300, -60, 300)
+	main.hunter.appear()
+	check(main.hunter.harpooned(main.hunter.position - Vector3(0, 0, 1), main.hunter.position + Vector3(0, 0, 1)) and main.hunter.stun == 10.0, "la eléctrica aturde al cazador 10 s")
+	main.equip("")
+	main.hunter.harpooned(main.hunter.position - Vector3(0, 0, 1), main.hunter.position + Vector3(0, 0, 1))
+	check(main.hunter.stun == main.hunter.STUN_SECONDS, "sin la eléctrica, 4 s")
+	main.hunter.hide()
+	# Red ancha: varios peces de un banco y nada contra una legendaria.
+	main.upgrades.spread.level = 1
+	main.equip("spread")
+	check(is_equal_approx(spear.max_reach(), main.reach() * 0.7), "la red ancha tiene menos alcance")
+	range_setup(main)
+	var school := [target_fish(main, 0, 6.0), target_fish(main, 0, 6.0, 1.0), target_fish(main, 0, 6.0, -1.0)]
+	spear.fire()
+	var most := 0
+	for i in 600:
+		spear._process(0.016)
+		most = maxi(most, spear.hooked_all.size())
+		if spear.state == spear.HELD:
+			break
+	check(most == 3 and main.bag_count() == 3, "la red ancha clava tres peces de un banco y llegan a la bolsa")
+	big = target_fish(main, mero, 6.0)
+	shoot(spear)
+	check(big.hp == big.max_hp, "la red ancha no hace nada a las legendarias")
+	big.position = Vector3(300, -60, 300)
+	range_setup(main)
+	for i in main.bag_capacity() - 1:
+		main.store_catch(1, 1)
+	school = [target_fish(main, 0, 6.0), target_fish(main, 0, 6.0, 1.0), target_fish(main, 0, 6.0, -1.0)]
+	shoot(spear)
+	check(main.bag_count() == main.bag_capacity(), "con la bolsa casi llena entra uno y el resto reaparece")
+	# Terminal: la fila de puntas equipa la elegida.
+	main.terminal.refresh()
+	check(main.terminal.tip_buttons.size() == 4 and not main.terminal.tip_buttons[""].disabled, "la terminal tiene la fila de puntas")
+	main.terminal.tip_buttons["net"].pressed.emit()
+	check(main.tip == "net", "elegir en la terminal equipa la punta")
+	main.equip("")
+	main.bag.clear()
+	main.bag_cash.clear()
