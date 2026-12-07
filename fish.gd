@@ -34,6 +34,7 @@ var catch_weight := 1.0
 var catch_quality := "Estándar"
 var catch_price := 0
 var glow := 0.0  # brillo propio: el de la especie, más el de la ancestral
+var aimed := false  # le dieron en la cabeza: se vende más caro (main.sale_price)
 var charging := false  # ladrón lanzado a por un pez del sedal: brilla mientras dura
 var check := randf() * 2.0  # segundos hasta comprobar si está demasiado lejos del buzo
 
@@ -49,6 +50,7 @@ func _ready() -> void:
 func respawn() -> void:
 	generation += 1
 	healed = false
+	aimed = false
 	stunned = 0.0
 	visible = true
 	conceal_time = 0.0

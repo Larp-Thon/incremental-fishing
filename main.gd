@@ -25,6 +25,7 @@ const STATION_RADIUS := 10.5
 const BUOY_RADIUS := 4.0
 const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zona 1)
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
+const AIMED_BONUS := 1.25  # precio de una captura con un arponazo en la cabeza
 const CRUSH_OVER := 2.0  # atm por encima del soporte a partir de las que salta el aviso grande
 const SAVE_VERSION := 2 # sube con cada cambio de formato del guardado y migrate() pone al día los anteriores
 # Teclas por defecto; se registran en el InputMap al arrancar y se cambian desde el menú.
@@ -1090,7 +1091,7 @@ func catch_fish(fish: Node) -> void:
 				return
 			var new_species := not records.has(str(fish.species_id))
 			record_capture(fish.species_id, fish.catch_weight, sold_for)
-			show_toast("%s · %s\n%.1f kg  ·  %d monedas · mercado %d%%" % [s.name, fish.catch_quality, fish.catch_weight, sold_for, int(100.0 * prices[fish.species_id] / maxf(float(s.value), 1.0))], RARITY[s.rarity])
+			show_toast("%s · %s%s\n%.1f kg  ·  %d monedas · mercado %d%%" % [s.name, fish.catch_quality, " · certero" if fish.aimed else "", fish.catch_weight, sold_for, int(100.0 * prices[fish.species_id] / maxf(float(s.value), 1.0))], RARITY[s.rarity])
 			var new_trophy: bool = s.get("legend", false) and not fish.species_id in trophies
 			if new_trophy:
 				trophies.append(fish.species_id)
@@ -1101,6 +1102,8 @@ func catch_fish(fish: Node) -> void:
 				prestige_points += 1
 				station.mark_ancestral(s.zone)
 				show_toast("¡Legendaria ancestral! %s · %d monedas\n+1 punto de prestigio y su trofeo cambia de color" % [s.name, sold_for], AMBER)
+			if fish.aimed:
+				goals.add("headshots")
 			goals.caught(fish, new_species, new_trophy)
 			save_game()
 			refresh_bag()
@@ -1365,7 +1368,7 @@ func current_zone() -> int:
 func sale_price(fish: Node) -> int:
 	var base: float = maxf(float(fish.species.value), 1.0)
 	var market: float = float(prices[fish.species_id]) if prices.size() > fish.species_id else base
-	return maxi(1, int(round(float(fish.catch_price) * market / base * sale_bonus())))
+	return maxi(1, int(round(float(fish.catch_price) * market / base * sale_bonus() * (AIMED_BONUS if fish.aimed else 1.0))))
 
 
 func record_capture(id: int, weight: float, value: int) -> void:

@@ -871,6 +871,7 @@ func run() -> void:
 	await milestone_16_photo_contract(main)
 	await milestone_16_review(main)
 	await milestone_19_thieves(main)
+	await milestone_19_aim(main)
 	surface_foam(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
@@ -1252,6 +1253,7 @@ func target_fish(main, id: int, ahead: float, side := 0.0) -> Node3D:
 	var f: Node3D = get_nodes_in_group("fish").filter(func(x): return x.species_id == id and not x.hooked and x.position.x > 200.0)[0]
 	var spear = main.harpoon
 	f.position = spear.global_position - main.player.global_basis.z * ahead + main.player.global_basis.x * side
+	f.rotation = Vector3(0, main.player.rotation.y, 0)  # de espaldas al buzo: sin disparo certero salvo que la prueba lo gire
 	f.hp = f.max_hp
 	f.hidden = false
 	f.visible = true
@@ -1756,6 +1758,44 @@ func milestone_19_thieves(main) -> void:
 	for i in 600:
 		spear._process(0.016)
 	thief.stunned = 0.0
+	main.bag.clear()
+	main.bag_cash.clear()
+
+
+# Puntería con premio: la punta que entra por la cabeza es un disparo certero.
+func milestone_19_aim(main) -> void:
+	var spear = main.harpoon
+	range_setup(main)
+	main.equip("")
+	var jurel = target_fish(main, 2, 8.0)
+	jurel.rotation = Vector3(0, PI, 0)  # de cara al buzo: la lanza entra por la cabeza
+	var stats_before: int = main.goals.value("headshots")
+	hook(spear)
+	check(spear.hooked == jurel and jurel.aimed, "a head-on shot is a headshot")
+	var aimed_price: int = main.sale_price(jurel)
+	jurel.aimed = false
+	check(absf(aimed_price - main.sale_price(jurel) * 1.25) <= 1.0, "a headshot sells for 25 % more")
+	jurel.aimed = true
+	for i in 600:
+		spear._process(0.016)
+	check(main.goals.value("headshots") == stats_before + 1, "a headshot catch counts for the aim achievement")
+	park_fish()
+	var tail = target_fish(main, 2, 8.0)
+	tail.rotation = Vector3.ZERO  # de espaldas: entra por la cola
+	hook(spear)
+	check(spear.hooked == tail and not tail.aimed, "a shot from behind is not a headshot")
+	for i in 600:
+		spear._process(0.016)
+	park_fish()
+	var ids := range(main.SPECIES.size())
+	var mero: int = ids.filter(func(i): return main.SPECIES[i].get("legend", false) and main.SPECIES[i].zone == 0)[0]
+	var big = target_fish(main, mero, 8.0)
+	big.rotation = Vector3(0, PI, 0)
+	hook(spear)
+	check(big.hp == big.max_hp - 2, "a headshot counts as one extra hit")
+	for i in 600:
+		spear._process(0.016)
+	big.respawn()
 	main.bag.clear()
 	main.bag_cash.clear()
 

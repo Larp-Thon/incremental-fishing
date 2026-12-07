@@ -12,6 +12,7 @@ const WRIST := Vector3(0.012, -0.1566, 0.2414)  # muñeca de hand_gun en coorden
 const SHOCK_SECONDS := 3.0  # aturdimiento de la punta eléctrica
 const SPREAD_RADIUS := 2.5  # la red ancha da a los peces a esta distancia del alcanzado
 const SPREAD_EXTRA := 2
+const HEAD := 0.45  # la punta que entra por delante de esta fracción del radio del pez hacia su cabeza es certera
 const TINTS := {"": [Vector3.ONE, 0.0], "net": [Vector3(0.35, 0.37, 0.4), 0.0], "spread": [Vector3(1.0, 0.75, 0.3), 0.0], "shock": [Vector3(0.45, 0.95, 1.0), 0.8]}
 
 var state := HELD
@@ -63,6 +64,14 @@ func lose(fish: Node3D) -> void:
 	fish.respawn()
 
 
+# La punta entra en el pez (una esfera de hit_radius) por su parte delantera: la cabeza mira a -Z.
+func on_head(fish: Node3D, closest: Vector3) -> bool:
+	var p: Vector3 = fish.global_position
+	var r: float = fish.hit_radius
+	var entry: Vector3 = closest - dir * sqrt(maxf(r * r - closest.distance_squared_to(p), 0.0))
+	return (entry - p).dot(-fish.global_basis.z.normalized()) > HEAD * r
+
+
 func strength() -> int:
 	return 2 if main.tip == "net" else 1
 
@@ -75,8 +84,8 @@ func max_reach() -> float:
 	return main.reach() * (0.7 if main.tip == "spread" else 1.0)
 
 
-# Da a "fish" con la punta equipada; los que se clavan van a hooked_all.
-func strike(fish: Node3D) -> void:
+# Da a "fish" con la punta equipada; los que se clavan van a hooked_all. Por la cabeza (head) es un impacto más.
+func strike(fish: Node3D, head := false) -> void:
 	if main.tip == "spread" and fish.species.get("legend", false):
 		main.show_toast("La red ancha no sirve con las legendarias", main.AMBER)
 		return
@@ -89,8 +98,12 @@ func strike(fish: Node3D) -> void:
 					and other.global_position.distance_to(fish.global_position) < SPREAD_RADIUS:
 				hits.append(other)
 	shot_hits.append_array(hits)
+	if head:
+		fish.aimed = true
+		main.show_float("¡En la cabeza!", fish.global_position + Vector3.UP * fish.hit_radius, main.GOLD)
+		main.hint("aim", "Un arponazo en la cabeza cuenta doble y la captura vale un 25 % más.")
 	for f in hits:
-		if f.take_harpoon_hit(strength()):
+		if f.take_harpoon_hit(strength() + int(head and f == fish)):
 			hooked_all.append(f)
 		else:
 			if f == fish:
@@ -161,9 +174,10 @@ func _process(delta: float) -> void:
 				if hit_fish:
 					break
 				var p: Vector3 = fish.global_position
-				if not fish.hooked and not fish.hidden and not fish in shot_hits and Geometry3D.get_closest_point_to_segment(p, tip_from, tip_to).distance_to(p) < fish.hit_radius:
+				var closest: Vector3 = Geometry3D.get_closest_point_to_segment(p, tip_from, tip_to)
+				if not fish.hooked and not fish.hidden and not fish in shot_hits and closest.distance_to(p) < fish.hit_radius:
 					hit_fish = true
-					strike(fish)
+					strike(fish, on_head(fish, closest))
 					break
 			if hit_fish or traveled >= max_reach() or not wall.is_empty():
 				state = BACK

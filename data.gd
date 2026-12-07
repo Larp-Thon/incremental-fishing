@@ -204,6 +204,7 @@ const ACHIEVEMENTS := {
 	contracts = {name = "Encargado", desc = "Cumple 10 encargos", stat = "contracts", goal = 10},
 	ruins = {name = "Ciudad hundida", desc = "Llega a las ruinas", stat = "deepest_zone", goal = 7},
 	reborn = {name = "Renacido", desc = "Renace por primera vez", stat = "reborn", goal = 1},
+	headshots = {name = "Ojo de buzo", desc = "Pesca 25 peces con un arponazo en la cabeza", stat = "headshots", goal = 25},
 	ancestors = {name = "Más viejas que el mar", desc = "Captura las %d legendarias ancestrales" % ZONES, stat = "ancestors", goal = ZONES},
 }
 
