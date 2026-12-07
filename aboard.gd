@@ -305,6 +305,9 @@ func board() -> void:
 	var t := run()
 	t.tween_property(player, "local", out, from.distance_to(out) / CLIMB_SWIM)
 	t.tween_property(player, "local", foot, out.distance_to(foot) / CLIMB_SWIM).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(func() -> void:  # sale del agua chorreando
+		main.sfx.play("splash", 1.5)
+		main.juice.splash(station.to_global(foot), 0.45))
 	t.tween_method(func(u: float) -> void:
 		player.local = foot.lerp(top, ease(u / 0.65, -2.0)) if u < 0.65 else top.lerp(end, (u - 0.65) / 0.35), 0.0, 1.0, 1.0)
 	t.parallel().tween_property(player, "rotation", Vector3(0.0, yaw_to(0.0), 0.0), 0.6).set_trans(Tween.TRANS_SINE)
@@ -326,13 +329,16 @@ func jump() -> void:
 	var t := run()
 	t.tween_method(func(u: float) -> void:
 		player.local = from.lerp(to, u) + Vector3.UP * 0.6 * sin(PI * u), 0.0, 1.0, 0.8)
-	t.parallel().tween_callback(main.sfx.play.bind("splash", 1.0)).set_delay(0.6)
+	t.parallel().tween_callback(func() -> void:
+		main.sfx.play("splash", 1.0)
+		main.juice.splash(station.to_global(to), 1.0)).set_delay(0.6)
 	t.tween_callback(func() -> void:
 		player.carried = false
 		state = SWIM
 		waiting = false
 		player.position = station.to_global(to)
-		player.velocity = station.global_basis * Vector3(e.x, 0.0, e.y) * 2.0)
+		player.velocity = station.global_basis * Vector3(e.x, 0.0, e.y) * 2.0
+		main.juice.burst(16))
 
 
 func use_terminal() -> void:

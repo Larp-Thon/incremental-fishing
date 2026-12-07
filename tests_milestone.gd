@@ -850,6 +850,7 @@ func run() -> void:
 	await milestone_16_camera(main)
 	await milestone_16_photo_contract(main)
 	await milestone_16_review(main)
+	surface_foam(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
 	main.queue_free()
@@ -1677,3 +1678,40 @@ func milestone_16_review(main) -> void:
 	check(main.harpoon2.state == main.harpoon2.HELD, "subir a bordo recoge la segunda lanza")
 	for id in ["traps", "camera", "scooter", "hold", "twin", "spread"]:
 		main.upgrades[id].level = 0
+
+
+# Superficie: manchas de espuma (water.gdshader) que se van solas, estela del vehículo y salpicadura al saltar.
+func surface_foam(main) -> void:
+	var J = main.juice
+	var live := func() -> int: return Array(J.marks).filter(func(m): return m.w > 0.0).size()
+	J.marks.fill(Vector4.ZERO)
+	J.foam(Vector3(5, 0, 5), 2.0, 1.0)
+	J._process(0.6)
+	check(live.call() == 1, "una mancha de espuma sigue a mitad de su vida")
+	J._process(0.6)
+	check(live.call() == 0, "y se va sola al acabarla")
+	main.vehicle_active = true
+	main.under = false
+	main.player.position = Vector3(30, 0.8, 60)
+	for i in 10:  # 5 m por la superficie
+		main.player.position.x += 0.5
+		J._process(0.05)
+	var wake: int = live.call()
+	check(wake == 4, "el vehículo por la superficie deja estela cada %.1f m (5 m a pasos de 0,5: %d manchas)" % [J.WAKE_GAP, wake])
+	main.under = true
+	for i in 10:
+		main.player.position.x += 0.5
+		J._process(0.05)
+	check(live.call() == wake, "bajo el agua no deja estela")
+	main.vehicle_active = false
+	main.under = false
+	J.marks.fill(Vector4.ZERO)
+	var A = main.aboard
+	A.state = A.DECK
+	main.player.walking = true
+	main.player.local = Vector3(5.4, main.station.DECK + main.station.EYE, 0.0)
+	A.jump()
+	A.finish()
+	check(Array(J.marks).any(func(m): return is_equal_approx(m.w, 2.6)), "saltar por la borda deja un anillo de espuma")
+	check(J.bubbles.filter(func(b): return b.visible).size() >= 16, "y una nube de burbujas delante del visor")
+	A.reset()

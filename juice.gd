@@ -1,9 +1,12 @@
 extends Node3D
-# Capas ligeras de "juice" sin texturas: motas suspendidas, burbujas del buzo y
-# rayos de luz cerca de la superficie. Se reciclan meshes para no crear basura por frame.
+# Capas ligeras de "juice" sin texturas: motas suspendidas, burbujas del buzo,
+# rayos de luz cerca de la superficie, y espuma y salpicaduras en la superficie. Se reciclan meshes para no crear basura por frame.
 
 const DUST_COUNT := 72
-const BUBBLE_COUNT := 18
+const BUBBLE_COUNT := 30
+const MARKS := 32  # manchas de espuma a la vez (el array marks de water.gdshader)
+const WAKE_GAP := 1.2  # m recorridos entre manchas de la estela
+const WAKE_LIFE := 2.5  # s
 
 var dust: Array[MeshInstance3D] = []
 var bubbles: Array[MeshInstance3D] = []
@@ -12,6 +15,11 @@ var bubble_cursor := 0
 var bubble_wait := 0.0
 var shafts: Array[MeshInstance3D] = []
 var shaft_mat: ShaderMaterial
+var marks := PackedVector4Array()  # x, z, edad 0-1, radio final (0: hueco libre)
+var mark_life := PackedFloat32Array()  # segundos que dura cada una
+var mark_cursor := 0
+var wake_from := Vector3.INF  # dónde dejó el vehículo la última mancha de estela
+var spray := GPUParticles3D.new()  # gotas de una salpicadura
 
 const SHAFT_COUNT := 22
 const SHAFT_LENGTH := 45.0
@@ -53,6 +61,48 @@ func _ready() -> void:
 		bubbles.append(b)
 		bubble_age.append(0.0)
 
+	marks.resize(MARKS)
+	mark_life.resize(MARKS)
+	spray.amount = 90
+	spray.lifetime = 0.95
+	spray.one_shot = true
+	spray.explosiveness = 0.9
+	spray.emitting = false
+	spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = 0.7
+	pm.emission_ring_inner_radius = 0.2
+	pm.emission_ring_height = 0.1
+	pm.direction = Vector3.UP
+	pm.spread = 28.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 5.0
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.6
+	var ramp := Gradient.new()  # se desvanecen al volver al agua
+	ramp.set_color(0, Color.WHITE)
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	ramp.add_point(0.7, Color.WHITE)
+	pm.color_ramp = GradientTexture1D.new()
+	pm.color_ramp.gradient = ramp
+	spray.process_material = pm
+	var drop := SphereMesh.new()
+	drop.radius = 0.05
+	drop.height = 0.1
+	drop.radial_segments = 6
+	drop.rings = 3
+	var drop_mat := StandardMaterial3D.new()
+	drop_mat.albedo_color = Color(0.9, 0.97, 1.0)
+	drop_mat.vertex_color_use_as_albedo = true
+	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop_mat.roughness = 0.2
+	drop.material = drop_mat
+	spray.draw_pass_1 = drop
+	add_child(spray)
+
 	# Haces de luz desde la superficie: conos abiertos con un shader aditivo, inclinados como el sol.
 	# Se reciclan alrededor del buzo, igual que las motas.
 	shaft_mat = ShaderMaterial.new()
@@ -90,7 +140,46 @@ func place_shaft(shaft: MeshInstance3D, dist: float) -> void:
 	var top := Vector3(player.position.x + cos(a) * dist, -0.3, player.position.z + sin(a) * dist)
 	shaft.position = top + down * SHAFT_LENGTH * 0.5
 
+# Espuma en la superficie en (x, z): se abre hasta "radius" y se va en "life" segundos.
+func foam(at: Vector3, radius: float, life: float) -> void:
+	marks[mark_cursor] = Vector4(at.x, at.z, 0.0, radius)
+	mark_life[mark_cursor] = life
+	mark_cursor = (mark_cursor + 1) % MARKS
+
+
+# Algo cae al agua o sale de ella en "at": gotas hacia arriba y un anillo de espuma (size 1 = el buzo saltando).
+func splash(at: Vector3, size: float) -> void:
+	spray.global_position = Vector3(at.x, main.ocean.level(at.x, at.z), at.z)
+	spray.amount_ratio = size
+	spray.restart()
+	foam(at, 2.6 * size, 2.0 + size)
+
+
+# Nube de burbujas delante del visor: el aire que se mete contigo al entrar de golpe.
+func burst(count: int) -> void:
+	for i in count:
+		var b := bubbles[bubble_cursor]
+		b.position = main.cam.global_transform * Vector3(randf_range(-0.9, 0.9), randf_range(-0.8, 0.4), randf_range(-1.8, -0.7))
+		b.scale = Vector3.ONE * randf_range(0.35, 0.9)
+		b.visible = true
+		bubble_age[bubble_cursor] = randf_range(0.0, 0.8)  # no se van todas a la vez
+		bubble_cursor = (bubble_cursor + 1) % BUBBLE_COUNT
+
+
 func _process(delta: float) -> void:
+	for i in MARKS:
+		if marks[i].w > 0.0:
+			var m := marks[i]
+			m.z += delta / mark_life[i]
+			marks[i] = m if m.z < 1.0 else Vector4.ZERO
+	# Estela: el vehículo por la superficie deja espuma cada pocos metros.
+	if main.vehicle_active and not main.under:
+		if Vector2(player.position.x - wake_from.x, player.position.z - wake_from.z).length() > WAKE_GAP:
+			wake_from = player.position
+			foam(player.position, 1.1, WAKE_LIFE)
+	else:
+		wake_from = Vector3.INF
+	main.ocean.mesh.material.set_shader_parameter("marks", marks)
 	var under: bool = main.playing and main.under
 	var drift := Vector3.RIGHT.rotated(Vector3.UP, main.day * 2.4) * (1.5 if main.event == "storm" else 0.0)  # con tormenta derivan de lado, hacia un rumbo fijo del día
 	for p in dust:

@@ -127,6 +127,7 @@ var day_faints := 0
 @onready var station: Node3D = $Station
 @onready var world: Node3D = $World
 @onready var ocean: Ocean = $Surface
+@onready var juice: Node3D = $Juice
 @onready var mats_label: RichTextLabel = $HUD/Mats
 @onready var sun: DirectionalLight3D = $Sun
 @onready var env: Environment = $WorldEnvironment.environment
@@ -1501,8 +1502,10 @@ func _process(delta: float) -> void:
 	# Bajo el agua: color de fondo + niebla, y cada vez menos luz. Fuera: cielo y sin niebla.
 	if was_under and not under:
 		helmet.surface()
+		juice.foam(player.position, 1.3, 1.6)  # un anillo donde rompes la superficie
 	elif under and not was_under:
 		helmet.submerge()
+		juice.foam(player.position, 1.3, 1.6)
 	was_under = under
 	cam.fov = lerpf(cam.fov, 82.0 if vehicle_active else 75.0, 4.0 * delta)
 	if under != env.fog_enabled:
@@ -1528,6 +1531,7 @@ func _process(delta: float) -> void:
 	var flash: float = weather.flash * (1.0 if not under else 0.4 * clampf(1.0 - depth / 10.0, 0.0, 1.0))  # relámpago: bajo el agua, apagado y solo los primeros 10 m
 	env.background_energy_multiplier = dim * (0.75 if event == "storm" else 1.0) + 2.0 * flash  # el cielo, fuera del agua
 	$Surface.mesh.material.set_shader_parameter("dim", dim)  # y el brillo de la superficie vista desde abajo
+	$Surface.mesh.material.set_shader_parameter("deep", c)  # y lo que refleja fuera de la ventana de Snell
 	# La luz cae deprisa con la profundidad: desde la zona 4 casi solo se ve con linterna o lo que brilla.
 	var light := pow(1.0 - t, 4.0)
 	env.ambient_light_energy = maxf(0.6 * light, lerpf(wa[3], wb[3], zf)) * dim + flash
