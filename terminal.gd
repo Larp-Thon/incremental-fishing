@@ -242,5 +242,5 @@ func refresh() -> void:
 	journal_view.text += "[b]Trofeos · %d/%d capturas legendarias[/b]\n\n" % [main.trophies.size(), main.ZONES]
 	for id in main.SPECIES.size():
 		if main.SPECIES[id].get("legend", false):
-			journal_view.text += "%s\n" % (main.SPECIES[id].name if id in main.trophies else "[color=#778899]??? · %s[/color]" % habitat(main.SPECIES[id], false))
+			journal_view.text += "%s\n" % (main.SPECIES[id].name + (" · [color=#9966ff]ancestral[/color]" if id in main.ancestors else "") if id in main.trophies else "[color=#778899]??? · %s[/color]" % habitat(main.SPECIES[id], false))
 

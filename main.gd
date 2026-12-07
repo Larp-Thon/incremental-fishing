@@ -50,6 +50,7 @@ var records := {}
 var photos := {}  # str(especie) -> estrellas de su mejor foto; se conservan al renacer, como los récords
 var notes := []  # índices de NOTES ya leídas
 var trophies := []  # índices de SPECIES de las legendarias capturadas alguna vez
+var ancestors := []  # índices de SPECIES de las legendarias ancestrales capturadas alguna vez; se conservan al renacer
 var repaired: Array = ZONE_TABLE.map(func(_z): return false)  # boyas reparadas por zona (la 0 no tiene); se conservan al renacer
 var start_post := 0  # puesto de salida del día: 0 = estación, 1-6 = boya de esa zona
 var places_seen := []  # índices de PLACES ya visitados (su nombre sale una vez); se conservan al renacer
@@ -403,7 +404,7 @@ func game_state() -> Dictionary:
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, points = prestige_points, perks = perks, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post, tip = tip, photos = photos}
+	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, points = prestige_points, perks = perks, records = records, notes = notes, trophies = trophies, ancestors = ancestors, places_seen = places_seen, buoys = repaired, start_post = start_post, tip = tip, photos = photos}
 	state.merge(goals.save_state())
 	return state
 
@@ -458,6 +459,8 @@ func load_game() -> void:
 		notes = g.notes.map(func(v): return int(v))
 	if g.get("trophies") is Array:
 		trophies = g.trophies.map(func(v): return int(v))
+	if g.get("ancestors") is Array:
+		ancestors = g.ancestors.map(func(v): return int(v))
 	repaired.fill(false)
 	if g.get("buoys") is Array:
 		for i in mini(g.buoys.size(), ZONES):
@@ -544,6 +547,8 @@ func _ready() -> void:
 	station.add_module("warehouse", lvl("bag"))
 	for id in trophies:
 		station.add_trophy(SPECIES[id].zone, fish_meshes[id])
+	for id in ancestors:
+		station.mark_ancestral(SPECIES[id].zone)
 	lamp_light.visible = lvl("lamp") > 0
 
 	terminal = preload("res://terminal.gd").new()
@@ -838,6 +843,8 @@ func start_day(forced := "", at_door := false) -> void:
 		hint("quota", "Cada 3 días la estación pide una cuota de monedas ganadas. Si no llegas, se acaba la expedición: pierdes monedas, mejoras y materiales.
 Completa el diario del Nereida para pescar sin cuota.")
 	hint("start", "Aléjate de la estación en cualquier dirección: el fondo baja en anillos y cuanto más hondo, más valen los peces. Clic para disparar.\nEntrega la captura en la estación con E para cobrarla. El oxígeno se recarga en la superficie.")
+	if goals.infinite() and not trophies.is_empty():
+		hint("ancestral", "Las legendarias de tus trofeos vuelven como ancestrales: más grandes y fuertes, y valen x5.\nLa primera captura de cada una da 1 punto de prestigio.")
 
 
 # lost: motivo por el que se perdió la captura (vacío si se vendió con normalidad).
@@ -1089,6 +1096,11 @@ func catch_fish(fish: Node) -> void:
 				trophies.append(fish.species_id)
 				station.add_trophy(s.zone, fish_meshes[fish.species_id])
 				show_toast("¡Captura legendaria! %s · %d monedas\nSu trofeo queda en la estación" % [s.name, sold_for], AMBER)
+			if fish.catch_quality == "Ancestral" and not fish.species_id in ancestors:
+				ancestors.append(fish.species_id)
+				prestige_points += 1
+				station.mark_ancestral(s.zone)
+				show_toast("¡Legendaria ancestral! %s · %d monedas\n+1 punto de prestigio y su trofeo cambia de color" % [s.name, sold_for], AMBER)
 			goals.caught(fish, new_species, new_trophy)
 			save_game()
 			refresh_bag()

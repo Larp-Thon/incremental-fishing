@@ -53,7 +53,8 @@ func text() -> String:
 	t += "\n[b]Colecciones[/b]\n"
 	t += "Diario %d/%d · Modo infinito %s\n" % [main.notes.size(), main.NOTES.size(), "✓" if infinite() else "✗"]
 	t += "Trofeos %d/%d · Casco dorado y +10 %% de venta\n" % [main.trophies.size(), legends]
-	t += "Especies %d/%d · Linterna del Latido" % [main.records.size(), main.SPECIES.size()]
+	t += "Especies %d/%d · Linterna del Latido\n" % [main.records.size(), main.SPECIES.size()]
+	t += "Ancestrales %d/%d · 1 punto de prestigio cada una (con el diario completo)" % [main.ancestors.size(), legends]
 	return t
 
 
@@ -107,6 +108,8 @@ func value(stat: String) -> int:
 			return int(int(stats.get("golden", 0)) > 0) + int(int(stats.get("albino", 0)) > 0)
 		"reborn":
 			return main.prestige_count
+		"ancestors":
+			return main.ancestors.size()
 	return int(stats.get(stat, 0))
 
 

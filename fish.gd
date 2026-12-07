@@ -31,6 +31,7 @@ var hidden := false
 var catch_weight := 1.0
 var catch_quality := "Estándar"
 var catch_price := 0
+var glow := 0.0  # brillo propio: el de la especie, más el de la ancestral
 var check := randf() * 2.0  # segundos hasta comprobar si está demasiado lejos del buzo
 
 @onready var main := get_parent()
@@ -51,7 +52,9 @@ func respawn() -> void:
 	attack_time = 0.0
 	hooked = false
 	fear = 0.0
-	max_hp = int(species.get("resistance", 1))
+	var ancestral: bool = species.get("legend", false) and main.goals.infinite() and species_id in main.trophies
+	var old: Dictionary = main.Data.ANCESTRAL
+	max_hp = ceili(int(species.get("resistance", 1)) * (old.resistance if ancestral else 1.0))
 	hp = max_hp
 	hidden = false
 	var size_factor := randf_range(0.75, 1.3)
@@ -65,8 +68,11 @@ func respawn() -> void:
 		catch_quality = "Albino"
 	elif quality_roll < (0.075 + rare_bonus) * luck:
 		catch_quality = "Dorado"
-	catch_price = int(round(float(species.value) * size_factor * (1.0 if catch_quality == "Estándar" or catch_quality == "Pequeño" or catch_quality == "Colosal" else 3.0)))
-	var big: float = float(species.big) * size_factor
+	if ancestral:
+		catch_quality = "Ancestral"
+	var bonus: float = {"Albino": 3.0, "Dorado": 3.0, "Ancestral": old.price}.get(catch_quality, 1.0)
+	catch_price = int(round(float(species.value) * size_factor * bonus))
+	var big: float = float(species.big) * size_factor * (old.scale if ancestral else 1.0)
 	hit_radius = 0.5 + 0.4 * big
 	# Viven cerca del fondo de su zona, en la parte del anillo cercana al buzo.
 	position = near_player_spot() + Vector3.UP * randf_range(3.0, 12.0)
@@ -91,7 +97,10 @@ func respawn() -> void:
 		set_instance_shader_parameter("variant", Color(0.95, 0.92, 0.82, 0.85))
 	elif catch_quality == "Dorado":
 		set_instance_shader_parameter("variant", Color(1.0, 0.73, 0.18, 0.8))
-	set_instance_shader_parameter("glow", species.glow)
+	elif ancestral:
+		set_instance_shader_parameter("variant", old.color)
+	glow = float(species.glow) + (old.glow if ancestral else 0.0)
+	set_instance_shader_parameter("glow", glow)
 	set_instance_shader_parameter("phase", randf() * TAU)
 
 
@@ -131,7 +140,7 @@ func _process(delta: float) -> void:
 		return
 	if stunned > 0.0:  # parpadea mientras dura
 		stunned -= delta
-		set_instance_shader_parameter("glow", float(species.glow) + (2.0 if stunned > 0.0 and fmod(stunned, 0.2) < 0.1 else 0.0))
+		set_instance_shader_parameter("glow", glow + (2.0 if stunned > 0.0 and fmod(stunned, 0.2) < 0.1 else 0.0))
 		return
 	# Las zonas son enormes: la población sigue al buzo para que no se quede en el otro lado del anillo.
 	check -= delta
@@ -186,7 +195,7 @@ func _process(delta: float) -> void:
 		want = main.player.position - position
 		attack_time += delta
 		speed = 0.5 if attack_time < 1.2 else 9.0
-		set_instance_shader_parameter("glow", 2.5 if attack_time < 1.2 else species.glow)
+		set_instance_shader_parameter("glow", 2.5 if attack_time < 1.2 else glow)
 		if attack_time >= 1.2 and distance < 1.8:
 			main.hurt(float(species.get("bite", 5.0)), str(species.name) + " te embistió")
 			fear = 3.0

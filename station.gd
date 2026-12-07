@@ -6,6 +6,7 @@ extends Node3D
 # La cadena luminosa baja hasta el fondo para encontrarla desde abajo.
 
 const PROPS := preload("res://props.gd")
+const ANCESTRAL: Color = preload("res://data.gd").ANCESTRAL.color
 const DECK := 0.45  # altura de la cubierta
 const EYE := 1.6  # ojo del buzo a pie sobre la cubierta
 const FOOT := 0.3  # radio del buzo a pie
@@ -42,6 +43,7 @@ const MAP_SCALE := 0.46 / 900.0  # metros de carta por metro de mar
 
 var body := StaticBody3D.new()  # colisión de las piezas en forma de caja
 var modules := {}
+var trophy_fish := {}  # zona -> pez de su placa de trofeo
 var door := Node3D.new()  # bisagra de la puerta: 0 cerrada, -1.6 abierta hacia fuera
 var tank := Node3D.new()  # peces del acuario
 var board := Node3D.new()  # hojas del diario en el tablón
@@ -202,6 +204,13 @@ func add_trophy(slot: int, fish_mesh: Mesh) -> void:
 	fish.material_override = still
 	fish.scale = Vector3.ONE * 0.3
 	fish.set_instance_shader_parameter("glow", 0.6)
+	trophy_fish[slot] = fish
+
+
+# El trofeo de una legendaria ancestral toma su color.
+func mark_ancestral(slot: int) -> void:
+	if trophy_fish.has(slot):
+		trophy_fish[slot].set_instance_shader_parameter("variant", ANCESTRAL)
 
 
 # Un tramo por nivel: el acuario a lo largo de la pared de popa, el laboratorio en la de estribor, una caja del almacén

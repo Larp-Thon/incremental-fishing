@@ -441,7 +441,25 @@ func run() -> void:
 	main.goals.cycle_earned = 0
 	main.end_day()
 	check(not main.expedition_over, "no quota failure in infinite mode")
+	# --- Milestone 19: legendarias ancestrales (diario completo y trofeo ya ganado) ---
+	legend.respawn()
+	check(legend.catch_quality == "Ancestral" and legend.max_hp == 6 and legend.catch_price >= 150 and legend.scale.x > main.SPECIES[legend.species_id].big, "with the diary complete, a trophy legend comes back ancestral: tougher, bigger, x5")
+	var sailfish = get_nodes_in_group("fish").filter(func(f): return f.species.get("legend", false) and f.species.zone == 1)[0]
+	sailfish.respawn()
+	check(sailfish.catch_quality != "Ancestral", "a legend without its trophy is not ancestral yet")
+	main.bag.clear()
+	main.bag_cash.clear()
+	var points_prev: int = main.prestige_points
+	main.catch_fish(legend)
+	check(main.ancestors == [legend.species_id] and main.prestige_points == points_prev + 1 and main.goals.value("ancestors") == 1, "the first ancestral catch of a species gives a prestige point")
+	check(JSON.parse_string(FileAccess.get_file_as_string(main.save_path)).game.ancestors == [float(legend.species_id)], "ancestral catches persist")
+	main.catch_fish(legend)
+	check(main.ancestors.size() == 1 and main.prestige_points == points_prev + 1, "repeating an ancestral pays coins but no more points")
+	main.bag.clear()
+	main.bag_cash.clear()
 	main.notes = notes_prev
+	legend.respawn()
+	check(legend.catch_quality != "Ancestral", "outside infinite mode legends are normal again")
 	main.playing = playing_prev
 	main.day = day_prev
 	main.goals.cycle_earned = earned_prev

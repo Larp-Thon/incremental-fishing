@@ -203,6 +203,7 @@ const ACHIEVEMENTS := {
 	contracts = {name = "Encargado", desc = "Cumple 10 encargos", stat = "contracts", goal = 10},
 	ruins = {name = "Ciudad hundida", desc = "Llega a las ruinas", stat = "deepest_zone", goal = 7},
 	reborn = {name = "Renacido", desc = "Renace por primera vez", stat = "reborn", goal = 1},
+	ancestors = {name = "Más viejas que el mar", desc = "Captura las %d legendarias ancestrales" % ZONES, stat = "ancestors", goal = ZONES},
 }
 
 # Eventos del día: a partir del día 3, algunos días traen uno. scope: todo el mapa, una zona, un paraje o la noche
@@ -256,3 +257,6 @@ const PERKS := {
 	scooter = {name = "Scooter de serie", desc = "Empiezas cada partida con el scooter", max = 1},
 }
 const PERK_COINS := 50000  # monedas por punto de prestigio al renacer
+# Legendaria ancestral: con el diario completo, la legendaria de un trofeo ya ganado vuelve así (fish.respawn).
+# La primera captura de cada una da 1 punto de prestigio (main.catch_fish).
+const ANCESTRAL := {resistance = 1.5, price = 5.0, scale = 1.25, glow = 0.8, color = Color(0.6, 0.35, 1.0, 0.75)}
