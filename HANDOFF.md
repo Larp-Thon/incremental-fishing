@@ -17,7 +17,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 
 ## El juego en corto
 
-- **Día** de 3 min y **noche** de 1 min con un cazador que mata (a salvo junto a la estación o a una boya reparada). La mañana empieza en la caseta: radio, tablón de encargos y puerta. El reloj arranca con el primer chapuzón.
+- **Día** de 3 min y **noche** de 1 min con un cazador que mata (a salvo junto a la estación o a una boya reparada); su gruñido suena en 3D desde donde está. La mañana empieza en la caseta: radio, tablón de encargos y puerta. El reloj arranca con el primer chapuzón.
 - **Oxígeno**: 30 s de base, se gasta bajo el agua y se recarga en la superficie. Si se acaba te desmayas y pierdes lo que llevas.
 - **Pesca y entrega**: el arpón va con sedal. Lo pescado solo se cobra al **entregarlo** (E) en la estación o en una boya reparada. Mantener E termina el día y lleva al recuento animado, a la terminal de mejoras y a la litera.
 - **Presión**: 1 + profundidad/10 atm. El traje aguanta 3 atm más 0,4 por nivel (30 niveles, 5 por zona); por encima, el oxígeno se gasta más rápido.
@@ -37,7 +37,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 | 6 Fosa | 610-755 | 118 | Pez dragón, celacanto | Fragmento abisal |
 | 7 Ruinas | 755-900 | 138 | Pez hacha, pez ogro | Reliquia |
 
-**Controles**: WASD nadar, Espacio/Ctrl subir/bajar, 1-4 o rueda para la herramienta (arpón, sonar, cámara, nasa), clic para usarla, E para la acción cercana (mantener E termina el día), V vehículo, F linterna o faros, T terminal, Esc menú. A bordo se anda sin herramientas y Espacio junto a la borda salta al agua.
+**Controles**: WASD nadar, Espacio/Ctrl subir/bajar, 1-4 o rueda para la herramienta (arpón, sonar, cámara, nasa), clic para usarla, E para la acción cercana (mantener E termina el día), V vehículo, F linterna o faros, T terminal, Esc menú. A bordo se anda sin herramientas y Espacio junto a la borda salta al agua. Para subir basta con pulsar E a 3,5 m de la escalerilla o mirándola desde 9 m: el buzo nada solo hasta el pie y sube.
 
 ## Código
 
@@ -54,8 +54,9 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 | `fish.gd`, `fauna.gd`, `hunter.gd`, `hazards.gd` | Peces, fauna no pescable, cazador nocturno, medusas y corrientes |
 | `ocean.gd`, `water.gdshader`, `weather.gd` | Olas de Gerstner (la misma fórmula en GDScript y en el shader), lluvia, relámpagos, estrellas, luna y disco del sol (`moon.gdshader`) |
 | `buoys.gd`, `radio.gd`, `recount.gd`, `terminal.gd`, `hotbar.gd`, `menu.gd`, `depth_gauge.gd` | Boyas, radio, recuento animado, terminal de mejoras, barra de herramientas, menú y opciones, indicador de profundidad |
-| `sfx.gd`, `juice.gd` | Audio sintetizado por código (no hay grabaciones), partículas, burbujas y rayos de luz |
+| `sfx.gd`, `juice.gd`, `bubble.gdshader` | Audio sintetizado por código (no hay grabaciones), partículas, burbujas y rayos de luz |
 | `props.gd`, `prop.gdshader`, `fish.gdshader` | Modelos de `art/props/props.glb` y `art/fish/fish.glb`, con color de paleta por cara y uniforms de instancia `tint` y `lit` |
+| `terrain.gdshader`, `caustics.gdshaderinc` | Fondo con detalle procedural (ondas de arena, estratos, grano) y cáusticas compartidas por fondo, decorado y peces |
 
 ## Reglas que no hay que romper
 
@@ -69,6 +70,8 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 - Los hitos llevan colisión de malla de dos caras; con una sola cara el buzo se quedaba clavado.
 - **Sombras**: el sol (solo mientras alumbra, `sun.light_energy > 0.05`) y la linterna del casco las proyectan. Lo que va pegado a la cámara no da sombra (brazos, herramientas, lanza, burbujas, motas, lluvia y el mar): la linterna lo tiene delante y una burbuja apagaba todo el haz. Cualquier efecto nuevo junto al buzo necesita `cast_shadow = OFF`.
 - `main.under` es la única comprobación de "bajo el agua" y `ocean.level` da la altura visible de la ola.
+- **Uniforms globales** (`[shader_globals]` de `project.godot`): `caustics` (sol que llega al mar, 0-1) y `sun_way` (hacia el sol), puestos por `main._process`. Un shader nuevo que quiera cáusticas incluye `caustics.gdshaderinc` y suma `caustic(pos, normal)` a su emisión.
+- **El agua tiene `light()` propio** (`water.gdshader`): el brillo del sol es un rastro de destellos con Fresnel y con tope, para que el glow no lo convierta en una mancha. Los haces de `light_shaft.gdshader` solo se pintan bajo el agua y el reflejo fijo del visor sigue a `helmet.shine` (luz de la escena): lo pegado a la cámara no puede brillar de noche.
 
 ## Sin probar jugando
 
@@ -78,7 +81,7 @@ Atajos conocidos: cerrar el juego a mitad del último día de un ciclo repite es
 
 ## Historia
 
-1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada); después, glow, SSAO y sombras del sol y de la linterna (`capturas/m18_luz_*`); el sol recorre el cielo y la noche tiene estrellas y luna con fases (`capturas/m18_cielo_*`).
+1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada); después, glow, SSAO y sombras del sol y de la linterna (`capturas/m18_luz_*`); el sol recorre el cielo y la noche tiene estrellas y luna con fases (`capturas/m18_cielo_*`); pulido: subir a bordo mirando la escalerilla, gruñido del cazador en 3D y más suave, sol en el agua sin mancha, sin reflejos ni haces de luz que brillen de noche, cáusticas en todas las zonas, fondo con detalle y burbujas (`capturas/m18_pulido_*`).
 
 ## Siguiente
 
@@ -88,12 +91,12 @@ Jugar 10-15 días reales con `days.csv` y compararlos con el simulador. Ajustar 
 
 Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)** una milestone. Antes de tocar la luz, medir con `perf.gd`; después de cada cambio, volver a medir.
 
-**Cómo está hoy**: el sol (`$Sun`) recorre el cielo de este a oeste con `clock` (`main.sun_rotation`), con atardecer naranja, y se pone de noche; los haces bajo el agua (`juice.sun_tilt`) lo siguen. `main.dark` (0 de día, 1 de noche) mezcla los colores del cielo procedural con `DAWN_SKY` y `NIGHT_SKY` de `aboard.gd`. El cielo procedural no dibuja su propio sol (`SKY_MODE_LIGHT_ONLY`): el disco del sol y la luna son billboards de `moon.gdshader` en `weather.gd`, con estrellas en `sky_cover`, luna con fase cada noche (llena con el evento) y una luz de luna azul y débil. El `Environment` tiene glow (umbral 0,6) y SSAO. El terreno es color por vértice y solo la zona 1 tiene cáusticas (`terrain.gdshader`).
+**Cómo está hoy**: el sol (`$Sun`) recorre el cielo de este a oeste con `clock` (`main.sun_rotation`), con atardecer naranja, y se pone de noche; los haces bajo el agua (`juice.sun_tilt`) lo siguen. `main.dark` (0 de día, 1 de noche) mezcla los colores del cielo procedural con `DAWN_SKY` y `NIGHT_SKY` de `aboard.gd`. El cielo procedural no dibuja su propio sol (`SKY_MODE_LIGHT_ONLY`): el disco del sol y la luna son billboards de `moon.gdshader` en `weather.gd`, con estrellas en `sky_cover`, luna con fase cada noche (llena con el evento) y una luz de luna azul y débil. El `Environment` tiene glow (umbral 0,6) y SSAO. El terreno es color por vértice con detalle procedural, y las cáusticas caen sobre el fondo, el decorado y los peces hasta unos 60 m, siguiendo al sol.
 
 ### Cielo, sol y noche
 - Hecho: sol que se mueve, atardecer, noche con estrellas y luna con fases (`capturas/m18_cielo_horas.png`, `m18_amanecer.png`, `m18_noche_y_haces.png`; `tools/capture/sky.gd` saca las mismas horas).
 - **Nubes** (M): nubes low-poly o de ruido que derivan, cerradas con tormenta. Pide cambiar el cielo procedural por un `ShaderMaterial` de cielo propio (el degradado por hora ya está en `main._process`).
-- **Mar de noche** (S): reflejo de la luna en `water.gdshader`; hoy el mar solo se oscurece.
+- **Mar de noche** (S): reflejo de la luna en `water.gdshader`. El `light()` del agua ya pinta destellos con cualquier luz direccional, también la de la luna, pero no se ha comprobado en captura si se ven.
 
 ### Luz, sombras y postproceso
 - Hecho: glow, SSAO y sombras del sol y de la linterna; el fotograma no cambió de forma medible (1-3 ms con mucho ruido entre pasadas). **Tonemap descartado**: Filmic apagaba el foco de la linterna y desaturaba el mar y el cielo; el juego sigue en lineal. Si se reintenta, subir la energía de la linterna y la exposición a la vez.
@@ -102,10 +105,10 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 - **Absorción del color con la profundidad** (S): perder los rojos al bajar (en `fish.gdshader` y `prop.gdshader`, o en postproceso) para que el color de cada zona salga de la física y no solo de la niebla.
 
 ### Agua y fondo
-- **Cáusticas en todas las zonas con luz** (S): no solo en el terreno de la zona 1; también sobre el decorado y los peces, y moviéndose con el sol.
-- **Textura del fondo** (M): ondas de arena, grava y roca según la pendiente, con ruido triplanar en `terrain.gdshader` (sin texturas externas, mantiene el estilo). Piedras, conchas y estrellas de mar sueltas como detalle barato.
-- **Superficie** (M): espuma en las crestas, reflejo del cielo y del sol, ventana de Snell vista desde abajo, estela del vehículo y salpicaduras al saltar y al salir.
-- **Partículas** (S): burbujas con brillo en vez de discos planos (se ven en las capturas) y nieve marina que cae despacio en las zonas hondas.
+- Hecho: cáusticas en todas las zonas con luz (fondo, decorado y peces, se mueven con el sol), fondo con ondas de arena, estratos en las paredes y grano, burbujas con borde y brillo, y el sol en el agua sin mancha (`capturas/m18_pulido_*`). El fotograma no cambió (~1,2 ms con `perf.gd`).
+- **Fondo, lo que falta** (S): piedras, conchas y estrellas de mar sueltas como detalle barato.
+- **Superficie** (M): espuma en las crestas, ventana de Snell vista desde abajo, estela del vehículo y salpicaduras al saltar y al salir.
+- **Nieve marina** (S): motas que caen despacio en las zonas hondas.
 
 ### Texturas y modelos
 - **Peces** (M): reflejo plateado o iridiscente según el ángulo (fresnel) en los peces de lomo plateado, escamas sutiles en la textura pintada y algo de transparencia en las aletas.
@@ -127,6 +130,6 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 - **Primer día guiado** (M): el tutorial de hoy son textos. Un primer encargo fijo que lleve de la mano por pescar, entregar y comprar.
 - **Audio** (M): música por zona, sonido posicional de la fauna y la ballena, y el casco que amortigua el ruido al bajar.
 
-**Orden sugerido**: cáusticas, fondo y superficie → mecánicas (primero la tienda de prestigio y algo para después del diario).
+**Orden sugerido**: superficie → mecánicas (primero la tienda de prestigio y algo para después del diario).
 
 Ideas aparcadas (solo si hacen falta): mando, traducción y opciones de accesibilidad; MultiMesh para el decorado si el búfer se queda corto; pantalla de mapa si el jugador se pierde; partir `main.gd` (se descartó en la 8 y en la 18: cada línea movida a otro archivo ganaría un `main.` delante y el ahorro sería de un 7 %).
