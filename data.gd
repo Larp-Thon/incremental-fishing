@@ -140,6 +140,7 @@ const RARITY := {
 # power: efecto instantáneo al pescarlo (no se vende). desc: texto de la enciclopedia.
 # site: vive en un sitio de world.sites. night: solo sale de noche. dark: evita la linterna.
 # legend: captura legendaria (una por zona, deja trofeo); regen: segundos sin impacto hasta recuperarse.
+# thief: se lanza a por el pez que el buzo recoge con el sedal si es más pequeño que él y no es legendario, se lo lleva y huye (fish.gd).
 # Las especies nuevas van SIEMPRE al final: récords y trofeos guardan el índice.
 const SPECIES := [
 	{name = "Anchoa", rarity = "Común", value = 1, zone = 0, color = Color(0.6, 0.78, 0.75), big = 0.45, glow = 0.0, count = 24, school = true, desc = "Diminuta y nerviosa. Nada en bancos que huyen juntos."},
@@ -148,10 +149,10 @@ const SPECIES := [
 	{name = "Dorada", rarity = "Común", value = 5, zone = 1, color = Color(0.95, 0.8, 0.3), big = 0.9, glow = 0.0, count = 30, desc = "Brilla entre las algas. Buen precio para tan poca profundidad."},
 	{name = "Pez loro", rarity = "Poco común", value = 8, zone = 1, color = Color(0.2, 0.8, 0.7), big = 1.0, glow = 0.0, count = 24, behavior = "shy", desc = "Huye en cuanto te acercas: dispara desde lejos."},
 	{name = "Pez globo", rarity = "Poco común", value = 16, zone = 2, color = Color(0.95, 0.6, 0.4), big = 1.1, glow = 0.1, count = 27, desc = "Lento y redondo. Se deja ver entre las rocas."},
-	{name = "Barracuda", rarity = "Poco común", value = 24, zone = 2, color = Color(0.5, 0.6, 0.75), big = 1.6, glow = 0.1, count = 21, behavior = "ambush", resistance = 2, desc = "Embiste tras un destello. Aguanta dos arponazos."},
+	{name = "Barracuda", rarity = "Poco común", value = 24, zone = 2, color = Color(0.5, 0.6, 0.75), big = 1.6, glow = 0.1, count = 21, behavior = "ambush", thief = true, resistance = 2, desc = "Embiste tras un destello y roba lo que llevas en el sedal. Aguanta dos arponazos."},
 	{name = "Pez linterna", rarity = "Raro", value = 50, zone = 3, color = Color(0.3, 0.5, 1.0), big = 0.8, glow = 1.0, count = 24, dark = true, desc = "Evita la luz: apaga la linterna para acercarte."},
 	{name = "Morena", rarity = "Raro", value = 70, zone = 3, color = Color(0.45, 0.6, 0.25), big = 1.8, glow = 0.4, count = 18, behavior = "hide", resistance = 2, desc = "Se esconde en su guarida y solo asoma unos segundos."},
-	{name = "Rape abisal", rarity = "Épico", value = 150, zone = 4, color = Color(0.7, 0.3, 0.9), big = 1.3, glow = 0.7, count = 21, behavior = "ambush", resistance = 2, desc = "Cazador de las fumarolas. Su brillo avisa de la embestida."},
+	{name = "Rape abisal", rarity = "Épico", value = 150, zone = 4, color = Color(0.7, 0.3, 0.9), big = 1.3, glow = 0.7, count = 21, behavior = "ambush", thief = true, resistance = 2, desc = "Cazador de las fumarolas. Su brillo avisa de la embestida, y no deja pasar un pez en el sedal."},
 	{name = "Calamar vampiro", rarity = "Épico", value = 200, zone = 4, color = Color(0.9, 0.2, 0.3), big = 1.5, glow = 0.7, count = 15, dark = true, desc = "Odia la luz y desaparece si lo alumbras."},
 	{name = "Pez dragón", rarity = "Épico", value = 350, zone = 5, color = Color(0.2, 0.9, 0.6), big = 1.4, glow = 0.9, count = 18, behavior = "shy", resistance = 2, desc = "Huidizo y resistente. Hay que acorralarlo."},
 	{name = "Celacanto", rarity = "Legendario", value = 900, zone = 5, color = Color(1.0, 0.75, 0.2), big = 2.0, glow = 0.6, count = 3, resistance = 3, desc = "Un fósil vivo. Tres arponazos y una fortuna."},
@@ -163,7 +164,7 @@ const SPECIES := [
 	# Nocturnas: solo aparecen en la fase de noche de cada día.
 	{name = "Pez luna", rarity = "Raro", value = 12, zone = 0, color = Color(0.85, 0.9, 1.0), big = 1.5, glow = 1.2, count = 8, night = true, desc = "Sube al bajío cuando oscurece. Enorme, pálido y tranquilo."},
 	{name = "Calamar luciérnaga", rarity = "Raro", value = 30, zone = 1, color = Color(0.4, 0.75, 1.0), big = 0.7, glow = 1.6, count = 8, night = true, behavior = "shy", desc = "Un punto de luz azul entre las algas. Asustadizo."},
-	{name = "Pez víbora", rarity = "Épico", value = 180, zone = 3, color = Color(0.7, 1.0, 0.4), big = 1.2, glow = 1.4, count = 6, night = true, behavior = "ambush", resistance = 2, desc = "Caza de noche en el jardín luminoso. Embiste sin dudar."},
+	{name = "Pez víbora", rarity = "Épico", value = 180, zone = 3, color = Color(0.7, 1.0, 0.4), big = 1.2, glow = 1.4, count = 6, night = true, behavior = "ambush", thief = true, resistance = 2, desc = "Caza de noche en el jardín luminoso. Embiste sin dudar y roba del sedal."},
 	# Capturas legendarias: una por zona.
 	{name = "Mero gigante", rarity = "Legendario", value = 40, zone = 0, color = Color(0.55, 0.45, 0.3), big = 2.6, glow = 0.3, count = 1, legend = true, resistance = 4, regen = 8.0, desc = "El abuelo del bajío. Lento, pero aguanta cuatro arponazos seguidos."},
 	{name = "Pez vela", rarity = "Legendario", value = 120, zone = 1, color = Color(0.25, 0.4, 0.95), big = 2.4, glow = 0.4, count = 1, legend = true, behavior = "shy", flee = 9.0, resistance = 3, regen = 12.0, desc = "El más rápido de estas aguas. Sin sedal largo o vehículo no lo alcanzas."},
@@ -173,7 +174,7 @@ const SPECIES := [
 	{name = "Leviatán", rarity = "Legendario", value = 12000, zone = 5, color = Color(0.5, 0.3, 1.0), big = 4.5, glow = 1.0, count = 1, legend = true, behavior = "ambush", bite = 10.0, resistance = 8, regen = 7.0, desc = "El señor de la fosa. Ocho arponazos sin darle un respiro."},
 	# Ruinas (zona 7), con su captura legendaria.
 	{name = "Pez hacha", rarity = "Épico", value = 600, zone = 6, color = Color(0.8, 0.85, 0.92), big = 0.9, glow = 0.8, count = 24, school = true, behavior = "shy", desc = "Plateado y fino como una hoja. Nada en bancos entre las columnas de las ruinas."},
-	{name = "Pez ogro", rarity = "Legendario", value = 1500, zone = 6, color = Color(0.35, 0.22, 0.18), big = 1.6, glow = 0.3, count = 6, behavior = "ambush", resistance = 3, bite = 7.0, desc = "Colmillos tan largos que no puede cerrar la boca. Embiste desde detrás de las estatuas."},
+	{name = "Pez ogro", rarity = "Legendario", value = 1500, zone = 6, color = Color(0.35, 0.22, 0.18), big = 1.6, glow = 0.3, count = 6, behavior = "ambush", thief = true, resistance = 3, bite = 7.0, desc = "Colmillos tan largos que no puede cerrar la boca. Embiste desde detrás de las estatuas y roba del sedal."},
 	{name = "Pez remo", rarity = "Legendario", value = 30000, zone = 6, color = Color(0.85, 0.88, 0.95), big = 4.5, glow = 0.6, count = 1, legend = true, behavior = "shy", flee = 8.0, resistance = 9, regen = 9.0, desc = "Una cinta de plata de diez metros con cresta roja. Ondula entre los arcos y no se deja alcanzar."},
 ]
 

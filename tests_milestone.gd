@@ -870,6 +870,7 @@ func run() -> void:
 	await milestone_16_camera(main)
 	await milestone_16_photo_contract(main)
 	await milestone_16_review(main)
+	await milestone_19_thieves(main)
 	surface_foam(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
@@ -1701,6 +1702,64 @@ func milestone_16_review(main) -> void:
 
 
 # Superficie: manchas de espuma (water.gdshader) que se van solas, estela del vehículo y salpicadura al saltar.
+# --- Milestone 19: depredadores que roban del sedal ---
+# Dispara y avanza la lanza hasta que vuelve con lo que haya clavado.
+func hook(spear) -> void:
+	spear.fire()
+	for i in 120:
+		spear._process(0.016)
+		if spear.state == spear.BACK:
+			return
+
+
+func milestone_19_thieves(main) -> void:
+	var spear = main.harpoon
+	range_setup(main)
+	main.equip("")
+	var ids := range(main.SPECIES.size())
+	var barracuda: int = ids.filter(func(i): return main.SPECIES[i].name == "Barracuda")[0]
+	var mero: int = ids.filter(func(i): return main.SPECIES[i].get("legend", false) and main.SPECIES[i].zone == 0)[0]
+	check(main.SPECIES[barracuda].get("thief", false), "the barracuda is a thief")
+	var prey = target_fish(main, 2, 8.0)  # jurel
+	hook(spear)
+	check(spear.hooked == prey, "a jurel on the line")
+	var thief = target_fish(main, barracuda, 8.0)
+	thief.global_position = prey.global_position + Vector3(0, 0, 0.4)
+	thief._process(0.016)
+	check(spear.hooked_all.is_empty() and spear.hooked == null and not prey.hooked and thief.fear > 0.0, "a barracuda steals a small fish off the line and flees")
+	for i in 600:
+		spear._process(0.016)
+	check(spear.state == spear.HELD and main.bag.is_empty(), "the spear comes back empty")
+	park_fish()
+	var big = target_fish(main, mero, 8.0)
+	big.hp = 1
+	hook(spear)
+	thief.fear = 0.0
+	thief.global_position = big.global_position + Vector3(0, 0, 0.4)
+	thief._process(0.016)
+	check(spear.hooked == big, "a thief never takes a legendary catch")
+	for i in 600:
+		spear._process(0.016)
+	park_fish()
+	prey = target_fish(main, 2, 8.0)
+	hook(spear)
+	thief.fear = 0.0
+	thief.scale = Vector3.ONE * 0.3
+	thief.global_position = prey.global_position + Vector3(0, 0, 0.4)
+	thief._process(0.016)
+	check(spear.hooked == prey, "a thief does not take a fish bigger than itself")
+	thief.respawn()
+	thief.stun(3.0)
+	thief.global_position = prey.global_position + Vector3(0, 0, 0.4)
+	thief._process(0.016)
+	check(spear.hooked == prey, "a stunned thief steals nothing")
+	for i in 600:
+		spear._process(0.016)
+	thief.stunned = 0.0
+	main.bag.clear()
+	main.bag_cash.clear()
+
+
 func surface_foam(main) -> void:
 	var J = main.juice
 	var live := func() -> int: return Array(J.marks).filter(func(m): return m.w > 0.0).size()

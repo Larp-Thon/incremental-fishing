@@ -3,6 +3,8 @@ extends MeshInstance3D
 const MARGIN := 7.0  # se mantienen lejos de rampas y paredes de su zona
 const SLACK := 100.0  # un pez más lejos del buzo que su zona + esto reaparece cerca de él
 const SPREAD := 70.0  # metros de arco alrededor del rumbo del buzo donde reaparece
+const THIEF_RANGE := 14.0  # metros a los que un ladrón ve el pez que se recoge con el sedal
+const THIEF_SPEED := 13.0  # algo más que el sedal sin carrete con un pez mediano (~11 m/s): el carrete lo gana
 
 var species: Dictionary  # entrada de main.SPECIES
 var species_id := 0
@@ -32,6 +34,7 @@ var catch_weight := 1.0
 var catch_quality := "Estándar"
 var catch_price := 0
 var glow := 0.0  # brillo propio: el de la especie, más el de la ancestral
+var charging := false  # ladrón lanzado a por un pez del sedal: brilla mientras dura
 var check := randf() * 2.0  # segundos hasta comprobar si está demasiado lejos del buzo
 
 @onready var main := get_parent()
@@ -150,6 +153,10 @@ func _process(delta: float) -> void:
 			respawn()
 			return
 	var behavior: String = species.get("behavior", "wander")
+	var line: Node3D = robbing()
+	if charging and not line:
+		set_instance_shader_parameter("glow", glow)
+	charging = line != null
 	if hp < max_hp:
 		heal -= delta
 		if heal <= 0.0:
@@ -181,7 +188,18 @@ func _process(delta: float) -> void:
 	var a := atan2(position.x, -position.z)
 	var inner: float = 0.0 if zone == 0 else world.border(zone, a) + MARGIN
 	var outer: float = world.border(zone + 1, a) - (16.0 if zone == main.ZONES - 1 else MARGIN)
-	if position.distance_to(home) > 9.0 if sited else (d < inner or d > outer):
+	if line:
+		var prey: Node3D = line.hooked
+		want = prey.global_position - global_position
+		speed = THIEF_SPEED
+		set_instance_shader_parameter("glow", glow + 2.0)
+		main.hint("thief", "Los depredadores roban del sedal los peces más pequeños que ellos.\nRecoge rápido, aturde al ladrón con la punta eléctrica o péscalo a él antes.")
+		if want.length() < hit_radius + prey.hit_radius:
+			line.lose(prey)
+			main.show_toast("%s se llevó tu %s" % [species.name, prey.species.name.to_lower()], main.RED)
+			main.sfx.play("hurt")
+			fear = 4.0
+	elif position.distance_to(home) > 9.0 if sited else (d < inner or d > outer):
 		if sited:
 			want = home - position
 		else:  # vuelve hacia el centro de su anillo, en línea recta desde la estación
@@ -223,7 +241,7 @@ func _process(delta: float) -> void:
 			turn = randf_range(-1.0, 1.0)
 		rotate_y(turn * delta)
 	else:
-		rotation.y = lerp_angle(rotation.y, atan2(-want.x, -want.z), 4.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(-want.x, -want.z), (12.0 if line else 4.0) * delta)  # el ladrón vira en seco
 		step.y = clampf(want.y, -1.0, 1.0) * speed * 0.5 * delta
 	step -= basis.z.normalized() * speed * delta
 	position += blocked(step)
@@ -243,6 +261,19 @@ func blocked(step: Vector3) -> Vector3:
 		step = slid if slid.length() > step.length() * 0.3 else Vector3.UP * step.length()
 		turn = -turn if i == 0 else turn
 	return Vector3.ZERO
+
+
+# Lanza que vuelve con un pez a su alcance que este ladrón puede llevarse (más pequeño que él y no legendario), o null.
+func robbing() -> Node3D:
+	if not species.get("thief", false) or fear > 0.0:
+		return null
+	for line in [main.harpoon, main.harpoon2]:
+		if not line or line.state != line.BACK or not line.hooked:
+			continue
+		var prey: Node3D = line.hooked
+		if prey.scale.x < scale.x and not prey.species.get("legend", false) and prey.global_position.distance_to(global_position) < THIEF_RANGE:
+			return line
+	return null
 
 
 func stun(seconds: float) -> void:

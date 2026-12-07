@@ -56,6 +56,13 @@ func reset() -> void:
 	hooked_all.clear()
 
 
+# Un depredador se lleva un pez del sedal: reaparece en otra parte y la lanza sigue volviendo.
+func lose(fish: Node3D) -> void:
+	hooked_all.erase(fish)
+	hooked = hooked_all[0] if not hooked_all.is_empty() else null
+	fish.respawn()
+
+
 func strength() -> int:
 	return 2 if main.tip == "net" else 1
 
