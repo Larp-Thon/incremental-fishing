@@ -1,7 +1,7 @@
 extends Node3D
 # El cielo del día: con tormenta llueve alrededor de la cámara (fuera del agua y fuera de la caseta), caen relámpagos
-# cada 6-15 s con su trueno detrás y el casco no se seca; con luna llena hay luna de noche. main.gd mezcla el destello
-# en el cielo y la luz ambiental.
+# cada 6-15 s con su trueno detrás y el casco no se seca. De noche salen las estrellas y la luna (con su fase y su luz;
+# llena con el evento de luna llena), salvo con tormenta. main.gd mezcla el destello en el cielo y la luz ambiental.
 
 const DROPS := 1400
 
@@ -9,6 +9,8 @@ var main: Node
 var rain := GPUParticles3D.new()
 var flash := 0.0  # 0-1: el relámpago lo pone a 1 y cae en ~0,2 s
 var moon := MeshInstance3D.new()
+var moon_light := DirectionalLight3D.new()
+var sun_disc := MeshInstance3D.new()  # el cielo procedural oscurecía su disco al bajar la energía del sol: se dibuja aparte
 var next_strike := 8.0
 
 
@@ -38,20 +40,46 @@ func setup(m: Node) -> void:
 	rain.visibility_aabb = AABB(Vector3(-16.0, -24.0, -16.0), Vector3(32.0, 28.0, 32.0))
 	rain.emitting = false
 	add_child(rain)
-	var disc := SphereMesh.new()
-	disc.radius = 45.0
-	disc.height = 90.0
-	var moon_mat := StandardMaterial3D.new()
-	moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	moon_mat.albedo_color = Color(0.95, 0.94, 0.85)
-	moon_mat.disable_fog = true
-	disc.material = moon_mat
+	var disc := QuadMesh.new()
+	disc.size = Vector2(90.0, 90.0)
+	disc.material = ShaderMaterial.new()
+	disc.material.shader = preload("res://moon.gdshader")
 	moon.mesh = disc
 	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	moon.hide()
 	add_child(moon)
+	moon_light.light_color = Color(0.55, 0.65, 1.0)
+	moon_light.light_energy = 0.0
+	moon_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY  # el cielo no la pinta como un segundo sol: la luna va aparte
+	add_child(moon_light)
+	var sun_quad := QuadMesh.new()
+	sun_quad.size = Vector2(110.0, 110.0)
+	sun_quad.material = disc.material.duplicate()
+	sun_disc.mesh = sun_quad
+	sun_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sun_disc)
+	main.sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	var sky: ProceduralSkyMaterial = main.env.sky.sky_material
+	sky.sky_cover = star_field()
+	sky.sky_cover_modulate = Color(2.5, 2.5, 2.5, 0.0)
 	main.sfx.players.rain.volume_db = -80.0
 	main.sfx.players.rain.play()
+
+
+# Estrellas: puntos al azar en la mitad de arriba de un panorama equirrectangular (la de abajo es el mar).
+func star_field() -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7  # siempre el mismo cielo
+	var img := Image.create(2048, 1024, false, Image.FORMAT_RGB8)
+	for i in 2600:
+		var v := pow(rng.randf(), 3.0) * 0.85 + 0.15  # muchas débiles y pocas brillantes
+		img.set_pixel(rng.randi() % 2048, rng.randi() % 500, Color(v, v, minf(v * 1.15, 1.0)))
+	return ImageTexture.create_from_image(img)
+
+
+# Fase de la luna: un ciclo de 8 días que no llega a nueva ni a llena; llena con el evento.
+func moon_phase() -> float:
+	return 1.0 if main.event == "full_moon" else 0.35 + 0.55 * absf(fmod(main.day * 0.25, 2.0) - 1.0)
 
 
 # Llueve donde está la cámara: tormenta, día en marcha, fuera del agua y no dentro de la caseta.
@@ -84,5 +112,18 @@ func _process(delta: float) -> void:
 		if next_strike <= 0.0:
 			next_strike = randf_range(6.0, 15.0)
 			strike()
-	moon.visible = main.event == "full_moon" and main.night and not main.under
-	moon.global_position = cam.global_position + Vector3(-0.5, 0.42, -0.75).normalized() * 1500.0
+	var sky_night: float = 0.0 if storm else main.dark  # con tormenta, nubes cerradas
+	main.env.sky.sky_material.sky_cover_modulate.a = sky_night
+	# La luna sale por el este al caer la noche y sube mientras dura.
+	var rise := clampf((main.clock - main.DAY_SECONDS) / main.NIGHT_SECONDS, 0.0, 1.0) if main.night else 0.5
+	var dir := Vector3(0.75 - 0.5 * rise, lerpf(0.3, 0.75, rise), -0.6).normalized()
+	moon.visible = sky_night > 0.3 and not main.under
+	moon.global_position = cam.global_position + dir * 1500.0
+	moon.mesh.material.set_shader_parameter("phase", moon_phase())
+	moon_light.global_basis = Basis.looking_at(-dir)
+	var to_sun: Vector3 = main.sun.global_basis.z  # la luz viaja por -Z
+	sun_disc.visible = to_sun.y > -0.03 and not main.under and not storm
+	sun_disc.global_position = cam.global_position + to_sun * 1500.0
+	sun_disc.mesh.material.set_shader_parameter("tint", Vector3(1.6, 0.75, 0.3).lerp(Vector3(2.6, 2.5, 2.2), clampf(to_sun.y * 2.0, 0.0, 1.0)))
+	var depth := maxf(-main.player.position.y, 0.0)
+	moon_light.light_energy = 0.35 * moon_phase() * sky_night * pow(1.0 - clampf(depth / main.LIGHT_DEPTH, 0.0, 1.0), 4.0)

@@ -16,10 +16,10 @@ var shaft_mat: ShaderMaterial
 const SHAFT_COUNT := 22
 const SHAFT_LENGTH := 45.0
 const SHAFT_REACH := 40.0  # radio alrededor del buzo donde viven los haces
-const SHAFT_TILT := Vector2(0.3, 0.12)  # inclinación común (x, z): todos vienen del mismo sol
 
 @onready var main := get_parent()
 @onready var player: Node3D = main.get_node("Player")
+@onready var sun: DirectionalLight3D = main.get_node("Sun")  # main.sun aún no existe en nuestro _ready
 
 
 func _ready() -> void:
@@ -79,10 +79,16 @@ func _ready() -> void:
 		shafts.append(shaft)
 
 
+# Los haces vienen del sol y bajan más derechos que él: al entrar en el agua la luz se acerca a la vertical (1/1,33).
+func sun_tilt() -> Basis:
+	var light: Vector3 = sun.global_basis * Vector3.FORWARD
+	return Basis(Quaternion(Vector3.DOWN, Vector3(light.x * 0.75, minf(light.y, -0.2), light.z * 0.75).normalized()))
+
+
 # Coloca un haz con la boca en la superficie, a "dist" metros del buzo en horizontal.
 func place_shaft(shaft: MeshInstance3D, dist: float) -> void:
 	var a := randf() * TAU
-	shaft.rotation = Vector3(SHAFT_TILT.x, 0.0, SHAFT_TILT.y)
+	shaft.basis = sun_tilt()
 	var down := shaft.basis * Vector3.DOWN
 	var top := Vector3(player.position.x + cos(a) * dist, -0.3, player.position.z + sin(a) * dist)
 	shaft.position = top + down * SHAFT_LENGTH * 0.5
@@ -98,7 +104,11 @@ func _process(delta: float) -> void:
 			p.position = player.position + Vector3(randf_range(-24.0, 24.0), randf_range(-15.0, 15.0), randf_range(-24.0, 24.0))
 	# Su fuerza sigue a la luz del sol: se apagan al bajar, de noche y con tormenta.
 	shaft_mat.set_shader_parameter("strength", 0.15 * clampf(main.sun.light_energy * 1.4, 0.0, 1.0))
+	var tilt := sun_tilt()
 	for shaft in shafts:
+		var top := shaft.position - shaft.basis * Vector3.DOWN * SHAFT_LENGTH * 0.5  # gira alrededor de su boca en la superficie
+		shaft.basis = tilt
+		shaft.position = top + tilt * Vector3.DOWN * SHAFT_LENGTH * 0.5
 		shaft.visible = under and player.position.y > -55.0
 		var flat := Vector2(shaft.position.x - player.position.x, shaft.position.z - player.position.z)
 		if flat.length() > SHAFT_REACH + 15.0:

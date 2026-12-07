@@ -56,6 +56,7 @@ var event: String:  # clave de EVENTS o "" en un día normal; lo sortea sea.gd
 	get: return sea.event
 	set(v): sea.event = v
 var tide := 0.0  # 0-1: cuánto tiñe la marea roja el agua donde está el buzo
+var dark := 0.0  # 0 de día, 1 de noche cerrada: cielo, luces de la estación, estrellas y luna (lo pone _process)
 var fauna: Node3D
 var hunter: Node3D
 var buoys: Node3D
@@ -640,6 +641,13 @@ func play_day_intro() -> void:
 
 
 # Si un punto queda dentro del haz de la linterna encendida.
+# Giro del sol a la hora u del día: 0 al empezar (~19° sobre el horizonte, al este, +X), 0,5 a mediodía (70°),
+# 1 al caer la noche (en el horizonte, al oeste) y más de 1 bajo el horizonte.
+func sun_rotation(u: float) -> Vector3:
+	var a := lerpf(0.35, PI, u)
+	return Vector3(-asin(sin(a) * sin(deg_to_rad(70.0))), PI / 2.0 - a, 0.0)
+
+
 func lit_by_lamp(pos: Vector3) -> bool:
 	for light in [lamp_light] + (vehicle_mesh.headlights if vehicle_mesh else []):  # linterna y faros
 		if light and light.is_visible_in_tree():
@@ -1501,9 +1509,8 @@ func _process(delta: float) -> void:
 		env.fog_enabled = under
 		env.background_mode = Environment.BG_COLOR if under else Environment.BG_SKY
 	var t := clampf(depth / LIGHT_DEPTH, 0.0, 1.0)
-	var dark: float = aboard.darkness()  # en la caseta y en el amanecer manda el barco
-	if dark < 0.0:
-		dark = clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0
+	var inside: float = aboard.darkness()  # en la caseta y en el amanecer manda el barco
+	dark = inside if inside >= 0.0 else (clampf((clock - DAY_SECONDS) / DUSK, 0.0, 1.0) if night else 0.0)
 	station.set_lights(dark)
 	station.set_radio_light(radio.queue.size() > 0)
 	var dim := lerpf(1.0, sea.night_floor(), dark) * (0.6 if event == "storm" else 1.0)  # noche (menos con luna llena) y tormenta oscurecen
@@ -1517,14 +1524,23 @@ func _process(delta: float) -> void:
 	env.background_color = c
 	env.fog_light_color = c
 	env.fog_density = lerpf(wa[2], wb[2], zf) * (1.75 if event == "storm" else 1.0) * (1.0 + 0.5 * tide)
-	env.ambient_light_color = wa[1].lerp(wb[1], zf) if under else Color(0.6, 0.8, 0.9)
+	env.ambient_light_color = wa[1].lerp(wb[1], zf) if under else Color(0.6, 0.8, 0.9).lerp(Color(0.3, 0.4, 0.75), dark)  # de noche, azul de luna
 	var flash: float = weather.flash * (1.0 if not under else 0.4 * clampf(1.0 - depth / 10.0, 0.0, 1.0))  # relámpago: bajo el agua, apagado y solo los primeros 10 m
 	env.background_energy_multiplier = dim * (0.75 if event == "storm" else 1.0) + 2.0 * flash  # el cielo, fuera del agua
 	$Surface.mesh.material.set_shader_parameter("dim", dim)  # y el brillo de la superficie vista desde abajo
 	# La luz cae deprisa con la profundidad: desde la zona 4 casi solo se ve con linterna o lo que brilla.
 	var light := pow(1.0 - t, 4.0)
 	env.ambient_light_energy = maxf(0.6 * light, lerpf(wa[3], wb[3], zf)) * dim + flash
-	sun.light_energy = light * dim
+	if aboard.lapse < 0.0:  # en el amanecer acelerado mueve el sol el barco
+		sun.rotation = sun_rotation(clock / DAY_SECONDS if inside < 0.0 else (1.1 if inside > 0.5 else 0.0))  # en la caseta: noche o mañana
+		var low := 1.0 - clampf(sin(-sun.rotation.x) * 3.0, 0.0, 1.0)  # 1 con el sol en el horizonte: atardecer
+		var sky: ProceduralSkyMaterial = env.sky.sky_material
+		sky.sky_top_color = aboard.sky_day[0].lerp(aboard.DAWN_SKY[0], low * 0.6).lerp(aboard.NIGHT_SKY[0], dark)
+		sky.sky_horizon_color = aboard.sky_day[1].lerp(aboard.DAWN_SKY[1], low).lerp(aboard.NIGHT_SKY[1], dark)
+		sky.ground_horizon_color = sky.sky_horizon_color
+	var elevation := sin(-sun.rotation.x)
+	sun.light_color = Color(1.0, 0.6, 0.35).lerp(Color.WHITE, clampf(elevation * 3.0, 0.0, 1.0))  # anaranjado al ponerse
+	sun.light_energy = light * dim * clampf(elevation * 4.0, 0.0, 1.0)  # bajo el horizonte no alumbra
 	sun.shadow_enabled = sun.light_energy > 0.05  # en lo hondo y de noche el sol ya no alumbra: sin sombras que calcular
 
 	# Casco: oxígeno, presión y zonas.

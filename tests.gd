@@ -58,6 +58,10 @@ func _init() -> void:
 	buyer.rebirth()
 	check(buyer.prestige_count == 1 and buyer.coins == 0 and buyer.lvl("suit") == 0 and buyer.mats.max() == 0, "renacer reinicia monedas, mejoras y materiales")
 	check(is_equal_approx(buyer.sale_bonus(), 1.25), "cada prestigio da +25% de venta")
+	var sun_at := func(u: float) -> float: return rad_to_deg(-buyer.sun_rotation(u).x)  # elevación en grados
+	var sun_dir := func(u: float) -> Vector3: return Basis.from_euler(buyer.sun_rotation(u)).z  # hacia el sol
+	check(absf(sun_at.call(0.0) - 19.0) < 1.0 and sun_at.call(0.5) > 65.0 and absf(sun_at.call(1.0)) < 0.5 and sun_at.call(1.1) < -10.0, "el sol sale a 19°, sube a casi 70° a mediodía, se pone al caer la noche y de noche está bajo el horizonte")
+	check(sun_dir.call(0.0).x > 0.5 and sun_dir.call(0.99).x < -0.5, "el sol sale por el este (+X) y se pone por el oeste")
 	buyer.free()
 	var q = load("res://main.gd").new()  # cuota del ciclo: goals.gd no toca nodos
 	var g = q.goals

@@ -70,7 +70,7 @@ func setup(m: Node) -> void:
 		if not busy:
 			unlock())
 	hud.add_child(offers_menu)
-	sun_day = m.sun.rotation
+	sun_day = m.sun_rotation(0.0)  # el sol de la mañana: desde ahí lo mueve main con el reloj
 	var sky: ProceduralSkyMaterial = m.env.sky.sky_material
 	sky_day = [sky.sky_top_color, sky.sky_horizon_color, sky.ground_horizon_color]
 
