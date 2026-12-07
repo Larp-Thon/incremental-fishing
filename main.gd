@@ -26,6 +26,8 @@ const BUOY_RADIUS := 4.0
 const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zona 1)
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
 const AIMED_BONUS := 1.25  # precio de una captura con un arponazo en la cabeza
+const NIGHT_BONUS := 1.5  # precio de lo pescado de noche: quedarse fuera con el cazador tiene premio
+const NIGHT_MATS := 3  # materiales luminosos (valen por 2) que salen alrededor del buzo al caer la noche
 const CRUSH_OVER := 2.0  # atm por encima del soporte a partir de las que salta el aviso grande
 const SAVE_VERSION := 2 # sube con cada cambio de formato del guardado y migrate() pone al día los anteriores
 # Teclas por defecto; se registran en el InputMap al arrancar y se cambian desde el menú.
@@ -1368,7 +1370,7 @@ func current_zone() -> int:
 func sale_price(fish: Node) -> int:
 	var base: float = maxf(float(fish.species.value), 1.0)
 	var market: float = float(prices[fish.species_id]) if prices.size() > fish.species_id else base
-	return maxi(1, int(round(float(fish.catch_price) * market / base * sale_bonus() * (AIMED_BONUS if fish.aimed else 1.0))))
+	return maxi(1, int(round(float(fish.catch_price) * market / base * sale_bonus() * (AIMED_BONUS if fish.aimed else 1.0) * (NIGHT_BONUS if night else 1.0))))
 
 
 func record_capture(id: int, weight: float, value: int) -> void:
@@ -1433,8 +1435,9 @@ func nightfall() -> void:
 	goals.stats.night_stuns = 0
 	spawn_fish(true)
 	hunter.appear()
+	world.night_pickups(player.position, NIGHT_MATS)
 	sfx.play("alarm", 0.5)
-	show_toast("Cae la noche\nAlgo te está cazando", RED)
+	show_toast("Cae la noche · algo te está cazando\nLa pesca vale +50 % y brillan materiales cerca (x2)", RED)
 	if event == "full_moon":
 		radio.say("Luna llena: esta noche salen el doble de nocturnos.")
 	hint("night", "De noche salen especies nocturnas, pero un cazador te persigue: si te alcanza pierdes la captura.\nUn arponazo lo aturde. Junto a la estación estás a salvo.")
@@ -1544,7 +1547,7 @@ func _process(delta: float) -> void:
 		for p in world.pickups:
 			if p.position.distance_to(player.position) < 2.5:
 				var zone: int = p.get_meta("zone")
-				mats[zone] += 1
+				mats[zone] += p.get_meta("count", 1)
 				world.pickups.erase(p)
 				p.queue_free()
 				var m: Dictionary = world.MATERIALS[zone]

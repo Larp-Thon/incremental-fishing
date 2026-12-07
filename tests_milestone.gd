@@ -443,7 +443,7 @@ func run() -> void:
 	check(not main.expedition_over, "no quota failure in infinite mode")
 	# --- Milestone 19: legendarias ancestrales (diario completo y trofeo ya ganado) ---
 	legend.respawn()
-	check(legend.catch_quality == "Ancestral" and legend.max_hp == 6 and legend.catch_price >= 150 and legend.scale.x > main.SPECIES[legend.species_id].big, "with the diary complete, a trophy legend comes back ancestral: tougher, bigger, x5")
+	check(legend.catch_quality == "Ancestral" and legend.max_hp == 6 and legend.catch_price >= 150 and is_equal_approx(legend.scale.x, legend.catch_weight * 1.25), "with the diary complete, a trophy legend comes back ancestral: tougher, bigger, x5")
 	var sailfish = get_nodes_in_group("fish").filter(func(f): return f.species.get("legend", false) and f.species.zone == 1)[0]
 	sailfish.respawn()
 	check(sailfish.catch_quality != "Ancestral", "a legend without its trophy is not ancestral yet")
@@ -872,6 +872,7 @@ func run() -> void:
 	await milestone_16_review(main)
 	await milestone_19_thieves(main)
 	await milestone_19_aim(main)
+	await milestone_19_night(main)
 	surface_foam(main)
 	DirAccess.remove_absolute(main.save_path)
 	DirAccess.remove_absolute(main.log_path)
@@ -1798,6 +1799,30 @@ func milestone_19_aim(main) -> void:
 	big.respawn()
 	main.bag.clear()
 	main.bag_cash.clear()
+
+
+# Noche con motivo: la pesca vale más y salen materiales luminosos que valen por 2.
+func milestone_19_night(main) -> void:
+	range_setup(main)
+	var jurel = target_fish(main, 2, 8.0)
+	var day_price: int = main.sale_price(jurel)
+	var day_pickups: int = main.world.pickups.size()
+	main.nightfall()
+	check(absf(main.sale_price(jurel) - day_price * main.NIGHT_BONUS) <= 1.0, "night catches sell for more")
+	var glowing: Array = main.world.pickups.filter(func(p): return p.get_meta("count", 1) == 2)
+	check(glowing.size() == 3 and main.world.pickups.size() == day_pickups + 3, "nightfall brings three glowing materials")
+	check(glowing.all(func(p): return Vector2(p.position.x - main.player.position.x, p.position.z - main.player.position.z).length() < 40.0), "glowing materials appear near the diver")
+	var zone: int = glowing[0].get_meta("zone")
+	var before: int = main.mats[zone]
+	main.player.position = glowing[0].position
+	main._process(0.016)
+	check(main.mats[zone] == before + 2 and main.world.pickups.size() == day_pickups + 2, "a glowing material is worth two")
+	main.world.respawn_pickups()
+	check(main.world.pickups.size() == day_pickups and main.world.pickups.all(func(p): return p.get_meta("count", 1) == 1), "glowing materials are gone the next day")
+	main.hunter.hide()
+	main.night = false
+	main.clock = 0.0
+	main.player.position = Vector3(0, -6, 30)
 
 
 func surface_foam(main) -> void:

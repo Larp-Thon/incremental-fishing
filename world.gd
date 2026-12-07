@@ -281,6 +281,23 @@ func pickup(zone: int, pos: Vector3) -> void:
 	pickups.append(m)
 
 
+# Materiales luminosos de la noche, a 12-35 m de "near": valen por 2 (meta "count") y no quedan en pickup_spots, así que
+# respawn_pickups se los lleva al día siguiente.
+func night_pickups(near: Vector3, n: int) -> void:
+	for i in n:
+		var a := randf() * TAU
+		var d := randf_range(12.0, 35.0)
+		var flat := Vector2(near.x + cos(a) * d, near.z + sin(a) * d)
+		var around := atan2(flat.x, -flat.y)
+		var p := polar(around, minf(flat.length(), border(ZONES, around) - 16.0))  # junto al límite del mundo, hacia dentro
+		var zone := zone_at(p)
+		var m := deco("mat_%d" % zone, p + Vector3.UP * 0.3, Vector3.ONE * 1.4, yaw(), false, Color.WHITE, 3.0)
+		m.set_meta("zone", zone)
+		m.set_meta("count", 2)
+		light(p + Vector3.UP * 1.0, MATERIALS[zone].color, 7.0, 2.0).reparent(m)  # se ve de lejos y se va con él
+		pickups.append(m)
+
+
 # Cada día vuelven todos los materiales: ninguna receta puede quedar bloqueada para siempre.
 func respawn_pickups() -> void:
 	for p in pickups:

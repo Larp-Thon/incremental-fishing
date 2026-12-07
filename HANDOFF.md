@@ -17,7 +17,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 
 ## El juego en corto
 
-- **Día** de 3 min y **noche** de 1 min con un cazador que mata (a salvo junto a la estación o a una boya reparada); su gruñido suena en 3D desde donde está. La mañana empieza en la caseta: radio, tablón de encargos y puerta. El reloj arranca con el primer chapuzón.
+- **Día** de 3 min y **noche** de 1 min con un cazador que mata (a salvo junto a la estación o a una boya reparada); su gruñido suena en 3D desde donde está. De noche lo pescado vale +50 % (`main.NIGHT_BONUS`) y salen 3 materiales luminosos a 12-35 m del buzo que valen por 2 y se van al día siguiente (`world.night_pickups`). La mañana empieza en la caseta: radio, tablón de encargos y puerta. El reloj arranca con el primer chapuzón.
 - **Oxígeno**: 30 s de base, se gasta bajo el agua y se recarga en la superficie. Si se acaba te desmayas y pierdes lo que llevas.
 - **Pesca y entrega**: el arpón va con sedal. Barracuda, rape abisal, pez víbora y pez ogro (`thief` en `data.SPECIES`) se lanzan a por el pez que recoges si es más pequeño que ellos y no es legendario: se lo llevan y huyen. Se les gana con el carrete, tirando más cerca, aturdiéndolos con la eléctrica o pescándolos antes. Un arponazo que entra por la cabeza (`harpoon.on_head`) es **certero**: cuenta como un impacto más y la captura vale un 25 % más (`main.AIMED_BONUS`). Lo pescado solo se cobra al **entregarlo** (E) en la estación o en una boya reparada. Mantener E termina el día y lleva al recuento animado, a la terminal de mejoras y a la litera.
 - **Presión**: 1 + profundidad/10 atm. El traje aguanta 3 atm más 0,4 por nivel (30 niveles, 5 por zona); por encima, el oxígeno se gasta más rápido.
@@ -82,7 +82,7 @@ Atajos conocidos: cerrar el juego a mitad del último día de un ciclo repite es
 
 ## Historia
 
-1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada); después, glow, SSAO y sombras del sol y de la linterna (`capturas/m18_luz_*`); el sol recorre el cielo y la noche tiene estrellas y luna con fases (`capturas/m18_cielo_*`); pulido: subir a bordo mirando la escalerilla, gruñido del cazador en 3D y más suave, sol en el agua sin mancha, sin reflejos ni haces de luz que brillen de noche, cáusticas en todas las zonas, fondo con detalle y burbujas (`capturas/m18_pulido_*`); superficie: espuma en las crestas, ventana de Snell desde abajo, estela del vehículo y salpicaduras al saltar y al salir (`capturas/m18_superficie_*`) · 19 mecánicas: tienda de prestigio (`capturas/m19_prestigio.png`), legendarias ancestrales en el modo infinito (`capturas/m19_ancestral_*`), depredadores que roban del sedal (`capturas/m19_ladron_*`) y puntería con premio (`capturas/m19_punteria_*`).
+1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada); después, glow, SSAO y sombras del sol y de la linterna (`capturas/m18_luz_*`); el sol recorre el cielo y la noche tiene estrellas y luna con fases (`capturas/m18_cielo_*`); pulido: subir a bordo mirando la escalerilla, gruñido del cazador en 3D y más suave, sol en el agua sin mancha, sin reflejos ni haces de luz que brillen de noche, cáusticas en todas las zonas, fondo con detalle y burbujas (`capturas/m18_pulido_*`); superficie: espuma en las crestas, ventana de Snell desde abajo, estela del vehículo y salpicaduras al saltar y al salir (`capturas/m18_superficie_*`) · 19 mecánicas: tienda de prestigio (`capturas/m19_prestigio.png`), legendarias ancestrales en el modo infinito (`capturas/m19_ancestral_*`), depredadores que roban del sedal (`capturas/m19_ladron_*`), puntería con premio (`capturas/m19_punteria_*`) y noche con motivo (`capturas/m19_noche_materiales.png`).
 
 ## Siguiente
 
@@ -123,7 +123,7 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 - **Frenesí de comida** (M): bancos acosados por depredadores y gaviotas que se lanzan al agua marcan desde lejos dónde hay pesca (las gaviotas ya existen).
 - Hecho, **puntería con premio**: la punta entra en la esfera de impacto del pez por su parte delantera (45 % del radio hacia la cabeza) y cuenta doble y +25 % de precio, con logro de 25. Sin probar jugando: si es demasiado fácil de frente o demasiado difícil de lado. Las pruebas ponen el pez de espaldas en `target_fish` para que no salga certero al azar.
 - **Marcas propias en el mapa** (M): boyas de señal que el jugador deja para volver a un sitio (y la carta de la caseta las enseña). Es una alternativa barata a la pantalla de mapa.
-- **Noche con motivo** (S-M): materiales o peces que solo brillan de noche, para que quedarse fuera sea una apuesta con premio y no solo riesgo.
+- Hecho, **noche con motivo**: +50 % a lo pescado de noche y 3 materiales luminosos (x2, con su luz) alrededor del buzo al caer la noche. Sin probar jugando: si compensa el riesgo del cazador. El simulador no juega noches.
 
 ### Interfaz y sensación
 - **Opciones gráficas** (S): con sombras y glow hacen falta calidad baja, media y alta, FOV, pantalla completa e invertir Y.
@@ -131,6 +131,6 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 - **Primer día guiado** (M): el tutorial de hoy son textos. Un primer encargo fijo que lleve de la mano por pescar, entregar y comprar.
 - **Audio** (M): música por zona, sonido posicional de la fauna y la ballena, y el casco que amortigua el ruido al bajar.
 
-**Orden sugerido**: mecánicas (sigue noche con motivo y luego frenesí de comida o marcas propias).
+**Orden sugerido**: jugar 10-15 días con todo lo de la 19 y ajustar; luego frenesí de comida o marcas propias.
 
 Ideas aparcadas (solo si hacen falta): mando, traducción y opciones de accesibilidad; MultiMesh para el decorado si el búfer se queda corto; pantalla de mapa si el jugador se pierde; partir `main.gd` (se descartó en la 8 y en la 18: cada línea movida a otro archivo ganaría un `main.` delante y el ahorro sería de un 7 %).
