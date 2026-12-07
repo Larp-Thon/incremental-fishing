@@ -13,8 +13,10 @@ func run() -> void:
 	main.get_node("HUD").visible = false
 	var z1: Vector3 = main.world.at(0, 29.0, 0.4) + Vector3.UP * 3.5
 	var moon_way := Vector3(0.5, 0.525, -0.6).normalized()  # weather.gd a mitad de la noche
+	var sun_way: Vector3 = Basis.from_euler(main.sun_rotation(40.0 / main.DAY_SECONDS)).z.slide(Vector3.UP).normalized()
 	var shots := [  # nombre, hora (clock), ojo, objetivo, evento
 		["morning", 5.0, Vector3(14, 1.0, 18), Vector3(0, 1.5, 0), ""],
+		["glare", 40.0, Vector3(14, 1.0, 18), Vector3(14, 1.0, 18) + sun_way * 100.0 + Vector3.DOWN * 12.0, ""],
 		["noon", 90.0, Vector3(14, 1.0, 18), Vector3(0, 1.5, 0), ""],
 		["sunset", 172.0, Vector3(30, 1.0, 4), Vector3(0, 2.5, 0), ""],
 		["dusk", 185.0, Vector3(30, 1.0, 4), Vector3(0, 2.5, 0), ""],

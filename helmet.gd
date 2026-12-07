@@ -29,6 +29,7 @@ var tier := -1
 var color := Color.WHITE
 var danger := 0.0  # viñeta roja de presión (0-1)
 var haze := 0.0  # vaho con poco oxígeno (0-0,45)
+var shine := 1.0  # luz de la escena para el reflejo del cristal (lo pone main.gd)
 var seed := 0.0  # tanda de gotas: cambia solo cuando nace una nueva, así las que hay no saltan de sitio
 var since_exit := DRY_SECONDS  # segundos desde que nació la tanda
 var wash := 1.0  # 0 = gotas a la vista, 1 = barridas
@@ -144,6 +145,7 @@ func _process(delta: float) -> void:
 	glass.material_override = wet_glass if wetness() > 0.0 else dry_glass
 	glass.material_override.set_shader_parameter("danger", danger)
 	glass.material_override.set_shader_parameter("haze", haze)
+	glass.material_override.set_shader_parameter("shine", shine)
 	glass.material_override.set_shader_parameter("since_exit", since_exit)
 	glass.material_override.set_shader_parameter("wash", wash)
 	glass.material_override.set_shader_parameter("seed", seed)

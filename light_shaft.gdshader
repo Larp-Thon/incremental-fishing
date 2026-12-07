@@ -23,5 +23,6 @@ void fragment() {
 	float flicker = 0.75 + 0.25 * sin(TIME * 1.3 + seed * 5.0);
 	float cam_dist = distance(CAMERA_POSITION_WORLD, wpos);
 	float reach = smoothstep(1.5, 7.0, cam_dist) * smoothstep(far, far * 0.4, cam_dist);  // ni pegado a la cara ni a lo lejos
-	ALBEDO = tint * strength * side * top * bottom * bands * flicker * reach;
+	float sea = smoothstep(0.0, -1.5, wpos.y);  // solo bajo el agua: el haz de un hito asomaba como una columna de luz junto a la estación
+	ALBEDO = tint * strength * side * top * bottom * bands * flicker * reach * sea;
 }

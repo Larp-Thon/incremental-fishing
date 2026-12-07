@@ -957,7 +957,20 @@ func milestone_14(main) -> void:
 	main.repaired[2] = false
 	main.start_post = 0
 	main.player.position = S.to_global(Vector3(4.0, 0.3, 3.0))
+	var aft: Vector3 = S.global_basis * Vector3.FORWARD  # de espaldas a la escalerilla, mirando a popa
+	main.player.rotation = Vector3(0.0, atan2(-aft.x, -aft.z), 0.0)
 	check(not main.aboard.near_ladder() and main.near_station(), "away from the ladder E still delivers")
+	# Mirando la escalerilla se sube desde más lejos: el buzo nada solo hasta el pie y sube.
+	main.player.position = S.to_global(Vector3(-4.0, -0.2, 12.0))
+	var sight: Vector3 = (S.to_global(Vector3(S.LADDER.x, 0.0, S.LADDER.y)) - main.cam.global_position).normalized()
+	main.player.rotation = Vector3(asin(sight.y), atan2(-sight.x, -sight.z), 0.0)
+	check(main.aboard.near_ladder(), "looking at the ladder from 7 m offers boarding")
+	main.player.rotation.y += PI
+	check(not main.aboard.near_ladder(), "looking away from 7 m does not")
+	main.player.rotation.y -= PI
+	main.aboard.board()
+	main.aboard.finish()
+	check(main.player.walking and main.aboard.state == main.aboard.DECK and main.player.local.distance_to(Vector3(0.0, S.DECK + S.EYE, 5.4)) < 0.1, "boarding from afar ends on the bow")
 	# Noche en la caseta: recuento en la terminal, litera, amanecer y la puerta que empieza el día.
 	main.start_day()
 	main.player.walking = true

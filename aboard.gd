@@ -7,7 +7,10 @@ extends Node
 enum { SWIM, DECK, NIGHT, MORNING }
 
 const NEAR := 1.3  # m: alcance de la terminal, la puerta, la lancha y la litera
-const LADDER_REACH := 2.5  # m: desde el agua, distancia al pie de la escalerilla para subir
+const LADDER_REACH := 3.5  # m: desde el agua, distancia al pie de la escalerilla para subir sin mirarla
+const LADDER_SIGHT := 9.0  # m: mirándola se sube desde más lejos (el buzo nada solo hasta el pie)
+const LADDER_AIM := 25.0  # grados entre la mirada y el pie de la escalerilla
+const CLIMB_SWIM := 5.0  # m/s del tramo a nado hasta el pie
 const DOOR_AUTO := 2.2  # m: de día la puerta se abre sola a esta distancia
 const STEP := 0.45  # s entre pasos
 const LAPSE := 5.0  # s del amanecer acelerado
@@ -117,7 +120,12 @@ func near_ladder() -> bool:
 	if state != SWIM or not main.playing or player.carried:
 		return false
 	var l: Vector3 = station.to_local(player.position)
-	return l.y < station.DECK and l.y > -3.0 and Vector2(l.x, l.z).distance_to(station.LADDER) < LADDER_REACH
+	if l.y >= station.DECK or l.y <= -3.0:
+		return false
+	var d := Vector2(l.x, l.z).distance_to(station.LADDER)
+	var cam: Camera3D = main.cam
+	var foot: Vector3 = station.to_global(Vector3(station.LADDER.x, 0.0, station.LADDER.y))
+	return d < LADDER_REACH or (d < LADDER_SIGHT and (-cam.global_basis.z).angle_to(foot - cam.global_position) < deg_to_rad(LADDER_AIM))
 
 
 # Mantener E aquí termina el día (desde dentro o desde fuera de la caseta).
@@ -286,6 +294,8 @@ func board() -> void:
 		main.vehicle_active = false
 		main.vehicle_mesh.visible = false
 	var from: Vector3 = station.to_local(player.position)
+	var foot := Vector3(station.LADDER.x, -0.3, station.LADDER.y + 0.5)
+	var out := Vector3(from.x, from.y, maxf(from.z, foot.z))  # primero a la altura de la proa: así no cruza los flotadores
 	var top := standing(Vector2(station.LADDER.x, station.LADDER_Z))
 	var end := standing(Vector2(0.0, 5.4))
 	player.local = from
@@ -293,8 +303,10 @@ func board() -> void:
 	player.velocity = Vector3.ZERO
 	state = DECK
 	var t := run()
+	t.tween_property(player, "local", out, from.distance_to(out) / CLIMB_SWIM)
+	t.tween_property(player, "local", foot, out.distance_to(foot) / CLIMB_SWIM).set_trans(Tween.TRANS_SINE)
 	t.tween_method(func(u: float) -> void:
-		player.local = from.lerp(top, ease(u / 0.65, -2.0)) if u < 0.65 else top.lerp(end, (u - 0.65) / 0.35), 0.0, 1.0, 1.0)
+		player.local = foot.lerp(top, ease(u / 0.65, -2.0)) if u < 0.65 else top.lerp(end, (u - 0.65) / 0.35), 0.0, 1.0, 1.0)
 	t.parallel().tween_property(player, "rotation", Vector3(0.0, yaw_to(0.0), 0.0), 0.6).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func() -> void:
 		player.carried = false

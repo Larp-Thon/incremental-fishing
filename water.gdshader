@@ -42,9 +42,19 @@ void fragment() {
 	if (FRONT_FACING) {
 		NORMAL_MAP = vec3(0.5 + 0.1 * dx, 0.5 + 0.1 * dz, 1.0);
 		ALBEDO = vec3(0.04, 0.3, 0.45);
-		ROUGHNESS = 0.15;
+		ROUGHNESS = 0.3;  // solo para el reflejo del cielo: el del sol lo pone light()
+		SPECULAR = 0.25;  // F0 del agua (~2 %)
 	} else {
 		ALBEDO = vec3(0.0);
 		EMISSION = vec3(0.7, 0.95, 1.0) * (0.85 + 0.06 * (dx + dz)) * dim;
 	}
+}
+
+// Luz directa a mano: el brillo del sol (y de la luna) es un rastro de destellos con tope. Con el especular
+// de serie el pico pasaba de 30 y el glow lo convertía en una mancha blanca delante del buzo.
+void light() {
+	DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION * LIGHT_COLOR / PI;
+	float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 5.0);
+	float glitter = pow(max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), 600.0);
+	SPECULAR_LIGHT += ATTENUATION * LIGHT_COLOR / PI * min(glitter * fresnel * 2.0, 1.0);
 }

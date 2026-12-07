@@ -25,7 +25,7 @@ func _ready() -> void:
 	add("click", 0.05, func(t: float) -> float: return sin(TAU * 2400.0 * t) * exp(-t * 90.0) * 0.25)
 	add("shutter", 0.12, func(t: float) -> float: return noise() * exp(-t * 40.0) * 0.35 + sin(TAU * 900.0 * t) * exp(-t * 80.0) * 0.2)
 	add("thud", 0.25, func(t: float) -> float: return sin(TAU * (95.0 - 120.0 * t) * t) * exp(-t * 16.0) * 0.6 + noise() * exp(-t * 40.0) * 0.25)
-	add("growl", 0.8, func(t: float) -> float: return (signf(sin(TAU * 55.0 * t)) * 0.5 + noise()) * pow(sin(PI * t / 0.8), 2.0) * 0.35)
+	add("growl", 1.6, groan)
 	add("breath", 1.9, regulator)
 	# A bordo: la puerta cruje y golpea, pasos en la madera, el chapuzón y el motor de la lancha.
 	add("door", 0.6, func(t: float) -> float: return (sin(TAU * (90.0 + 40.0 * sin(TAU * 7.0 * t)) * t) * 0.16 + noise() * 0.04) * sin(PI * minf(t / 0.4, 1.0)) * float(t < 0.4) + sin(TAU * 75.0 * t) * exp(-maxf(t - 0.4, 0.0) * 30.0) * 0.5 * float(t >= 0.4))
@@ -60,6 +60,15 @@ func arrival(t: float) -> float:
 		if u >= 0.0:
 			v += sin(TAU * [329.6, 415.3, 493.9][k] * u) * exp(-u * 2.5)
 	return v * 0.12
+
+
+# Cazador nocturno: lamento grave que baja de tono, con vibrato lento, un carraspeo de garganta y aliento.
+# Los armónicos hacen que se oiga también en altavoces pequeños. hunter.gd lo toca en 3D, desde donde está.
+func groan(t: float) -> float:
+	var ph := TAU * (95.0 * t - 35.0 * t * t / 3.2) + 0.64 * sin(TAU * 5.0 * t)  # 95 -> 60 Hz
+	var voice := sin(ph) + 0.5 * sin(2.0 * ph) + 0.25 * sin(3.0 * ph)
+	var rattle := 1.0 - 0.35 * (0.5 + 0.5 * sin(TAU * 22.0 * t))
+	return (voice * rattle + noise(0.03) * 0.3) * pow(sin(PI * t / 1.6), 1.5) * 0.16
 
 
 # Respiración con regulador. Inhalar: ruido por tres resonancias, como el aire dentro de la máscara.

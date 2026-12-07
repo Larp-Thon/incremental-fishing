@@ -6,6 +6,7 @@ render_mode unshaded, fog_disabled, depth_draw_never, shadows_disabled;
 
 uniform float danger = 0.0;
 uniform float haze = 0.0;
+uniform float shine = 1.0;  // luz que hay para reflejarse: el reflejo fijo no puede brillar de noche ni en lo hondo
 #ifdef WET
 uniform float since_exit = 8.0;  // segundos desde que nació la tanda de gotas
 uniform float wash = 1.0;  // 0 = gotas a la vista, 1 = barridas por el agua al sumergirse
@@ -39,7 +40,7 @@ void fragment() {
 	float fog = smoothstep(0.1, 1.0, p.y) * haze;
 	col = mix(col, vec3(0.85, 0.9, 0.95), fog);
 	a = max(a, fog * 0.5);
-	float glint = smoothstep(0.12, 0.0, abs(p.x * 0.5 + p.y + 0.62)) * (1.0 - smoothstep(0.6, 0.95, d)) * 0.06;
+	float glint = smoothstep(0.12, 0.0, abs(p.x * 0.5 + p.y + 0.62)) * (1.0 - smoothstep(0.6, 0.95, d)) * 0.06 * shine;
 	col = mix(col, vec3(1.0), glint / max(a + glint, 0.0001));
 	a += glint * (1.0 - a);
 

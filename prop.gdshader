@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;  // algunas piezas (tejado, tubos, conchas) no tienen caras traseras
 
 // Props de tools/blender/make_props.py: cada cara apunta a una celda de la paleta. Alfa 0.5..1 = máscara de brillo.
+#include "res://caustics.gdshaderinc"
+
 uniform sampler2D tex : source_color, filter_nearest;
 uniform float glow_energy = 2.0;
 uniform float sway = 0.0;  // algas: metros de vaivén en la punta de un modelo de 10 m
@@ -20,6 +22,7 @@ void fragment() {
 	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));  // facetado low-poly
 	vec4 t = texture(tex, UV);
 	ALBEDO = t.rgb * tint;
-	EMISSION = ALBEDO * (clamp(t.a * 2.0 - 1.0, 0.0, 1.0) * glow_energy + lit * 0.4);  // el tinte luminoso entero no sustituye a la linterna
+	float sunlit = caustic((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * 1.5;
+	EMISSION = ALBEDO * (clamp(t.a * 2.0 - 1.0, 0.0, 1.0) * glow_energy + lit * 0.4 + sunlit);  // el tinte luminoso entero no sustituye a la linterna
 	ROUGHNESS = 0.8;
 }

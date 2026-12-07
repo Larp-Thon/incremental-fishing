@@ -42,11 +42,8 @@ func _ready() -> void:
 	var bubble_mesh := SphereMesh.new()
 	bubble_mesh.radius = 0.075
 	bubble_mesh.height = 0.15
-	var bubble_mat := StandardMaterial3D.new()
-	bubble_mat.albedo_color = Color(0.75, 0.95, 1.0, 0.65)
-	bubble_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bubble_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bubble_mesh.material = bubble_mat
+	bubble_mesh.material = ShaderMaterial.new()
+	bubble_mesh.material.shader = preload("res://bubble.gdshader")
 	for i in BUBBLE_COUNT:
 		var b := MeshInstance3D.new()
 		b.mesh = bubble_mesh

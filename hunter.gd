@@ -13,6 +13,7 @@ var main: Node
 var stun := 0.0
 var speed := 5.0
 var growl := 0.0
+var voice := AudioStreamPlayer3D.new()  # el gruñido sale de él: se oye de dónde viene y más flojo de lejos
 
 
 func setup(owner_node: Node) -> void:
@@ -22,6 +23,12 @@ func setup(owner_node: Node) -> void:
 	var eye: Vector3 = main.fauna.hunter_eye * SIZE
 	for side in [-1.0, 1.0]:  # ojos rojos que se ven a través de la niebla
 		part(SphereMesh.new(), Vector3(eye.x * side, eye.y, eye.z), Vector3.ONE * 0.22, Color(1.0, 0.1, 0.05), Vector3.ZERO, 4.0)
+	voice.stream = main.sfx.players.growl.stream
+	voice.unit_size = 8.0  # a 8 m suena como el sonido original; a 32 m, 12 dB menos
+	voice.max_db = 0.0  # de cerca no pasa de ahí
+	voice.max_distance = 45.0
+	voice.volume_db = -4.0
+	add_child(voice)
 	hide()
 
 
@@ -80,10 +87,11 @@ func _process(delta: float) -> void:
 	if position.distance_to(target) > 0.5:
 		look_at(target if stun <= 0.0 else 2.0 * position - target)
 	var dist: float = position.distance_to(main.player.position)
-	# Gruñido cada vez más seguido al acercarse.
+	# Gruñido cada vez más seguido al acercarse (cada uno dura 1,6 s).
 	growl -= delta
-	if dist < 30.0 and growl <= 0.0:
-		growl = lerpf(0.5, 2.5, dist / 30.0)
-		main.sfx.play("growl", randf_range(0.9, 1.1))
+	if dist < 40.0 and growl <= 0.0:
+		growl = lerpf(1.8, 5.0, dist / 40.0) * randf_range(0.85, 1.15)
+		voice.pitch_scale = randf_range(0.85, 1.05)
+		voice.play()
 	if stun <= 0.0 and dist < KILL_RADIUS and not main.near_post():
 		main.die("El cazador nocturno te alcanzó")

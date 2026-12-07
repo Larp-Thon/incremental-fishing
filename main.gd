@@ -1542,6 +1542,8 @@ func _process(delta: float) -> void:
 	sun.light_color = Color(1.0, 0.6, 0.35).lerp(Color.WHITE, clampf(elevation * 3.0, 0.0, 1.0))  # anaranjado al ponerse
 	sun.light_energy = light * dim * clampf(elevation * 4.0, 0.0, 1.0)  # bajo el horizonte no alumbra
 	sun.shadow_enabled = sun.light_energy > 0.05  # en lo hondo y de noche el sol ya no alumbra: sin sombras que calcular
+	RenderingServer.global_shader_parameter_set("caustics", dim * clampf(elevation * 4.0, 0.0, 1.0))  # caustics.gdshaderinc
+	RenderingServer.global_shader_parameter_set("sun_way", sun.global_basis.z)
 
 	# Casco: oxígeno, presión y zonas.
 	var blink := fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25
@@ -1568,6 +1570,7 @@ func _process(delta: float) -> void:
 	var suit_look := mini(floori(float(lvl("suit")) / 5.0), ZONES - 1)  # el casco cambia en cuanto se compra el tramo
 	helmet.set_look(suit_look, GOLD if goals.all_trophies() else ZONE_TABLE[suit_look].helmet)
 	helmet.haze = clampf((LOW_OXYGEN - oxygen) / LOW_OXYGEN, 0.0, 0.45) if under else 0.0
+	helmet.shine = light * (1.0 - dark)
 	gauge.depth = depth
 	gauge.safe_depth = (support() - 1.0) * 10.0
 	gauge.crush_depth = gauge.safe_depth + CRUSH_OVER * 10.0
