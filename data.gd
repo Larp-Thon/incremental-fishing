@@ -246,3 +246,13 @@ const RECIPES := {bag = 1, scooter = 0, sub = 2, lamp = 0, sonar = 1, net = 2, s
 # Puntas de arpón: la equipada es main.tip ("" = normal); se guarda y se elige en la terminal.
 const TIPS := {"": "Normal", "net": "Pesada", "spread": "Red ancha", "shock": "Eléctrica"}
 const VEHICLE_GEAR := ["battery", "hold", "headlights", "twin"]  # piden el scooter
+# Tienda de prestigio: ventajas permanentes que se pagan con los puntos de renacer; el nivel n+1 cuesta n+1 puntos.
+# Los ids se guardan: no se renombran. El efecto de cada una está en main.gd (sale_bonus, max_oxygen, bag_capacity, cost, reset_run).
+const PERKS := {
+	sale = {name = "Buen género", desc = "+25 % de venta", max = 10},
+	lungs = {name = "Pulmones", desc = "+5 s de oxígeno por inmersión", max = 4},
+	pouch = {name = "Bolsa de veterano", desc = "+2 peces de bolsa", max = 5},
+	haggle = {name = "Regateo", desc = "Las mejoras de la terminal cuestan un 10 % menos", max = 3},
+	scooter = {name = "Scooter de serie", desc = "Empiezas cada partida con el scooter", max = 1},
+}
+const PERK_COINS := 50000  # monedas por punto de prestigio al renacer

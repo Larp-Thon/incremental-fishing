@@ -9,7 +9,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 - Godot 4.7.2 (Forward+), GDScript, sin dependencias (fuente `Jersey10.ttf`, OFL). Escena única `main.tscn`.
 - Una rama por milestone (`milestone-N`) que luego pasa a `main`. Diseños de las milestones 8-16 en `docs/superpowers/` (histórico, no hace falta leerlos).
 - **Pruebas**: `.superpowers/sdd/test.sh` corre `tests.gd` (fórmulas), `tests_milestone.gd -- smoke` (integración), `tests_play.gd` (un bot juega un día entero y empieza el siguiente con teclas y clics reales; dispara con `harpoon.fire()` porque sin ventana no se captura el ratón) y el simulador 40 días con y sin diario. Las dos pruebas de reaparición de peces fallan ~1 de cada 10 veces también en `main`: repetir antes de depurar.
-- **Simulador** (`tools/sim.gd -- 60`): juega días con las fórmulas reales como un jugador perfecto. Hoy: zona 4 el día 7, traje 25 el 16, primer prestigio el 24. No juega eventos, encargos a elegir ni el equipo de la 16.
+- **Simulador** (`tools/sim.gd -- 60`): juega días con las fórmulas reales como un jugador perfecto. Hoy: zona 4 el día 7, traje 25 el 16, primer prestigio el 24 y segundo el 39. Al renacer gasta los puntos en la ventaja más barata (`spend_points`). No juega eventos, encargos a elegir ni el equipo de la 16.
 - **Arte**: `tools/blender/make_fish.py` (peces y fauna) y `make_props.py` (todo lo demás) con Blender 5.3: `blender --background --factory-startup --python tools/blender/make_fish.py -- .`, luego `godot --headless --path . --import`.
 - **Capturas** con ventana: `godot --path . --script tools/capture/<zones|sites|hud|station|hands|map|sea|gear>.gd -- <carpeta>`; `light.gd`, `sky.gd` y `surface.gd` (`-- <carpeta> <prefijo>`) sacan siempre los mismos encuadres de luz, de horas del día y de la superficie (espuma, ventana de Snell, estela y salpicaduras) para comparar antes y después. `perf.gd` mide arranque (~4,1-4,6 s) y fotograma (~1-2 ms en una RX 6600).
 - `main.gd` acepta argumentos solo para pruebas y capturas (`cam=x,y,z,pitch,yaw`, `catch`, `end`, `shop`, `event=<clave>`, `night`); con ellos el día empieza ya en el agua.
@@ -22,7 +22,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 - **Pesca y entrega**: el arpón va con sedal. Lo pescado solo se cobra al **entregarlo** (E) en la estación o en una boya reparada. Mantener E termina el día y lleva al recuento animado, a la terminal de mejoras y a la litera.
 - **Presión**: 1 + profundidad/10 atm. El traje aguanta 3 atm más 0,4 por nivel (30 niveles, 5 por zona); por encima, el oxígeno se gasta más rápido.
 - **Cuota** (`goals.gd`): ciclos de 3 días con cuota de 250 · 2,6^(n−1). Si no se llega, se acaba la expedición: se pierde el progreso y se conservan notas, trofeos, récords, logros y prestigio. Las 8 notas del diario (la última en el Latido) activan el modo infinito, sin cuota.
-- **Prestigio**: con el traje a 25 y 100 000 monedas, +25 % de venta permanente.
+- **Prestigio**: con el traje a 25 y 100 000 monedas se puede renacer (y si falla la cuota con esos requisitos, se renace solo). Las monedas pasan a **puntos de prestigio**, 1 por cada 50 000, que se gastan en la pestaña Prestigio de la terminal en ventajas permanentes (`data.PERKS`): Buen género (+25 % de venta), Pulmones (+5 s de oxígeno), Bolsa de veterano (+2 de bolsa), Regateo (-10 % en mejoras) y Scooter de serie. El nivel n+1 cuesta n+1 puntos. Renacer al menos una vez desbloquea el minisubmarino.
 - **Mundo radial** alrededor de la estación: 7 anillos, cada uno 20 m más hondo, con borde de acantilado ondulado y el límite del mundo hacia los 900 m. Cada zona tiene decorado, peces, material, 2 parajes, un hito y (de la 2 a la 7) una boya reparable que sirve de puesto de entrega y de salida en lancha. Sitios: arrecife secreto (zona 2), pecio (3), cueva (4) y Latido (6). Hay una legendaria por zona.
 - **Cada día** (`sea.gd`): evento (tormenta, migración, marea roja, banco gigante, corriente fría o luna llena), mercado de mañana y de mediodía, 3 encargos a elegir (4 con la cámara) y el parte por radio.
 - **Equipo**: arpón (puntas pesada, red ancha y eléctrica), sonar, cámara, nasa, linterna, scooter y minisubmarino (batería, compartimento, faros y arpón doble), traje, tanque, aletas, sedal, carrete y módulos de la estación.
@@ -64,7 +64,7 @@ Incremental **activo** en 3D y primera persona: un buzo pesca con arpón, entreg
 - Los parajes nuevos van al final de `data.PLACES`, porque `places_seen` guarda índices.
 - **Añadir una zona**: fila al final de `ZONE_TABLE`; subir `data.ZONES` (es un literal) y `data.EDGE`; darle boya, hito, 2 parajes, modelos y `mat_N`, y peces.
 - `goals.infinite()` depende de `NOTES.size()`: antes de añadir notas hay que hacer permanente el modo infinito.
-- **Guardado**: el JSON lleva `version` (`main.SAVE_VERSION`). Un cambio de formato sube la versión y añade un paso en `main.migrate`. Los ids de mejora no se renombran (`net` es la punta pesada y `traps` la nasa).
+- **Guardado**: el JSON lleva `version` (`main.SAVE_VERSION`, hoy 2). Un cambio de formato sube la versión y añade un paso en `main.migrate` (el de la 2 convierte cada prestigio viejo en un nivel de Buen género). Los ids de mejora y de `PERKS` no se renombran (`net` es la punta pesada y `traps` la nasa).
 - **Búfer de instancias de shader** (`project.godot`, 131072): cada pieza con `tint` o `lit` gasta 16 huecos y queda margen para unas 1900 más. Si se llena, las piezas salen negras; lo vigila una prueba.
 - El giro de las losas de la cueva está duplicado en `SLABS` de `make_props.py`. El brazo del sonar se calcula para la pose de `sonar.gd`: si esa pose cambia, hay que regenerar el modelo.
 - Los hitos llevan colisión de malla de dos caras; con una sola cara el buzo se quedaba clavado.
@@ -82,7 +82,7 @@ Atajos conocidos: cerrar el juego a mitad del último día de un ciclo repite es
 
 ## Historia
 
-1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada); después, glow, SSAO y sombras del sol y de la linterna (`capturas/m18_luz_*`); el sol recorre el cielo y la noche tiene estrellas y luna con fases (`capturas/m18_cielo_*`); pulido: subir a bordo mirando la escalerilla, gruñido del cazador en 3D y más suave, sol en el agua sin mancha, sin reflejos ni haces de luz que brillen de noche, cáusticas en todas las zonas, fondo con detalle y burbujas (`capturas/m18_pulido_*`); superficie: espuma en las crestas, ventana de Snell desde abajo, estela del vehículo y salpicaduras al saltar y al salir (`capturas/m18_superficie_*`).
+1-7 base jugable: guardado, menús, juice, pesca con resistencia, economía, mundo y arte low-poly · 8 `data.gd` y HUD escalable · 9-10 simulador, zonas por datos, zona 7 · 11 cuota, final en el Latido y logros · 12 mapa radial grande, parajes, hitos, boyas y olas · 13 casco, manos y fusil en primera persona · 14 la estación por dentro · 15 eventos, radio, encargos a elegir y fauna · 16 puntas, mejoras del vehículo, nasa y cámara · 18 técnica: versión del guardado, partida con input real, prueba del orden de especies y exportación (la 17, accesibilidad e idiomas, quedó aparcada); después, glow, SSAO y sombras del sol y de la linterna (`capturas/m18_luz_*`); el sol recorre el cielo y la noche tiene estrellas y luna con fases (`capturas/m18_cielo_*`); pulido: subir a bordo mirando la escalerilla, gruñido del cazador en 3D y más suave, sol en el agua sin mancha, sin reflejos ni haces de luz que brillen de noche, cáusticas en todas las zonas, fondo con detalle y burbujas (`capturas/m18_pulido_*`); superficie: espuma en las crestas, ventana de Snell desde abajo, estela del vehículo y salpicaduras al saltar y al salir (`capturas/m18_superficie_*`) · 19 mecánicas: tienda de prestigio (`capturas/m19_prestigio.png`).
 
 ## Siguiente
 
@@ -118,7 +118,7 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 
 ### Mecánicas
 - **Algo después del diario** (L): el modo infinito no trae nada nuevo. Una zona 8 más allá del Latido, legendarias "ancestrales" o encargos encadenados por radio con historia.
-- **Tienda de prestigio** (M): en vez de un +25 % fijo, puntos de prestigio para elegir ventajas permanentes (más bolsa, oxígeno inicial, empezar con el scooter, mejores precios). Da una decisión a cada renacer.
+- Hecho, **tienda de prestigio**: puntos al renacer (1 por cada 50 000 monedas, así que aguantar más antes de renacer da más) y cinco ventajas permanentes en la pestaña Prestigio. Sin probar jugando: si 50 000 por punto y el coste n+1 dan una decisión real en cada renacer.
 - **Depredadores que roban** (M): un tiburón o una barracuda que intenta llevarse el pez clavado mientras lo recoges. Tensión en la pesca sin nuevas pantallas.
 - **Frenesí de comida** (M): bancos acosados por depredadores y gaviotas que se lanzan al agua marcan desde lejos dónde hay pesca (las gaviotas ya existen).
 - **Puntería con premio** (S-M): un impacto en la cabeza o en un punto débil da mejor calidad o un golpe crítico. Premia apuntar en vez de solo acertar.
@@ -131,6 +131,6 @@ Entre paréntesis, el tamaño aproximado: **(S)** horas, **(M)** un día, **(L)*
 - **Primer día guiado** (M): el tutorial de hoy son textos. Un primer encargo fijo que lleve de la mano por pescar, entregar y comprar.
 - **Audio** (M): música por zona, sonido posicional de la fauna y la ballena, y el casco que amortigua el ruido al bajar.
 
-**Orden sugerido**: mecánicas (primero la tienda de prestigio y algo para después del diario).
+**Orden sugerido**: mecánicas (sigue algo para después del diario).
 
 Ideas aparcadas (solo si hacen falta): mando, traducción y opciones de accesibilidad; MultiMesh para el decorado si el búfer se queda corto; pantalla de mapa si el jugador se pierde; partir `main.gd` (se descartó en la 8 y en la 18: cada línea movida a otro archivo ganaría un `main.` delante y el ahorro sería de un 7 %).

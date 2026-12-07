@@ -55,9 +55,27 @@ func _init() -> void:
 	check(buyer.coins == 70 and buyer.mats[0] == 1 and buyer.lvl("suit") == 1, "pagar el traje cobra monedas y un material de su tramo")
 	buyer.pay("lamp")
 	check(buyer.coins == -20 and buyer.mats[0] == 0 and buyer.lvl("lamp") == 1, "la receta de la linterna gasta su material solo en el primer nivel")
+	buyer.coins = 249999
 	buyer.rebirth()
 	check(buyer.prestige_count == 1 and buyer.coins == 0 and buyer.lvl("suit") == 0 and buyer.mats.max() == 0, "renacer reinicia monedas, mejoras y materiales")
-	check(is_equal_approx(buyer.sale_bonus(), 1.25), "cada prestigio da +25% de venta")
+	check(buyer.prestige_points == 4 and is_equal_approx(buyer.sale_bonus(), 1.0), "renacer da 1 punto por cada 50 000 monedas y ya no sube la venta solo")
+	buyer.buy_perk("sale")
+	buyer.buy_perk("sale")
+	check(buyer.perk("sale") == 2 and buyer.prestige_points == 1 and is_equal_approx(buyer.sale_bonus(), 1.5), "cada nivel de una ventaja cuesta un punto más que el anterior: +25 % de venta por nivel")
+	buyer.buy_perk("sale")
+	check(buyer.perk("sale") == 2 and buyer.prestige_points == 1, "sin puntos suficientes no se compra")
+	buyer.buy_perk("scooter")
+	check(buyer.lvl("scooter") == 1 and buyer.prestige_points == 0 and not buyer.can_buy_perk("scooter"), "el scooter de serie se da al momento y tiene un solo nivel")
+	buyer.perks.lungs = 2
+	buyer.perks.pouch = 3
+	buyer.perks.haggle = 1
+	check(buyer.max_oxygen() == 40.0 and buyer.bag_capacity() == 11 and buyer.cost("tank") == 9, "pulmones +5 s, bolsa +2 y regateo -10 %")
+	buyer.coins = 0
+	buyer.rebirth()
+	check(buyer.perk("sale") == 2 and buyer.lvl("scooter") == 1 and buyer.prestige_points == 0, "las ventajas se conservan y el scooter vuelve en cada partida")
+	var old := {prestige = 3, levels = {}}
+	buyer.migrate(old, 1)
+	check(old.perks == {sale = 3}, "un guardado de antes conserva su venta: cada prestigio pasa a un nivel de Buen género")
 	var sun_at := func(u: float) -> float: return rad_to_deg(-buyer.sun_rotation(u).x)  # elevación en grados
 	var sun_dir := func(u: float) -> Vector3: return Basis.from_euler(buyer.sun_rotation(u)).z  # hacia el sol
 	check(absf(sun_at.call(0.0) - 19.0) < 1.0 and sun_at.call(0.5) > 65.0 and absf(sun_at.call(1.0)) < 0.5 and sun_at.call(1.1) < -10.0, "el sol sale a 19°, sube a casi 70° a mediodía, se pone al caer la noche y de noche está bajo el horizonte")

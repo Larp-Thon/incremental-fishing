@@ -26,7 +26,7 @@ const BUOY_RADIUS := 4.0
 const BASE_SUPPORT := 3.0  # atm que aguanta el traje inicial (20 m: toda la zona 1)
 const SUIT_STEP := 0.4  # atm de soporte por nivel de traje: 5 niveles = una zona más
 const CRUSH_OVER := 2.0  # atm por encima del soporte a partir de las que salta el aviso grande
-const SAVE_VERSION := 1  # sube con cada cambio de formato del guardado y migrate() pone al día los anteriores
+const SAVE_VERSION := 2 # sube con cada cambio de formato del guardado y migrate() pone al día los anteriores
 # Teclas por defecto; se registran en el InputMap al arrancar y se cambian desde el menú.
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, up = KEY_SPACE, down = KEY_CTRL, use = KEY_E, vehicle = KEY_V, lamp = KEY_F, tool1 = KEY_1, tool2 = KEY_2, tool3 = KEY_3, tool4 = KEY_4, terminal = KEY_T}
 
@@ -44,6 +44,7 @@ const PLACES := Data.PLACES
 const EVENTS := Data.EVENTS
 var upgrades: Dictionary = Data.UPGRADES.duplicate(true)  # copia por partida: los niveles cambian
 const RECIPES := Data.RECIPES
+const PERKS := Data.PERKS
 const MAX_PRESTIGE_SUIT := 25  # traje que pide el prestigio (hasta la fosa); los tramos de más allá son opcionales
 var records := {}
 var photos := {}  # str(especie) -> estrellas de su mejor foto; se conservan al renacer, como los récords
@@ -89,7 +90,9 @@ var recount: RefCounted  # recount.gd: recuento animado del fin del día
 var goals := preload("res://goals.gd").new()  # cuota y logros; aquí y no en _ready porque tests y simulador no tienen escena
 var sea := preload("res://sea.gd").new()  # sorteo del día: evento, encargos, mercado (también sin escena)
 var prices: Array[int] = []
-var prestige_count := 0
+var prestige_count := 0  # veces que se ha renacido (minisub y logro)
+var prestige_points := 0  # puntos sin gastar de la tienda de prestigio
+var perks := {}  # clave de PERKS -> nivel; se conservan al renacer
 var vehicle_battery := 0.0
 var vehicle_active := false
 var tool := 0  # herramienta en la mano: 0 = arpón, 1 = sonar, 2 = cámara, 3 = nasa
@@ -165,9 +168,40 @@ func lvl(id: String) -> int:
 
 
 func cost(id: String) -> int:
+	var price: float = upgrades[id].base * pow(upgrades[id].growth, upgrades[id].level)
 	if id == "suit":  # cada tramo de 5 niveles (una zona) es mucho más caro que el anterior
-		return int(ZONE_TABLE[suit_tier() + 1].suit_cost * pow(1.3, lvl("suit") % 5))
-	return int(upgrades[id].base * pow(upgrades[id].growth, upgrades[id].level))
+		price = ZONE_TABLE[suit_tier() + 1].suit_cost * pow(1.3, lvl("suit") % 5)
+	return int(price * (10 - perk("haggle")) / 10.0)  # regateo en décimos: con 1 - 0,1·n, 10 monedas al 70 % darían 6
+
+
+func perk(id: String) -> int:
+	return int(perks.get(id, 0))
+
+
+func perk_cost(id: String) -> int:
+	return perk(id) + 1
+
+
+func can_buy_perk(id: String) -> bool:
+	return perk(id) < PERKS[id].max and prestige_points >= perk_cost(id)
+
+
+func buy_perk(id: String) -> void:
+	if not can_buy_perk(id):
+		return
+	prestige_points -= perk_cost(id)
+	perks[id] = perk(id) + 1
+	if id == "scooter":
+		upgrades.scooter.level = maxi(lvl("scooter"), 1)
+	if is_inside_tree():  # sin escena (tests) no hay tienda ni guardado
+		sfx.play("coin")
+		refresh_shop()
+		save_game()
+
+
+# Puntos que daría renacer ahora.
+func rebirth_points() -> int:
+	return coins / Data.PERK_COINS
 
 
 # Tramo del traje: 0 = el que lleva a la zona 2... Decide su coste (ZONE_TABLE[tramo + 1].suit_cost).
@@ -201,7 +235,7 @@ func maxed(id: String) -> bool:
 
 
 func max_oxygen() -> float:
-	return (30.0 + 6.0 * lvl("tank")) * (1.3 if lvl("scout") > 0 else 1.0)
+	return (30.0 + 6.0 * lvl("tank") + 5.0 * perk("lungs")) * (1.3 if lvl("scout") > 0 else 1.0)
 
 
 func reach() -> float:
@@ -250,7 +284,7 @@ func bag_count() -> int:
 
 
 func bag_capacity() -> int:
-	return 5 + 5 * lvl("bag") + (5 * lvl("hold") if vehicle_active else 0)  # el compartimento solo cuenta conduciendo
+	return 5 + 5 * lvl("bag") + 2 * perk("pouch") + (5 * lvl("hold") if vehicle_active else 0)  # el compartimento solo cuenta conduciendo
 
 
 # Junto a la estación: solo para la terminal (entregar y el resto valen en cualquier puesto).
@@ -369,7 +403,7 @@ func game_state() -> Dictionary:
 	for id in upgrades:
 		levels[id] = lvl(id)
 	# Un día a medias no cuenta: al cargar se repite.
-	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post, tip = tip, photos = photos}
+	var state := {coins = coins, day = maxi(day - int(playing), 0), levels = levels, mats = mats, hints = hints, prestige = prestige_count, points = prestige_points, perks = perks, records = records, notes = notes, trophies = trophies, places_seen = places_seen, buoys = repaired, start_post = start_post, tip = tip, photos = photos}
 	state.merge(goals.save_state())
 	return state
 
@@ -406,6 +440,12 @@ func load_game() -> void:
 	coins = int(g.get("coins", 0))
 	day = maxi(0, int(g.get("day", 0)))
 	prestige_count = maxi(0, int(g.get("prestige", 0)))
+	prestige_points = maxi(0, int(g.get("points", 0)))
+	perks = {}
+	if g.get("perks") is Dictionary:
+		for id in PERKS:
+			if int(g.perks.get(id, 0)) > 0:
+				perks[id] = clampi(int(g.perks[id]), 0, PERKS[id].max)
 	if g.get("records") is Dictionary:
 		records = g.records
 	photos = {}
@@ -444,6 +484,8 @@ func migrate(g: Dictionary, version: int) -> void:
 	if version < 1 and not g.has("tip"):  # antes de la 16: quien tenía el arpón de red sigue con la punta pesada
 		var levels = g.get("levels")
 		g.tip = "net" if levels is Dictionary and int(levels.get("net", 0)) > 0 else ""
+	if version < 2 and not g.has("perks"):  # antes de la tienda de prestigio cada renacer daba +25 % de venta: pasa a Buen género
+		g.perks = {sale = maxi(0, int(g.get("prestige", 0)))}  # shortcut: más de 10 renaceres se recortan a 10; nadie llegó
 
 
 # Nueva partida: guarda solo "keep" como progreso y recarga la escena.
@@ -550,7 +592,6 @@ func _ready() -> void:
 	var prestige_dialog := ConfirmationDialog.new()
 	prestige_dialog.name = "PrestigeConfirmation"
 	prestige_dialog.title = "Renacer desde la fosa"
-	prestige_dialog.dialog_text = "Perderás monedas, mejoras y materiales. Conservarás el prestigio y ganarás +25% permanente de venta. ¿Continuar?"
 	prestige_dialog.confirmed.connect(do_prestige)
 	$HUD.add_child(prestige_dialog)
 	gauge.zones = ZONES
@@ -862,7 +903,7 @@ func end_day(lost := "") -> void:
 	var verdict := goals.close_day(total, lost, contract_reward > 0)
 	var closing := "Tienes: %d monedas" % coins
 	if verdict == "failed":
-		closing = goals.recount_line(verdict) + ("Cumples los requisitos: renaces con +25 % de venta." if can_prestige() else "Conservas notas, trofeos, récords, logros y prestigio.")
+		closing = goals.recount_line(verdict) + ("Cumples los requisitos: renaces con %d puntos de prestigio." % rebirth_points() if can_prestige() else "Conservas notas, trofeos, récords, logros y prestigio.")
 	recount.play(header + "\n", rows, "\n%s%s[color=#ffbf33][font_size=30]Total del día: %d monedas[/font_size][/color]\n%s" % [contract_line, "" if verdict == "failed" else goals.recount_line(verdict), total, closing])
 	hint_label.modulate.a = 0.0
 	log_day(fish_total, total, lost)
@@ -1110,6 +1151,7 @@ func store_catch(species_id: int, value: int) -> bool:
 func confirm_prestige() -> void:
 	if prestige_button.disabled:
 		return
+	$HUD/PrestigeConfirmation.dialog_text = "Perderás monedas, mejoras y materiales. Conservarás lo permanente y ganarás %d puntos de prestigio. ¿Continuar?" % rebirth_points()
 	$HUD/PrestigeConfirmation.popup_centered()
 
 
@@ -1125,8 +1167,9 @@ func can_prestige() -> bool:
 	return lvl("suit") >= MAX_PRESTIGE_SUIT and coins >= 100000
 
 
-# Renacer: se pierden monedas, mejoras, materiales y días; queda el prestigio (+25% de venta cada uno).
+# Renacer: se pierden monedas, mejoras, materiales y días; las monedas se convierten en puntos de prestigio.
 func rebirth() -> void:
+	prestige_points += rebirth_points()
 	prestige_count += 1
 	reset_run()
 
@@ -1138,6 +1181,7 @@ func reset_run() -> void:
 	day = 0
 	for id in upgrades:
 		upgrades[id].level = 0
+	upgrades.scooter.level = perk("scooter")
 	mats.fill(0)
 	tip = ""
 
@@ -1151,7 +1195,7 @@ func paint_lamp() -> void:
 
 # Multiplicador de venta: especialidad de cazador, prestigio y trofeos.
 func sale_bonus() -> float:
-	return 1.0 + 0.2 * lvl("hunter") + 0.25 * prestige_count + (0.1 if goals.all_trophies() else 0.0)
+	return 1.0 + 0.2 * lvl("hunter") + 0.25 * perk("sale") + (0.1 if goals.all_trophies() else 0.0)
 
 
 # Feedback de captura anclado al mundo: se eleva y se desvanece sobre el punto de recogida.

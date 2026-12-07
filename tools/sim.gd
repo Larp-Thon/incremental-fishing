@@ -6,6 +6,7 @@ extends SceneTree
 # Boyas: repara la de la zona en cuanto puede (después del traje y antes que lo demás); con ella reparada el día sale y
 # entrega allí (BUOY_TRIP), si no, desde la estación. Al renacer se conservan, como en el juego.
 # Cuota: mientras el diario no esté completo, cada ciclo cerrado imprime ciclo,n,ganado,cuota,margen; si no llega, renace (si puede) o sale con 1.
+# Al renacer gasta los puntos en la tienda de prestigio (spend_points) e imprime prestigio,puntos,ventajas.
 # El diario se completa el primer día que pesca en la fosa (hito "Latido"); con el argumento sin-diario nunca (-- 40 sin-diario).
 # shortcut: modelo medio (ritmo fijo de pesca, sin eventos, noche ni contratos); sirve para ver la forma de la curva, no para predecir un día concreto.
 const Data := preload("res://data.gd")
@@ -76,10 +77,28 @@ func _init() -> void:
 		if reborn:
 			cycle_days = 0
 			cycle_sum = 0
+			var points: int = m.prestige_points
+			print("prestigio,%d puntos,%s" % [points, " ".join(spend_points())])
 	for what in milestones:
 		print("hito,%s,día %d" % [what, milestones[what]])
 	m.free()
 	quit(0)
+
+
+# Tienda de prestigio: la ventaja más barata, y a igual precio la primera de data.PERKS (venta primero).
+func spend_points() -> Array:
+	var bought := []
+	while true:
+		var options: Array = m.PERKS.keys().filter(func(id): return m.can_buy_perk(id))
+		if options.is_empty():
+			return bought
+		var pick: String = options[0]
+		for id in options:
+			if m.perk_cost(id) < m.perk_cost(pick):
+				pick = id
+		m.buy_perk(pick)
+		bought.append(pick)
+	return bought
 
 
 func mark(milestones: Dictionary, what: String, day: int, reached: bool) -> void:

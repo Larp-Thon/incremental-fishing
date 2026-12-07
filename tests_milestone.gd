@@ -505,8 +505,10 @@ func run() -> void:
 	main.goals.cycle_earned = 0
 	main.upgrades.suit.level = 25
 	main.coins = 100000
+	var points_before: int = main.prestige_points
 	main.end_day()
 	check(main.prestige_count == prestige_before + 1 and main.day == 0, "failing with the prestige requirements reborn automatically")
+	check(main.prestige_points == points_before + 2, "the automatic rebirth also pays prestige points")
 	main.playing = true
 	main.day = 3
 	main.goals.cycle_earned = 10000

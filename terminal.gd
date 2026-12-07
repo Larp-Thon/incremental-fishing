@@ -9,6 +9,8 @@ const GROUPS := {
 const TIPS := preload("res://data.gd").TIPS
 var main: Node
 var cards := {}
+var perk_cards := {}  # clave de PERKS -> tarjeta de la pestaña Prestigio
+var legacy_note: Label
 var tip_buttons := {}  # clave de TIPS -> Button de la fila "Punta:" (pestaña Pesca)
 var tabs: TabContainer
 var records_view: RichTextLabel
@@ -69,53 +71,28 @@ func setup(owner_node: Node) -> void:
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			list.add_child(note)
 		for id in GROUPS[group]:
-			var panel := PanelContainer.new()
-			var style := StyleBoxFlat.new()
-			style.bg_color = Color(0.055, 0.13, 0.18)
-			style.content_margin_left = 14
-			style.content_margin_right = 14
-			style.content_margin_top = 10
-			style.content_margin_bottom = 10
-			style.set_corner_radius_all(6)
-			panel.add_theme_stylebox_override("panel", style)
-			list.add_child(panel)
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 18)
-			panel.add_child(row)
-			var copy := VBoxContainer.new()
-			copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(copy)
-			var title := Label.new()
-			title.add_theme_font_size_override("font_size", 22)
-			copy.add_child(title)
-			var detail := RichTextLabel.new()  # rich para el icono del material de la receta
-			detail.bbcode_enabled = true
-			detail.fit_content = true
-			detail.add_theme_font_size_override("normal_font_size", 18)
-			copy.add_child(detail)
-			var reason := Label.new()
-			reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			reason.add_theme_font_size_override("font_size", 18)
-			copy.add_child(reason)
-			var buy := Button.new()
-			buy.custom_minimum_size = Vector2(165, 68)
-			buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			buy.pressed.connect(main.buy.bind(id))
-			row.add_child(buy)
-			cards[id] = {title = title, detail = detail, reason = reason, buy = buy}
+			cards[id] = make_card(list, main.buy.bind(id))
 	records_view = text_tab("Récords")
 	species_view = text_tab("Especies")
 	journal_view = text_tab("Diario")
 	achievements_view = text_tab("Logros")
+	var legacy_scroll := ScrollContainer.new()
+	legacy_scroll.name = "Prestigio"
+	legacy_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(legacy_scroll)
 	var legacy := VBoxContainer.new()
-	legacy.name = "Prestigio"
-	tabs.add_child(legacy)
-	var note := Label.new()
-	note.text = "Renacer\n\nReinicia monedas, equipo y materiales para ganar +25% permanente de venta.\nLos récords de pesca se conservan. Requiere traje nivel 25 y 100 000 monedas."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	legacy.add_child(note)
+	legacy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	legacy.add_theme_constant_override("separation", 8)
+	legacy_scroll.add_child(legacy)
+	legacy_note = Label.new()
+	legacy_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legacy_note.add_theme_font_size_override("font_size", 18)
+	legacy.add_child(legacy_note)
 	main.prestige_button.reparent(legacy)
-	main.prestige_button.text = "Renacer (+25% de venta)"
+	main.prestige_button.custom_minimum_size.y = 52
+	main.prestige_button.add_theme_font_size_override("font_size", 22)
+	for id in main.PERKS:
+		perk_cards[id] = make_card(legacy, main.buy_perk.bind(id))
 	main.start_button.custom_minimum_size.y = 42
 	var start_row := HBoxContainer.new()  # de noche: "Levantarse" a la izquierda de "Dormir · Día N"
 	main.start_button.add_sibling(start_row)
@@ -127,6 +104,45 @@ func setup(owner_node: Node) -> void:
 	start_row.add_child(main.stand_button)
 	main.start_button.reparent(start_row)
 	main.start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+# Tarjeta de la terminal: nombre, detalle, motivo y botón de compra.
+func make_card(list: VBoxContainer, on_buy: Callable) -> Dictionary:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.055, 0.13, 0.18)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	style.set_corner_radius_all(6)
+	panel.add_theme_stylebox_override("panel", style)
+	list.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	panel.add_child(row)
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(copy)
+	var title := Label.new()
+	title.add_theme_font_size_override("font_size", 22)
+	copy.add_child(title)
+	var detail := RichTextLabel.new()  # rich para el icono del material de la receta
+	detail.bbcode_enabled = true
+	detail.fit_content = true
+	detail.add_theme_font_size_override("normal_font_size", 18)
+	copy.add_child(detail)
+	var reason := Label.new()
+	reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reason.add_theme_font_size_override("font_size", 18)
+	copy.add_child(reason)
+	var buy := Button.new()
+	buy.custom_minimum_size = Vector2(165, 68)
+	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	buy.pressed.connect(on_buy)
+	row.add_child(buy)
+	return {title = title, detail = detail, reason = reason, buy = buy}
+
 
 func text_tab(title: String) -> RichTextLabel:
 	var view := RichTextLabel.new()
@@ -173,6 +189,18 @@ func refresh() -> void:
 		if material >= 0 and not main.maxed(id):
 			card.detail.text += "\nCoste adicional: 1 [img=22x22]res://art/props/icons/mat_%d.png[/img] %s" % [material, main.world.MATERIALS[material].name]
 	main.prestige_button.disabled = not main.can_prestige()
+	main.prestige_button.text = "Renacer · +%d puntos" % main.rebirth_points() if main.can_prestige() else "Renacer"
+	legacy_note.text = "Puntos de prestigio: %d · renaciste %d %s\n\nRenacer reinicia monedas, equipo y materiales, y convierte las monedas en puntos: 1 por cada 50 000. Requiere traje nivel 25 y 100 000 monedas. Récords, notas, trofeos, boyas y estas ventajas se conservan." % [main.prestige_points, main.prestige_count, "vez" if main.prestige_count == 1 else "veces"]
+	for id in perk_cards:
+		var card: Dictionary = perk_cards[id]
+		var full: bool = main.perk(id) >= main.PERKS[id].max
+		card.title.text = "%s · nivel %d/%d" % [main.PERKS[id].name, main.perk(id), main.PERKS[id].max]
+		card.detail.text = main.PERKS[id].desc
+		var short: int = main.perk_cost(id) - main.prestige_points
+		card.reason.text = "Nivel máximo alcanzado" if full else "Disponible" if short <= 0 else "Faltan %d %s" % [short, "punto" if short == 1 else "puntos"]
+		card.reason.modulate = main.GREEN if main.can_buy_perk(id) else main.AMBER
+		card.buy.disabled = not main.can_buy_perk(id)
+		card.buy.text = "Completado" if full else "Mejorar\n%d %s" % [main.perk_cost(id), "punto" if main.perk_cost(id) == 1 else "puntos"]
 	for id in tip_buttons:
 		tip_buttons[id].disabled = id != "" and main.lvl(id) == 0
 		tip_buttons[id].set_pressed_no_signal(main.tip == id)
